@@ -6,11 +6,9 @@
 
 //! Version and capability handshake.
 
-use crate::codec::{codec_p2p, impl_p2p, MsgDecode};
-use crate::ctx::ProtoCtx;
+use crate::codec::{codec_p2p, impl_p2p};
 use crate::prelude::*;
 use crate::version::ProtocolVersion;
-use crate::P2pDecodeError;
 
 use dash_num::Hash256;
 use dash_primitives::{hash_impl, ServiceV1};
@@ -192,12 +190,6 @@ impl_new! {
 ///
 /// Dash extends the Bitcoin version message with two additional
 /// fields for masternode authentication.
-///
-/// Core reads the fields up to `addr_recv` unconditionally, then each later
-/// field only while payload bytes remain, `addr_send` and `nonce` together.
-/// A field is `None` when the payload ends before it, and a field cut short
-/// is a decode error, so the fields present form a prefix. Encoding stops at
-/// the first absent field. Decode from a cursor that ends with the payload.
 #[derive(Clone, CopyGetters, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 pub struct Version {
@@ -207,7 +199,7 @@ pub struct Version {
   /// Sender's advertised services.
   #[getset(get_copy = "pub")]
   services: ServiceFlags,
-  /// Unix timestamp of the sender, unchecked.
+  /// Unix timestamp of the sender.
   #[getset(get_copy = "pub")]
   timestamp: i64,
   /// Receiver's address as seen by the sender.
@@ -247,9 +239,32 @@ impl BaseCodec for Version {
   /// A field cut short fails the decode, so the fields present form a prefix.
   /// Decode from a cursor that ends with the payload.
   fn decode(data: &mut &[u8]) -> Result<Self, DecodeError> {
-    let mut version = Self::decode_head(data)?;
-    version.decode_optional(data)?;
-    Ok(version)
+    let protocol_version = ProtocolVersion::decode(data)?;
+    let services = ServiceFlags::decode(data)?;
+    let timestamp = i64::decode(data)?;
+    let addr_recv = VersionAddr::decode(data)?;
+    let (addr_send, nonce) = match decode_if_any::<VersionAddr>(data)? {
+      Some(addr_send) => (Some(addr_send), Some(u64::decode(data)?)),
+      None => (None, None),
+    };
+    let user_agent = decode_if_any(data)?;
+    let start_height = decode_if_any(data)?;
+    let relay = decode_if_any(data)?;
+    let mnauth_challenge = decode_if_any(data)?;
+    let mn_connection = decode_if_any(data)?;
+    Ok(Self {
+      protocol_version,
+      services,
+      timestamp,
+      addr_recv,
+      addr_send,
+      nonce,
+      user_agent,
+      start_height,
+      relay,
+      mnauth_challenge,
+      mn_connection,
+    })
   }
 
   /// Encodes a `version`, stopping at the first absent field, `addr_send`
@@ -266,37 +281,6 @@ impl BaseCodec for Version {
 hash_impl!(Version);
 
 impl Version {
-  /// Decodes the fields Core reads unconditionally, leaving the rest absent.
-  fn decode_head(data: &mut &[u8]) -> Result<Self, DecodeError> {
-    Ok(Self {
-      protocol_version: ProtocolVersion::decode(data)?,
-      services: ServiceFlags::decode(data)?,
-      timestamp: i64::decode(data)?,
-      addr_recv: VersionAddr::decode(data)?,
-      addr_send: None,
-      nonce: None,
-      user_agent: None,
-      start_height: None,
-      relay: None,
-      mnauth_challenge: None,
-      mn_connection: None,
-    })
-  }
-
-  /// Decodes the optional fields in Core's order while bytes remain.
-  fn decode_optional(&mut self, data: &mut &[u8]) -> Result<(), DecodeError> {
-    if let Some(addr_send) = decode_if_any(data)? {
-      self.addr_send = Some(addr_send);
-      self.nonce = Some(u64::decode(data)?);
-    }
-    self.user_agent = decode_if_any(data)?;
-    self.start_height = decode_if_any(data)?;
-    self.relay = decode_if_any(data)?;
-    self.mnauth_challenge = decode_if_any(data)?;
-    self.mn_connection = decode_if_any(data)?;
-    Ok(())
-  }
-
   /// Writes the optional fields up to the first absent one.
   fn encode_optional(&self, buf: &mut impl EncodeBuf) -> Option<()> {
     let (addr_send, nonce) = (self.addr_send.as_ref()?, self.nonce?);
@@ -308,52 +292,6 @@ impl Version {
     self.mnauth_challenge.as_ref()?.encode(buf);
     self.mn_connection?.encode(buf);
     Some(())
-  }
-
-  /// Whether the optional fields present are a prefix of Core's read order.
-  ///
-  /// Only such a `Version` decodes from a payload; encoding another one stops
-  /// at its first absent field.
-  pub fn has_prefix_tail(&self) -> bool {
-    let present = [
-      self.addr_send.is_some(),
-      self.nonce.is_some(),
-      self.user_agent.is_some(),
-      self.start_height.is_some(),
-      self.relay.is_some(),
-      self.mnauth_challenge.is_some(),
-      self.mn_connection.is_some(),
-    ];
-    present.windows(2).all(|pair| pair[0] || !pair[1]) && present[0] == present[1]
-  }
-
-  /// This message with every optional field absent.
-  fn into_head(self) -> Self {
-    Self {
-      addr_send: None,
-      nonce: None,
-      user_agent: None,
-      start_height: None,
-      relay: None,
-      mnauth_challenge: None,
-      mn_connection: None,
-      ..self
-    }
-  }
-}
-
-/// Core checks the peer's version and services right after the fields it
-/// reads unconditionally, so a failure in the optional fields keeps them.
-impl MsgDecode for Version {
-  fn decode_msg(data: &mut &[u8], _ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-    let mut version = Self::decode_head(data)?;
-    match version.decode_optional(data) {
-      Ok(()) => Ok(version),
-      Err(e) => Err(P2pDecodeError::VersionTail {
-        head: Box::new(version.into_head()),
-        error: format!("{e}"),
-      }),
-    }
   }
 }
 
@@ -371,7 +309,7 @@ mod tests {
   use crate::command::CommandString;
   use crate::msg::P2pMsg;
 
-  use dash_dev::{assert_json_rt, assert_serde_rt, check_wire, json_rejects, to_json, vec_from_hex, Corpus};
+  use dash_dev::{assert_json_rt, assert_serde_rt, check_wire, json_rejects, to_json, Corpus};
   use rstest::rstest;
 
   #[rstest]
@@ -387,32 +325,6 @@ mod tests {
   fn user_agent_json_rejects_oversize() {
     let json = to_json(&UserAgent(alloc::vec![b'a'; MAX_USER_AGENT + 1]));
     assert!(json_rejects::<UserAgent>(&json));
-  }
-
-  /// A payload ending after `addr_recv`, as Core accepts it, keeps every
-  /// optional field absent through the wire and JSON, `nonce` included.
-  #[rstest]
-  fn head_only_version_round_trips() {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "decode_domain").into_value();
-    let raw = corpus["version"]
-      .as_array()
-      .and_then(|cases| cases.iter().find(|c| c["name"] == "cut_46_mandatory_only"))
-      .and_then(|c| c["raw"].as_str())
-      .map(vec_from_hex)
-      .unwrap_or_default();
-    let mut cursor = &raw[..];
-    let decoded = Version::decode(&mut cursor);
-    assert!(cursor.is_empty());
-    assert!(
-      matches!(&decoded, Ok(v) if v.addr_send.is_none() && v.nonce.is_none() && v.mn_connection.is_none()),
-      "{decoded:?}"
-    );
-    if let Ok(version) = decoded {
-      let mut buf = Vec::new();
-      version.encode(&mut buf);
-      assert_eq!(buf, raw);
-      assert_json_rt(&version);
-    }
   }
 
   #[rstest]
@@ -454,7 +366,6 @@ mod tests {
   #[rstest]
   fn corpus_version_cut_at_each_optional_field() {
     let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "version");
-    let ctx = ProtoCtx::new(ProtocolVersion::V23_1, dash_pkc::bls::BlsCtx::BASIC);
     for (label, full) in corpus.entries::<Version>("version", check_wire) {
       let mut raw = Vec::new();
       full.encode(&mut raw);
@@ -462,7 +373,7 @@ mod tests {
       let starts = [46, 80, 81 + agent, 85 + agent, 86 + agent, 118 + agent, 119 + agent];
       assert_eq!(starts[6], raw.len(), "{label}");
       for len in 0..=raw.len() {
-        let decoded = P2pMsg::decode_with_policy(&CommandString::VERSION, &raw[..len], &ctx).map(|d| d.msg);
+        let decoded = P2pMsg::decode_payload(&CommandString::VERSION, &raw[..len]);
         match starts.iter().position(|&start| start == len) {
           Some(kept) => {
             let cut = keep_optional(&full, kept);

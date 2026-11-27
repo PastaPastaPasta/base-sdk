@@ -22,7 +22,8 @@ impl_bytes!(CommandString, 12);
 hash_impl!(CommandString);
 
 impl CommandString {
-  /// The all-zero command, the empty type Core's handlers treat as unknown.
+  /// The empty type, which the V2 transport gives a short ID its tables hold
+  /// without a message.
   pub const EMPTY: Self = Self([0; 12]);
 
   /// Builds a command string from a static `&str` at compile time.
@@ -61,30 +62,18 @@ impl CommandString {
     core::str::from_utf8(&self.0[..end]).unwrap_or("")
   }
 
-  /// Whether Core's V1 transport accepts the command (`IsCommandValid`).
+  /// Whether a V2 transport accepts the command as a long-form type.
   ///
-  /// The bytes before the first NUL must be in 0x20 to 0x7e, and every byte
-  /// after it NUL. Core drops any other message and keeps the peer.
-  pub const fn is_valid_v1(&self) -> bool {
-    self.is_valid_up_to(0x7e)
-  }
-
-  /// Whether Core's V2 transport accepts a long-form type (`GetMessageType`).
-  ///
-  /// As [`Self::is_valid_v1`], but 0x7f is accepted too.
+  /// Bytes before the first NUL must be in 0x20 to 0x7f, and every byte after
+  /// it NUL.
   pub const fn is_valid_v2(&self) -> bool {
-    self.is_valid_up_to(0x7f)
-  }
-
-  /// Printable bytes in 0x20 to `max` up to the first NUL, then only NULs.
-  const fn is_valid_up_to(&self, max: u8) -> bool {
     let mut padding = false;
     let mut i = 0;
     while i < self.0.len() {
       let b = self.0[i];
       if b == 0 {
         padding = true;
-      } else if padding || b < b' ' || b > max {
+      } else if padding || b < b' ' || b > 0x7f {
         return false;
       }
       i += 1;

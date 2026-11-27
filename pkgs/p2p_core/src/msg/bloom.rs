@@ -6,8 +6,7 @@
 
 //! BIP37 bloom filter messages.
 
-use crate::codec::{codec_p2p, impl_p2p, read_limited_byte_vec};
-use crate::limits::{MAX_BLOOM_FILTER_SIZE, MAX_HASH_FUNCS, MAX_SCRIPT_ELEMENT_SIZE};
+use crate::codec::{self, codec_p2p, impl_p2p, read_limited_byte_vec};
 use crate::prelude::*;
 
 use dash_num::Hash256;
@@ -46,7 +45,7 @@ impl_p2p!(FilterLoad);
 impl BaseCodec for FilterLoad {
   fn decode(data: &mut &[u8]) -> Result<Self, DecodeError> {
     Ok(Self {
-      data: read_limited_byte_vec(data, MAX_BLOOM_FILTER_SIZE)?,
+      data: read_limited_byte_vec(data, codec::MAX_BLOOM_FILTER_SIZE)?,
       hash_funcs: u32::decode(data)?,
       tweak: u32::decode(data)?,
       flags: u8::decode(data)?,
@@ -65,10 +64,10 @@ hash_impl!(FilterLoad);
 
 impl FilterLoad {
   /// Core's `IsWithinSizeConstraints()`, which `filterload` and `govsync`
-  /// handlers check after the read: data within [`MAX_BLOOM_FILTER_SIZE`]
-  /// and at most [`MAX_HASH_FUNCS`] hash functions.
+  /// handlers check after the read: data within `MAX_BLOOM_FILTER_SIZE`
+  /// and at most `MAX_HASH_FUNCS` hash functions.
   pub fn is_within_size_constraints(&self) -> bool {
-    self.data.len() <= MAX_BLOOM_FILTER_SIZE && self.hash_funcs <= MAX_HASH_FUNCS
+    self.data.len() <= codec::MAX_BLOOM_FILTER_SIZE && self.hash_funcs <= codec::MAX_HASH_FUNCS
   }
 }
 
@@ -91,7 +90,7 @@ impl_p2p!(FilterAdd);
 impl BaseCodec for FilterAdd {
   fn decode(data: &mut &[u8]) -> Result<Self, DecodeError> {
     Ok(Self {
-      data: read_limited_byte_vec(data, MAX_SCRIPT_ELEMENT_SIZE)?,
+      data: read_limited_byte_vec(data, codec::MAX_SCRIPT_ELEMENT_SIZE)?,
     })
   }
 

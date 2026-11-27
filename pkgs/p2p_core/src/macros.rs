@@ -10,13 +10,41 @@ use crate::codec::MAX_P2P_PAYLOAD_SIZE;
 use crate::command::CommandString;
 use crate::P2pDecodeError;
 
-/// Rejects a V1 payload above Core's `MAX_PROTOCOL_MESSAGE_LENGTH`.
+use dash_types::codec::{BaseCodec, DecodeError};
+
+/// Decodes a whole payload, failing on trailing bytes.
+pub(crate) fn decode_msg<T: BaseCodec>(payload: &[u8]) -> Result<T, P2pDecodeError> {
+  let mut cursor = payload;
+  let msg = T::decode(&mut cursor)?;
+  if !cursor.is_empty() {
+    return Err(
+      DecodeError::TrailingBytes {
+        remaining: cursor.len(),
+      }
+      .into(),
+    );
+  }
+  Ok(msg)
+}
+
+/// Reject payloads that exceed the protocol limit.
 pub(crate) fn check_payload(command: &CommandString, payload: &[u8]) -> Result<(), P2pDecodeError> {
   if payload.len() > MAX_P2P_PAYLOAD_SIZE {
     return Err(P2pDecodeError::PayloadTooLarge {
       command: *command,
       size: payload.len(),
       max: MAX_P2P_PAYLOAD_SIZE,
+    });
+  }
+  Ok(())
+}
+
+/// Reject payloads that should be empty.
+pub(crate) fn check_empty(command: &'static str, payload: &[u8]) -> Result<(), P2pDecodeError> {
+  if !payload.is_empty() {
+    return Err(P2pDecodeError::PayloadNotEmpty {
+      command,
+      size: payload.len(),
     });
   }
   Ok(())
@@ -32,7 +60,7 @@ macro_rules! define_p2p {
         $p_variant:ident ( $p_type:ty ) => $p_cmd:ident $p_wire:literal $(@ $p_sid:literal)?
       ),* $(,)?
     }
-    // Fully-parsed messages whose handler reads no payload.
+    // Fully-parsed messages with an empty payload.
     parsed_empty {
       $(
         $(#[$pe_attr:meta])*
@@ -46,12 +74,16 @@ macro_rules! define_p2p {
         $s_variant:ident => $s_cmd:ident $s_wire:literal $(@ $s_sid:literal)?
       ),* $(,)?
     }
-    // Recognised but not-yet-implemented, handler reads no payload.
+    // Recognised but not-yet-implemented (empty payload).
     stub_empty {
       $(
         $(#[$se_attr:meta])*
         $se_variant:ident => $se_cmd:ident $se_wire:literal $(@ $se_sid:literal)?
       ),* $(,)?
+    }
+    // Short IDs the V2 tables hold without a message.
+    unassigned {
+      $( $u_sid:literal ),* $(,)?
     }
   ) => {
     impl CommandString {
@@ -74,6 +106,15 @@ macro_rules! define_p2p {
     }
 
     impl ShortId {
+      /// Every short ID the V2 tables hold, assigned or not.
+      pub(crate) const TABLE: &'static [u8] = &[
+        $( $( $p_sid, )? )*
+        $( $( $pe_sid, )? )*
+        $( $( $s_sid, )? )*
+        $( $( $se_sid, )? )*
+        $( $u_sid, )*
+      ];
+
       /// Resolves the short ID to its command name, if one is assigned.
       pub const fn to_command_str(self) -> Option<&'static str> {
         match self.get() {
@@ -108,23 +149,6 @@ macro_rules! define_p2p {
       $( $(#[$pe_attr])* $pe_variant, )*
       $( $(#[$s_attr])* $s_variant(Vec<u8>), )*
       $( $(#[$se_attr])* $se_variant, )*
-      /// A command no handler knows, which Core logs and ignores.
-      Unknown {
-        /// The command as received.
-        command: CommandString,
-        /// The raw payload.
-        payload: Vec<u8>,
-      },
-    }
-
-    /// A message decoded by [`P2pMsg::decode_with_policy`].
-    #[derive(Clone, Debug, Eq, PartialEq, Unencodable)]
-    pub struct DecodedMsg {
-      /// The decoded message.
-      pub msg: P2pMsg,
-      /// Payload bytes the handler reads or the message keeps raw. Core
-      /// ignores the bytes after them.
-      pub consumed: usize,
     }
 
     impl P2pMsg {
@@ -135,7 +159,6 @@ macro_rules! define_p2p {
           $( Self::$pe_variant => CommandString::$pe_cmd, )*
           $( Self::$s_variant(_) => CommandString::$s_cmd, )*
           $( Self::$se_variant => CommandString::$se_cmd, )*
-          Self::Unknown { command, .. } => *command,
         }
       }
 
@@ -152,78 +175,49 @@ macro_rules! define_p2p {
           $( Self::$pe_variant => false, )*
           $( Self::$s_variant(_) => true, )*
           $( Self::$se_variant => true, )*
-          Self::Unknown { .. } => false,
         }
       }
 
-      /// Returns `true` for a command no handler knows.
-      pub fn is_unknown(&self) -> bool {
-        matches!(self, Self::Unknown { .. })
-      }
-
-      /// Decodes a V1 message as Core's handler for `cmd` reads its payload.
+      /// Decodes a message from its command string and raw payload.
       ///
-      /// V1 only: a V2 message decodes with [`crate::decode_v2_payload`] or
-      /// [`crate::V2Message::decode`], whose transport rules differ.
-      ///
-      /// An unknown command decodes to [`P2pMsg::Unknown`]. A command whose
-      /// handler reads nothing ignores its payload, and a typed message
-      /// reports the bytes its handler reads in [`DecodedMsg::consumed`].
-      /// `mnlistdiff` and `qrinfo` decode as Core's serializer reads them:
-      /// Core's handlers penalise a peer that sends either and read nothing,
-      /// so a node decodes only the replies to its own requests.
-      /// The payload is bound by the V1 transport's 3 MiB limit, then the
-      /// command by its byte rules; [`crate::decode_v2`] applies the V2 rules
-      /// instead. Gates that depend on connection state, node configuration
-      /// or sync state run before this: Core does not read `sendtxrcncl`
-      /// without `-txreconciliation`, nor `ssc` once its sync has finished.
-      ///
-      /// # Errors
-      ///
-      /// Returns `PayloadTooLarge` for a payload over the transport's limit, on
-      /// which Core disconnects, `InvalidCommand`, on which it drops the
-      /// message, or a `P2pDecodeError` where its handler throws or stops
-      /// before reading the rest: `HandlerPayloadTooLarge` and `TooManyEntries`
-      /// where the handler checks a length or count first.
-      pub fn decode_with_policy(
+      /// Every command, known or not, is bounded by the
+      /// [`MAX_P2P_PAYLOAD_SIZE`](crate::MAX_P2P_PAYLOAD_SIZE) limit. A
+      /// command that fails [`CommandString::is_valid_v2`] gives
+      /// `InvalidCommand`.
+      pub fn decode_payload(
         cmd: &CommandString,
         payload: &[u8],
-        ctx: &crate::ctx::ProtoCtx,
-      ) -> Result<DecodedMsg, crate::P2pDecodeError> {
+      ) -> Result<Self, crate::P2pDecodeError> {
         crate::macros::check_payload(cmd, payload)?;
-        if !cmd.is_valid_v1() {
+        if !cmd.is_valid_v2() {
           return Err(crate::P2pDecodeError::InvalidCommand { command: *cmd });
         }
-        Self::dispatch(cmd, payload, ctx)
+        Self::decode_unbounded(cmd, payload)
       }
 
-      /// Decodes as `cmd`'s handler reads, once the transport checks passed.
-      pub(crate) fn dispatch(
+      /// Decodes a payload whose transport has already bounded its size.
+      pub(crate) fn decode_unbounded(
         cmd: &CommandString,
         payload: &[u8],
-        ctx: &crate::ctx::ProtoCtx,
-      ) -> Result<DecodedMsg, crate::P2pDecodeError> {
-        let mut cursor = payload;
+      ) -> Result<Self, crate::P2pDecodeError> {
         let msg = match *cmd {
+          $( CommandString::$p_cmd => Self::$p_variant(crate::macros::decode_msg(payload)?), )*
           $(
-            CommandString::$p_cmd => {
-              Self::$p_variant(<$p_type as crate::codec::MsgDecode>::decode_msg(&mut cursor, ctx)?)
+            CommandString::$pe_cmd => {
+              crate::macros::check_empty($pe_wire, payload)?;
+              Self::$pe_variant
             }
           )*
-          $( CommandString::$pe_cmd => Self::$pe_variant, )*
+          $( CommandString::$s_cmd => Self::$s_variant(Vec::from(payload)), )*
           $(
-            CommandString::$s_cmd => {
-              cursor = &[];
-              Self::$s_variant(Vec::from(payload))
+            CommandString::$se_cmd => {
+              crate::macros::check_empty($se_wire, payload)?;
+              Self::$se_variant
             }
           )*
-          $( CommandString::$se_cmd => Self::$se_variant, )*
-          _ => {
-            cursor = &[];
-            Self::Unknown { command: *cmd, payload: Vec::from(payload) }
-          }
+          _ => return Err(crate::P2pDecodeError::UnknownCommand { bytes: *cmd.as_bytes() }),
         };
-        Ok(DecodedMsg { msg, consumed: payload.len() - cursor.len() })
+        Ok(msg)
       }
 
       /// Encodes this message's payload (without command/short-ID framing).
@@ -237,7 +231,6 @@ macro_rules! define_p2p {
           $( Self::$pe_variant => {} )*
           $( Self::$s_variant(raw) => buf.extend_from_slice(raw), )* // nosemgrep: codec-no-raw-extend
           $( Self::$se_variant => {} )*
-          Self::Unknown { payload, .. } => buf.extend_from_slice(payload), // nosemgrep: codec-no-raw-extend
         }
       }
     }

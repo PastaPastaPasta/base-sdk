@@ -6,8 +6,7 @@
 
 //! LLMQ messages: recovered signatures and quorum data requests.
 
-use crate::codec::{codec_p2p, impl_p2p, read_count_at_most, MsgDecode};
-use crate::ctx::ProtoCtx;
+use crate::codec::{codec_p2p, impl_p2p, read_count_at_most};
 use crate::error::P2pDecodeError;
 use crate::prelude::*;
 
@@ -89,22 +88,6 @@ pub struct QuorumDataRequest {
 impl QuorumDataRequest {
   /// Size of the request on the wire, in bytes.
   pub const SIZE: usize = 1 + 32 + 2 + 32;
-}
-
-impl MsgDecode for QuorumDataRequest {
-  /// Core's `qgetdata` handler refuses a payload longer than the request
-  /// before reading it, with [`P2pDecodeError::HandlerPayloadTooLarge`]; the
-  /// response error byte is never read.
-  fn decode_msg(data: &mut &[u8], _ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-    if data.len() > Self::SIZE {
-      return Err(P2pDecodeError::HandlerPayloadTooLarge {
-        command: "qgetdata",
-        size: data.len(),
-        max: Self::SIZE,
-      });
-    }
-    Ok(Self::decode(data)?)
-  }
 }
 
 impl fmt::Display for QuorumDataRequest {

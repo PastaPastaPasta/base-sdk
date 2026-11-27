@@ -6,9 +6,7 @@
 
 //! Simplified masternode list.
 
-use crate::codec::{codec_p2p, decode_flag, impl_p2p, MsgDecode};
-use crate::ctx::ProtoCtx;
-use crate::error::P2pDecodeError;
+use crate::codec::{codec_p2p, decode_flag, impl_p2p};
 use crate::msg::bloom::PartialMerkleTree;
 use crate::prelude::*;
 use crate::version::ProtocolVersion;
@@ -135,7 +133,7 @@ impl_new! {
 ///
 /// Its layout and its entries' depend on the negotiated protocol version,
 /// kept in [`MnListDiff::format`]. The codec reads the current layout and
-/// [`MsgDecode`] the negotiated one; both write the diff in its own
+/// writes the diff in its own
 /// `format`, so a diff read in an older layout reads back only with
 /// [`MnListDiff::decode_as`] in that layout.
 #[derive(Clone, CopyGetters, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
@@ -263,18 +261,6 @@ impl MnListDiff {
       new_quorums,
       quorum_cl_sigs,
     })
-  }
-}
-
-impl MsgDecode for MnListDiff {
-  /// Decodes a diff in the negotiated layout.
-  ///
-  /// Core's handler reads nothing from a peer: it penalises one that sends
-  /// `mnlistdiff` and stops. A node that follows Core decides from the
-  /// command, before decoding, and decodes only the replies to its own
-  /// requests.
-  fn decode_msg(data: &mut &[u8], ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-    Ok(Self::decode_as(data, MnListFormat::for_version(ctx.version()))?)
   }
 }
 

@@ -11,11 +11,7 @@
 //! `qsigshare` only with `SPORK_21_QUORUM_ALL_CONNECTED` active; those gates
 //! run before the read. The shares are lazy: Core keeps their wire bytes.
 
-use crate::codec::{
-  codec_p2p, dsha256, impl_p2p, read_count_at_most, read_varint_u32, varint_u32_len, write_varint_u32, MsgDecode,
-};
-use crate::ctx::ProtoCtx;
-use crate::error::P2pDecodeError;
+use crate::codec::{codec_p2p, dsha256, impl_p2p, read_varint_u32, varint_u32_len, write_varint_u32};
 use crate::prelude::*;
 
 use dash_num::Hash256;
@@ -332,25 +328,13 @@ impl SigShare {
 
 codec_p2p! {
 /// Session announcements, the `qsigsesann` payload.
-///
-/// Like the other message lists here, its handler limits apply in
-/// [`MsgDecode::decode_msg`]; [`BaseCodec::decode`] reads any count.
 #[derive(Clone, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 pub struct SigSesAnnMsg {
-  /// The announcements, at most [`MAX_SIG_SES_ANNS`].
+  /// The announcements.
   #[getset(get = "pub")]
   anns: Vec<SigSesAnn>,
 }
-}
-
-impl MsgDecode for SigSesAnnMsg {
-  /// Core refuses more than [`MAX_SIG_SES_ANNS`] before reading any.
-  fn decode_msg(data: &mut &[u8], _ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-    let count = read_count_at_most(data, "qsigsesann", MAX_SIG_SES_ANNS)?;
-    let anns = (0..count).map(|_| SigSesAnn::decode(data)).collect::<Result<_, _>>()?;
-    Ok(Self { anns })
-  }
 }
 
 codec_p2p! {
@@ -359,21 +343,10 @@ codec_p2p! {
 #[derive(Clone, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 pub struct SigSharesInvMsg {
-  /// The inventories, at most [`MAX_SIG_SHARES_INVS`].
+  /// The inventories.
   #[getset(get = "pub")]
   invs: Vec<SigSharesInv>,
 }
-}
-
-impl MsgDecode for SigSharesInvMsg {
-  /// Core refuses more than [`MAX_SIG_SHARES_INVS`] before reading any.
-  fn decode_msg(data: &mut &[u8], _ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-    let count = read_count_at_most(data, "qsigsinv/qgetsigs", MAX_SIG_SHARES_INVS)?;
-    let invs = (0..count)
-      .map(|_| SigSharesInv::decode(data))
-      .collect::<Result<_, _>>()?;
-    Ok(Self { invs })
-  }
 }
 
 codec_p2p! {
@@ -381,33 +354,10 @@ codec_p2p! {
 #[derive(Clone, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 pub struct BatchedSigSharesMsg {
-  /// The batches, holding at most [`MAX_BATCHED_SIGS`] shares together.
+  /// The batches.
   #[getset(get = "pub")]
   batches: Vec<BatchedSigShares>,
 }
-}
-
-impl MsgDecode for BatchedSigSharesMsg {
-  /// Core refuses more than [`MAX_BATCHED_SIGS`] batches before reading any,
-  /// and more shares in all once a batch takes them past it.
-  fn decode_msg(data: &mut &[u8], _ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-    let count = read_count_at_most(data, "qbsigs", MAX_BATCHED_SIGS)?;
-    let mut batches = Vec::new();
-    let mut shares = 0;
-    for _ in 0..count {
-      let batch = BatchedSigShares::decode(data)?;
-      shares += batch.sig_shares.len();
-      if shares > MAX_BATCHED_SIGS {
-        return Err(P2pDecodeError::TooManyEntries {
-          command: "qbsigs",
-          count: shares as u64,
-          max: MAX_BATCHED_SIGS as u64,
-        });
-      }
-      batches.push(batch);
-    }
-    Ok(Self { batches })
-  }
 }
 
 codec_p2p! {
@@ -415,17 +365,8 @@ codec_p2p! {
 #[derive(Clone, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 pub struct SigShareMsg {
-  /// The shares, at most [`MAX_SIG_SHARES`].
+  /// The shares.
   #[getset(get = "pub")]
   shares: Vec<SigShare>,
 }
-}
-
-impl MsgDecode for SigShareMsg {
-  /// Core refuses more than [`MAX_SIG_SHARES`] before reading any.
-  fn decode_msg(data: &mut &[u8], _ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-    let count = read_count_at_most(data, "qsigshare", MAX_SIG_SHARES)?;
-    let shares = (0..count).map(|_| SigShare::decode(data)).collect::<Result<_, _>>()?;
-    Ok(Self { shares })
-  }
 }

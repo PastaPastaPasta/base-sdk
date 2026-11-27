@@ -7,6 +7,7 @@
 //! P2P message types and dispatch.
 
 mod addr;
+mod blocks;
 mod bloom;
 mod cfilter;
 mod chainlock;
@@ -26,7 +27,6 @@ mod rotation;
 mod sigshare;
 mod version;
 
-use crate::codec::MsgDecode;
 use crate::command::CommandString;
 use crate::prelude::*;
 use crate::short_id::ShortId;
@@ -36,6 +36,7 @@ use dash_primitives::{Block, Commitment, GovObject, GovVote, Transaction};
 use dash_types::type_id::Unencodable;
 
 pub use addr::{Addr, AddrV2Entry, AddrV2Msg, TimestampedAddr};
+pub use blocks::{GetBlocks, SendCmpct};
 pub use bloom::{FilterAdd, FilterLoad, MerkleBlock, PartialMerkleTree};
 pub use cfilter::{CFCheckpt, CFHeaders, CFilter, GetCFCheckpt, GetCFHeaders, GetCFilters};
 pub use chainlock::{ClSig, IsdLock};
@@ -43,14 +44,14 @@ pub use coinjoin::{
   max_pool_entries, DsAccept, DsComplete, DsEntry, DsFinalTx, DsQueue, DsSignedInputs, DsStatusUpdate, DsTx,
   COINJOIN_ENTRY_MAX_SIZE,
 };
-pub use compact::{short_id_with_keys, BlockTxn, CmpctBlock, GetBlockTxn, PrefilledTx, SendCmpct, ShortTxId};
+pub use compact::{short_id_with_keys, BlockTxn, CmpctBlock, GetBlockTxn, PrefilledTx, ShortTxId};
 pub use control::{QSendRecSigs, SendDsq, SendTxRcncl, Ssc};
 pub use dkg::{
   dkg_inventory_hash, dkg_quorum, DkgComplaint, DkgContribution, DkgJustification, DkgMessage, DkgPrematureCommitment,
   DkgRevealedShare,
 };
 pub use gov::{GovSync, VOTE_BLS_SIG_LEN, VOTE_ECDSA_SIG_LEN};
-pub use headers::{GetBlocks, GetHeaders, Headers};
+pub use headers::{GetHeaders, Headers};
 pub use headers2::{CompressedHeader, GetHeaders2, Headers2};
 pub use inv::{GetData, Inv, InvType, Inventory, NotFound};
 pub use llmq::{
@@ -189,13 +190,12 @@ define_p2p! {
     QbSigs(BatchedSigSharesMsg) => QBSIGS "qbsigs" @ 155,
     /// LLMQ: signature shares.
     QSigShare(SigShareMsg) => QSIGSHARE "qsigshare" @ 157,
-    /// CoinJoin: join a session, its flags read at the negotiated version.
+    /// CoinJoin: join a session.
     ///
     /// Like the other CoinJoin messages a masternode serves (`dsi`, `dss`),
     /// Core answers some requests before reading them (a full queue, no
     /// session, the wrong state or sender), with a status update rather
-    /// than a failed read: the node gates on the command before
-    /// [`P2pMsg::decode_with_policy`].
+    /// than a failed read.
     Dsa(DsAccept) => DSA "dsa" @ 131,
     /// CoinJoin: a participant's inputs and outputs, gated as `dsa` is. The
     /// node checks [`DsEntry::fits_pool`].
@@ -241,68 +241,14 @@ define_p2p! {
 
   stub_empty {
   }
-}
 
-/// Reads each listed type field by field, every list whole.
-///
-/// Core's handlers for these commands read the whole list and check its size
-/// after the read. `BaseCodec` refuses a count above the type's limit before
-/// any entry, so the handler read takes each list with `Vec`'s own codec.
-macro_rules! read_lists_whole {
-  ($($ty:ident { $($field:ident),+ })+) => {$(
-    impl MsgDecode for $ty {
-      fn decode_msg(data: &mut &[u8], _: &crate::ctx::ProtoCtx) -> Result<Self, crate::P2pDecodeError> {
-        $(let $field = dash_types::codec::BaseCodec::decode(data)?;)+
-        Ok(Self::new($($field),+))
-      }
-    }
-  )+};
+  unassigned {
+    // `feefilter`, which Dash does not implement.
+    5,
+    // Assigned in BIP324, not implemented.
+    29, 30, 31, 32,
+  }
 }
-
-read_lists_whole! {
-  Addr { addrs }
-  AddrV2Msg { addrs }
-  Inv { inventory }
-  GetData { inventory }
-  NotFound { inventory }
-  GetHeaders { version, locator_hashes, hash_stop }
-  GetHeaders2 { version, locator_hashes, hash_stop }
-  GetBlocks { version, locator_hashes, hash_stop }
-}
-
-impl MsgDecode for Ping {}
-impl MsgDecode for Pong {}
-impl MsgDecode for GovSync {}
-impl MsgDecode for GovObject {}
-impl MsgDecode for GetMnListDiff {}
-impl MsgDecode for SendDsq {}
-impl MsgDecode for QSendRecSigs {}
-impl MsgDecode for Block {}
-impl MsgDecode for Transaction {}
-impl MsgDecode for FilterLoad {}
-impl MsgDecode for FilterAdd {}
-impl MsgDecode for SendCmpct {}
-impl MsgDecode for CmpctBlock {}
-impl MsgDecode for GetBlockTxn {}
-impl MsgDecode for BlockTxn {}
-impl MsgDecode for GetCFilters {}
-impl MsgDecode for GetCFHeaders {}
-impl MsgDecode for GetCFCheckpt {}
-impl MsgDecode for MerkleBlock {}
-impl MsgDecode for CFilter {}
-impl MsgDecode for CFHeaders {}
-impl MsgDecode for CFCheckpt {}
-impl MsgDecode for SendTxRcncl {}
-impl MsgDecode for Ssc {}
-impl MsgDecode for Spork {}
-impl MsgDecode for Commitment {}
-impl MsgDecode for RecoveredSig {}
-impl MsgDecode for ClSig {}
-impl MsgDecode for IsdLock {}
-impl MsgDecode for MnAuth {}
-impl MsgDecode for PlatformBan {}
-impl MsgDecode for QData {}
-impl MsgDecode for GetQrInfo {}
 
 #[cfg(test)]
 mod tests {
@@ -375,36 +321,23 @@ mod tests {
     check();
   }
 
-  /// The handler read takes a list past the `BaseCodec` limit whole.
   #[rstest]
-  #[case::inv(CommandString::INV, &[], &INVENTORY, &[], 50_000)]
-  #[case::getdata(CommandString::GETDATA, &[], &INVENTORY, &[], 50_000)]
-  #[case::notfound(CommandString::NOTFOUND, &[], &INVENTORY, &[], 50_000)]
-  #[case::getblocks(CommandString::GETBLOCKS, &VERSION, &HASH, &HASH, 101)]
-  #[case::getheaders(CommandString::GETHEADERS, &VERSION, &HASH, &HASH, 101)]
-  #[case::getheaders2(CommandString::GETHEADERS2, &VERSION, &HASH, &HASH, 101)]
-  #[case::addr(CommandString::ADDR, &[], &ADDR, &[], 1_000)]
-  #[case::addrv2(CommandString::ADDRV2, &[], &ADDRV2, &[], 1_000)]
-  fn dispatch_reads_lists_whole(
-    #[case] cmd: CommandString,
-    #[case] prefix: &[u8],
-    #[case] entry: &[u8],
-    #[case] suffix: &[u8],
-    #[case] limit: usize,
-  ) {
-    let ctx = crate::ctx::ProtoCtx::new(ProtocolVersion::V24_0, dash_pkc::bls::BlsCtx::BASIC);
-    let over = payload(prefix, limit + 1, entry, suffix);
-    let read = P2pMsg::decode_with_policy(&cmd, &over, &ctx)
-      .map(|decoded| (decoded.msg.command(), decoded.msg.is_unknown(), decoded.consumed));
-    assert_eq!(read, Ok((cmd, false, over.len())));
-  }
-
-  /// `getsporks` is typed and reads none of its payload.
-  #[rstest]
-  fn getsporks_reads_nothing() {
-    let ctx = crate::ctx::ProtoCtx::new(ProtocolVersion::V24_0, dash_pkc::bls::BlsCtx::BASIC);
-    let read = P2pMsg::decode_with_policy(&CommandString::GETSPORKS, &[0, 1, 2], &ctx)
-      .map(|decoded| (decoded.msg.is_stub(), decoded.msg, decoded.consumed));
-    assert_eq!(read, Ok((false, P2pMsg::GetSporks, 0)));
+  #[case::inv(CommandString::INV, &[], 50_000)]
+  #[case::getdata(CommandString::GETDATA, &[], 50_000)]
+  #[case::notfound(CommandString::NOTFOUND, &[], 50_000)]
+  #[case::getblocks(CommandString::GETBLOCKS, &VERSION, 101)]
+  #[case::getheaders(CommandString::GETHEADERS, &VERSION, 101)]
+  #[case::getheaders2(CommandString::GETHEADERS2, &VERSION, 101)]
+  #[case::addr(CommandString::ADDR, &[], 1_000)]
+  #[case::addrv2(CommandString::ADDRV2, &[], 1_000)]
+  fn dispatch_keeps_the_limit(#[case] cmd: CommandString, #[case] prefix: &[u8], #[case] limit: usize) {
+    let bare = payload(prefix, limit + 1, &[], &[]);
+    assert_eq!(
+      P2pMsg::decode_payload(&cmd, &bare),
+      Err(crate::P2pDecodeError::Consensus(DecodeError::CompactSizeExceedsLimit {
+        limit,
+        value: limit as u64 + 1,
+      }))
+    );
   }
 }

@@ -28,9 +28,6 @@ pub struct Ping {
 
 impl_new! {
 /// Keepalive response echoing the nonce from a `Ping`.
-///
-/// Core reads the nonce only when at least 8 bytes remain. A shorter payload
-/// reads nothing and cancels the outstanding ping without a measurement.
 #[derive(Clone, Copy, CopyGetters, Debug, Eq, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 pub struct Pong {
@@ -71,10 +68,9 @@ hash_impl!(Pong);
 mod tests {
   use super::*;
   use crate::command::CommandString;
-  use crate::ctx::ProtoCtx;
-  use crate::msg::{DecodedMsg, P2pMsg};
+  use crate::msg::P2pMsg;
   use crate::prelude::*;
-  use crate::version::ProtocolVersion;
+  use crate::P2pDecodeError;
 
   use dash_dev::{assert_json_rt, assert_serde_rt, check_wire, Corpus};
   use rstest::rstest;
@@ -94,7 +90,7 @@ mod tests {
   }
 
   /// A corpus pong cut to nothing decodes without a nonce and encodes back to
-  /// nothing. A cut to 1 to 7 bytes leaves them unread, as Core does.
+  /// nothing. A cut to 1 to 7 bytes leaves them unread, as trailing bytes.
   #[rstest]
   fn corpus_pong_cut_short() {
     let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "ping");
@@ -102,12 +98,11 @@ mod tests {
       let mut raw = Vec::new();
       full.encode(&mut raw);
       for len in 0..raw.len() {
-        let expected = Ok(DecodedMsg {
-          msg: P2pMsg::Pong(Pong { nonce: None }),
-          consumed: 0,
-        });
-        let ctx = ProtoCtx::new(ProtocolVersion::V23_1, dash_pkc::bls::BlsCtx::BASIC);
-        let decoded = P2pMsg::decode_with_policy(&CommandString::PONG, &raw[..len], &ctx);
+        let expected = match len {
+          0 => Ok(P2pMsg::Pong(Pong { nonce: None })),
+          _ => Err(P2pDecodeError::Consensus(DecodeError::TrailingBytes { remaining: len })),
+        };
+        let decoded = P2pMsg::decode_payload(&CommandString::PONG, &raw[..len]);
         assert_eq!(decoded, expected, "{label} cut at {len}");
       }
     }

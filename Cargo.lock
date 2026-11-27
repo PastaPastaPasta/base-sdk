@@ -455,7 +455,6 @@ dependencies = [
  "dash-primitives",
  "dash-script",
  "dash-types",
- "divan",
  "getset",
  "hex-conservative",
  "rstest",

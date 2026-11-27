@@ -8,8 +8,7 @@
 //! premature commitments. [`DkgMessage`] gives the order in which Core's
 //! handler and worker take them.
 
-use crate::codec::{codec_p2p, decode_whole, dsha256, MsgDecode};
-use crate::ctx::ProtoCtx;
+use crate::codec::{codec_p2p, decode_whole, dsha256};
 use crate::error::P2pDecodeError;
 use crate::prelude::*;
 
@@ -47,9 +46,9 @@ const PREFIX_LEN: u64 = 1 + 32 + 32;
 /// 5. The queue of the quorum's session handler; none scores 100. The queue
 ///    drops, unscored and unread, a hash it has seen and a message over the
 ///    sender's quota.
-/// 6. On the DKG worker, the read: [`MsgDecode::decode_msg`] of the whole
-///    payload, then [`DkgMessage::eager`] under the process-wide scheme. A
-///    failure of either scores 100.
+/// 6. On the DKG worker, the read of the whole payload, then
+///    [`DkgMessage::eager`] under the process-wide scheme. A failure of either
+///    scores 100.
 ///
 /// Core's other nodes read none of them: an observer ignores them, and a
 /// node with no LLMQ role scores each 10.
@@ -62,7 +61,7 @@ const PREFIX_LEN: u64 = 1 + 32 + 32;
 /// The BLS fields hold the wire bytes. Core signs and checks the fields as
 /// its eager read leaves them, so a sign hash is of the message
 /// [`DkgMessage::eager`] returns.
-pub trait DkgMessage: BaseCodec + MsgDecode {
+pub trait DkgMessage: BaseCodec {
   /// The message's command.
   const COMMAND: &'static str;
 
@@ -159,25 +158,9 @@ fn eager_sig(sig: &BlsSigBytes, bls: BlsCtx) -> Result<BlsSigBytes, BlsDecodeErr
 /// it, whatever the quorum's parameters.
 const HARD_CEILING: usize = 1 << 20;
 
-/// The impls every DKG message shares: the worker's whole read and a label.
+/// The impl every DKG message shares: a label.
 macro_rules! dkg_message {
   ($ty:ident, $command:literal) => {
-    impl MsgDecode for $ty {
-      /// The worker's whole read, after refusing a payload over 1 MiB as
-      /// Core's size cap does for every quorum. The quorum's own cap and the
-      /// framing walk are [`DkgMessage::check_payload`]'s.
-      fn decode_msg(data: &mut &[u8], _ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-        if data.len() > HARD_CEILING {
-          return Err(P2pDecodeError::HandlerPayloadTooLarge {
-            command: $command,
-            size: data.len(),
-            max: HARD_CEILING,
-          });
-        }
-        decode_whole(data)
-      }
-    }
-
     impl fmt::Display for $ty {
       fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, concat!($command, "({}, {})"), self.quorum_hash, self.pro_tx_hash)

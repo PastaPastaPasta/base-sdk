@@ -6,12 +6,9 @@
 
 //! Standard header messages.
 
-use crate::codec::{impl_p2p, read_count_at_most, MsgDecode};
-use crate::ctx::ProtoCtx;
-use crate::limits::MAX_HEADERS_UNCOMPRESSED_RESULT;
+use crate::codec::impl_p2p;
 use crate::prelude::*;
 use crate::version::ProtocolVersion;
-use crate::P2pDecodeError;
 
 use dash_primitives::{hash_impl, BlockHash, BlockHeader, MerkleRoot};
 use dash_types::codec::{self, BaseCodec, DecodeError, EncodeBuf};
@@ -19,7 +16,8 @@ use dash_types::type_id::TypeId;
 use dash_types::{impl_new, impl_vec, CompactSize};
 use getset::{CopyGetters, Getters};
 
-/// The fewest bytes a `headers` entry takes, a header and its tx count.
+/// Size of the smallest `headers` entry, an 80-byte header and a one-byte
+/// tx count.
 const MIN_HEADERS_SIZE: usize = 81;
 
 /// Reads an entry count of at most `max_count`.
@@ -59,35 +57,6 @@ impl GetHeaders {
 }
 
 impl_new! {
-/// Requests an `inv` of the blocks after a locator, Core's `getblocks`.
-///
-/// The wire form equals [`GetHeaders`]'s: Core's `CBlockLocator` and a stop
-/// hash.
-#[derive(Clone, CopyGetters, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
-#[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
-pub struct GetBlocks {
-  /// The sender's stream version, which Core reads and ignores.
-  #[getset(get_copy = "pub")]
-  version: ProtocolVersion,
-  /// Block locator hashes (newest first).
-  #[getset(get = "pub")]
-  locator_hashes: Vec<BlockHash>,
-  /// Stop hash (zero to get as many as possible).
-  #[getset(get_copy = "pub")]
-  hash_stop: BlockHash,
-}
-}
-
-impl_vec!(GetBlocks, { version, locator_hashes: Self::MAX_LOCATOR_COUNT, hash_stop });
-impl_p2p!(GetBlocks);
-hash_impl!(GetBlocks);
-
-impl GetBlocks {
-  /// The most locator hashes a `getblocks` carries.
-  pub const MAX_LOCATOR_COUNT: usize = GetHeaders::MAX_LOCATOR_COUNT;
-}
-
-impl_new! {
 /// Response carrying block headers.
 #[derive(Clone, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
@@ -102,12 +71,22 @@ impl_p2p!(Headers);
 
 impl BaseCodec for Headers {
   /// Decodes a `headers`, reading the CompactSize transaction count after
-  /// each header and ignoring it. A count above [`Self::MAX_COUNT`] or one
-  /// the bytes cannot hold fails before any header; for Core's handler read
-  /// use [`P2pMsg::decode_with_policy`](crate::P2pMsg::decode_with_policy).
+  /// each header and ignoring it.
   fn decode(data: &mut &[u8]) -> Result<Self, DecodeError> {
     let count = decode_count(data, Self::MAX_COUNT, MIN_HEADERS_SIZE)?;
-    Self::read(data, count)
+    let mut headers = Vec::with_capacity(count);
+    for _ in 0..count {
+      headers.push(BlockHeader::new(
+        i32::decode(data)?,
+        BlockHash::decode(data)?,
+        MerkleRoot::decode(data)?,
+        u32::decode(data)?,
+        u32::decode(data)?,
+        u32::decode(data)?,
+      ));
+      CompactSize::decode(data)?;
+    }
+    Ok(Self { headers })
   }
 
   /// Encodes a `headers`, writing a transaction count of zero after each
@@ -130,32 +109,7 @@ hash_impl!(Headers);
 
 impl Headers {
   /// The most headers a `headers` message carries.
-  pub const MAX_COUNT: usize = MAX_HEADERS_UNCOMPRESSED_RESULT;
-
-  /// Reads `count` headers, each followed by a transaction count that Core
-  /// reads with `ReadCompactSize` and ignores.
-  fn read(data: &mut &[u8], count: usize) -> Result<Self, DecodeError> {
-    let mut headers = Vec::with_capacity(count);
-    for _ in 0..count {
-      headers.push(BlockHeader::new(
-        i32::decode(data)?,
-        BlockHash::decode(data)?,
-        MerkleRoot::decode(data)?,
-        u32::decode(data)?,
-        u32::decode(data)?,
-        u32::decode(data)?,
-      ));
-      CompactSize::decode(data)?;
-    }
-    Ok(Self { headers })
-  }
-}
-
-impl MsgDecode for Headers {
-  fn decode_msg(data: &mut &[u8], _ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-    let count = read_count_at_most(data, "headers", MAX_HEADERS_UNCOMPRESSED_RESULT)?;
-    Ok(Self::read(data, count)?)
-  }
+  pub const MAX_COUNT: usize = 2_000;
 }
 
 #[cfg(test)]

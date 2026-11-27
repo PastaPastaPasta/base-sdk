@@ -16,8 +16,7 @@
 //! written; it is a Core key only for [`DsQueue`] (Core keys a [`DsTx`] by
 //! its transaction's hash).
 
-use crate::codec::{codec_p2p, dsha256, impl_p2p, MsgDecode};
-use crate::ctx::ProtoCtx;
+use crate::codec::{codec_p2p, dsha256, impl_p2p};
 use crate::error::P2pDecodeError;
 use crate::prelude::*;
 use crate::version::ProtocolVersion;
@@ -70,8 +69,7 @@ pub struct DsAccept {
 impl_p2p!(DsAccept);
 
 impl BaseCodec for DsAccept {
-  /// Reads the flags when a byte follows the transaction; a peer's message
-  /// is read at its version ([`MsgDecode::decode_msg`]).
+  /// Reads the flags when a byte follows the transaction.
   fn decode(data: &mut &[u8]) -> Result<Self, DecodeError> {
     Self::read(data, |rest| !rest.is_empty())
   }
@@ -108,16 +106,6 @@ impl DsAccept {
   }
 }
 
-impl MsgDecode for DsAccept {
-  /// The flags byte at the negotiated version, as Core's
-  /// `SERIALIZE_METHODS` reads it.
-  fn decode_msg(data: &mut &[u8], ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-    Ok(Self::read(data, |_| {
-      ctx.version() >= ProtocolVersion::COINJOIN_REBALANCE
-    })?)
-  }
-}
-
 codec_p2p! {
 /// A participant's inputs and outputs, the `dsi` payload (Core's
 /// `CCoinJoinEntry`). The collateral sits between the two lists.
@@ -146,8 +134,6 @@ impl DsEntry {
   }
 }
 
-impl MsgDecode for DsEntry {}
-
 codec_p2p! {
 /// The transaction to sign, the `dsf` payload.
 ///
@@ -167,8 +153,6 @@ pub struct DsFinalTx {
   tx: Transaction,
 }
 }
-
-impl MsgDecode for DsFinalTx {}
 
 codec_p2p! {
 /// A participant's signed inputs of the final transaction, the `dss`
@@ -204,8 +188,6 @@ impl DsSignedInputs {
   }
 }
 
-impl MsgDecode for DsSignedInputs {}
-
 codec_p2p! {
 /// The end of a session, the `dsc` payload; read per session as
 /// [`DsFinalTx`] is.
@@ -221,8 +203,6 @@ pub struct DsComplete {
   message: i32,
 }
 }
-
-impl MsgDecode for DsComplete {}
 
 codec_p2p! {
 /// A session's status, the `dssu` payload (Core's
@@ -246,8 +226,6 @@ pub struct DsStatusUpdate {
   message_id: i32,
 }
 }
-
-impl MsgDecode for DsStatusUpdate {}
 
 codec_p2p! {
 /// A masternode's mixing queue, the `dsq` payload (Core's
@@ -294,8 +272,6 @@ impl DsQueue {
   }
 }
 
-impl MsgDecode for DsQueue {}
-
 codec_p2p! {
 /// A masternode-signed mixed transaction, the `dstx` payload (Core's
 /// `CCoinJoinBroadcastTx`). Core keys it by the transaction's hash
@@ -331,5 +307,3 @@ impl DsTx {
     dsha256(&buf)
   }
 }
-
-impl MsgDecode for DsTx {}

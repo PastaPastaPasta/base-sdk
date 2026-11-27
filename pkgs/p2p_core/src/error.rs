@@ -7,8 +7,6 @@
 //! P2P-layer decoding errors.
 
 use crate::command::CommandString;
-use crate::msg::Version;
-use crate::prelude::*;
 
 use dash_types::codec::DecodeError;
 use dash_types::type_id::Unencodable;
@@ -16,46 +14,50 @@ use dash_types::type_id::Unencodable;
 use core::fmt;
 
 /// An error encountered during P2P message decoding.
-#[derive(Clone, Debug, Eq, Hash, PartialEq, Unencodable)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, thiserror::Error, Unencodable)]
 pub enum P2pDecodeError {
-  /// A field failed to decode, as a Core read throws.
-  Consensus(DecodeError),
-  /// V2 short ID does not map to a known message.
+  /// A field failed to decode.
+  #[error(transparent)]
+  Consensus(#[from] DecodeError),
+  /// Unrecognised 12-byte command string.
+  #[error(fmt = fmt_unknown_command)]
+  UnknownCommand {
+    /// The raw command bytes.
+    bytes: [u8; 12],
+  },
+  /// V2 contents end before the message type does.
+  #[error("missing command")]
+  MissingCommand,
+  /// A command that fails [`CommandString::is_valid_v2`].
+  #[error(fmt = fmt_invalid_command)]
+  InvalidCommand {
+    /// The command as received.
+    command: CommandString,
+  },
+  /// V2 short ID outside the short ID tables.
+  #[error("unknown v2 short id: {id}")]
   UnknownShortId {
     /// The short ID byte.
     id: u8,
   },
   /// Message payload exceeds the allowed size.
+  #[error(fmt = fmt_payload_too_large)]
   PayloadTooLarge {
     /// The message's command.
     command: CommandString,
+    /// Size of the payload, or of the whole contents for `split_v2` and
+    /// `decode_v2`, in bytes.
+    size: usize,
+    /// Maximum allowed size, in bytes.
+    max: usize,
+  },
+  /// Message carries a payload where none is permitted.
+  #[error("{command} must have an empty payload, got {size} bytes")]
+  PayloadNotEmpty {
+    /// Wire command name.
+    command: &'static str,
     /// Size of the raw payload, in bytes.
     size: usize,
-    /// Maximum allowed size, in bytes.
-    max: usize,
-  },
-  /// V2 packet contents exceed the transport limit.
-  ///
-  /// Core disconnects on the decrypted length, before reading the type.
-  ContentsTooLarge {
-    /// Size of the contents, type included, in bytes.
-    size: usize,
-    /// Maximum allowed size, in bytes.
-    max: usize,
-  },
-  /// A command or long-form type Core's transport refuses, which it drops.
-  ///
-  /// Core keeps the peer and never hands the message to its handlers.
-  InvalidCommand {
-    /// The command as received.
-    command: CommandString,
-  },
-  /// V2 packet contents without a type byte, which Core drops.
-  EmptyV2Contents,
-  /// A V2 long-form type cut short, which Core drops.
-  TruncatedV2Type {
-    /// Type bytes present, of 12.
-    remaining: usize,
   },
   /// A payload longer than its handler accepts, below the transport's limit.
   ///
@@ -63,6 +65,7 @@ pub enum P2pDecodeError {
   /// misbehaviour at the discouragement threshold: it disconnects and
   /// discourages the peer, except one it may not ban. `PayloadTooLarge`
   /// disconnects at the transport without discouraging.
+  #[error("{command} payload over its handler's limit: {size} bytes, max {max}")]
   HandlerPayloadTooLarge {
     /// Wire command name.
     command: &'static str,
@@ -74,6 +77,7 @@ pub enum P2pDecodeError {
   /// A message lists more entries than its handler accepts.
   ///
   /// Core checks the count before reading any entry and penalises the peer.
+  #[error("{command} lists {count} entries, max {max}")]
   TooManyEntries {
     /// Wire command name.
     command: &'static str,
@@ -88,65 +92,50 @@ pub enum P2pDecodeError {
   /// reading it and refuses a count outside the quorum's bounds, a payload
   /// cut short or bytes after the message; it scores the peer's misbehaviour
   /// at the discouragement threshold.
+  #[error("{command} framing does not fit its quorum")]
   DkgFraming {
     /// Wire command name.
     command: &'static str,
   },
-  /// A `version` whose fields after `addr_recv` fail to decode.
-  ///
-  /// Core checks the peer's version and services in `head` before it reads
-  /// the later fields, and throws only after those checks pass.
-  VersionTail {
-    /// The fields decoded before the failure, the optional ones absent.
-    head: Box<Version>,
-    /// The decode failure in the optional fields.
-    error: String,
-  },
   /// A field value is outside the valid range.
+  #[error("invalid value for {field}")]
   InvalidValue {
     /// Brief description of what was invalid.
     field: &'static str,
   },
 }
 
-impl From<DecodeError> for P2pDecodeError {
-  fn from(e: DecodeError) -> Self {
-    Self::Consensus(e)
-  }
+/// Formats `P2pDecodeError::UnknownCommand`, escaping non-printable bytes.
+fn fmt_unknown_command(bytes: &[u8; 12], f: &mut fmt::Formatter<'_>) -> fmt::Result {
+  f.write_str("unknown command: ")?;
+  write_command(bytes, f)
 }
 
-impl fmt::Display for P2pDecodeError {
-  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    match self {
-      Self::Consensus(e) => write!(f, "{e}"),
-      Self::UnknownShortId { id } => {
-        write!(f, "unknown v2 short id: {id}")
-      }
-      Self::PayloadTooLarge { command, size, max } => {
-        write!(f, "{command} payload too large: {size} bytes, max {max}")
-      }
-      Self::ContentsTooLarge { size, max } => {
-        write!(f, "v2 contents too large: {size} bytes, max {max}")
-      }
-      Self::InvalidCommand { command } => write!(f, "invalid command {:x?}", command.as_bytes()),
-      Self::EmptyV2Contents => f.write_str("empty v2 contents"),
-      Self::TruncatedV2Type { remaining } => {
-        write!(f, "v2 long-form type cut short: {remaining} of 12 bytes")
-      }
-      Self::HandlerPayloadTooLarge { command, size, max } => {
-        write!(f, "{command} payload over its handler's limit: {size} bytes, max {max}")
-      }
-      Self::TooManyEntries { command, count, max } => {
-        write!(f, "{command} lists {count} entries, max {max}")
-      }
-      Self::DkgFraming { command } => write!(f, "{command} framing does not fit its quorum"),
-      Self::VersionTail { error, .. } => write!(f, "version after addr_recv: {error}"),
-      Self::InvalidValue { field } => {
-        write!(f, "invalid value for {field}")
-      }
+/// Formats `P2pDecodeError::InvalidCommand`, escaping non-printable bytes.
+fn fmt_invalid_command(command: &CommandString, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+  f.write_str("invalid command: ")?;
+  write_command(command.as_bytes(), f)
+}
+
+/// Formats `P2pDecodeError::PayloadTooLarge`, escaping non-printable bytes.
+fn fmt_payload_too_large(
+  command: &CommandString,
+  size: &usize,
+  max: &usize,
+  f: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+  write!(f, "payload too large: {size} bytes, max {max}, command ")?;
+  write_command(command.as_bytes(), f)
+}
+
+/// Writes command bytes up to the first NUL, escaping non-printable bytes.
+fn write_command(bytes: &[u8; 12], f: &mut fmt::Formatter<'_>) -> fmt::Result {
+  for &b in bytes.iter().take_while(|&&b| b != 0) {
+    if b.is_ascii_graphic() || b == b' ' {
+      write!(f, "{}", b as char)?;
+    } else {
+      write!(f, "\\x{b:02x}")?;
     }
   }
+  Ok(())
 }
-
-#[cfg(feature = "std")]
-impl std::error::Error for P2pDecodeError {}

@@ -7,11 +7,9 @@
 //! Compressed header messages.
 
 use super::headers::{decode_count, GetHeaders, Headers};
-use crate::codec::{impl_p2p, read_count_at_most, MsgDecode};
-use crate::ctx::ProtoCtx;
+use crate::codec::impl_p2p;
 use crate::prelude::*;
 use crate::version::ProtocolVersion;
-use crate::P2pDecodeError;
 
 use dash_primitives::{hash_impl, BlockHash, BlockHeader, MerkleRoot};
 use dash_types::codec::{BaseCodec, DecodeError, EncodeBuf};
@@ -97,24 +95,18 @@ impl CompressedHeader {
 
   /// Reads an entry, restoring the fields it leaves out from `prev` and
   /// `versions` as [`Self::compress`] takes them. A field with nothing to
-  /// restore it from stays zero. `hash` gives the hash of `prev` when the
-  /// entry leaves its previous block hash out.
-  fn decode_wire(
-    data: &mut &[u8],
-    prev: Option<&BlockHeader>,
-    versions: &mut Vec<i32>,
-    hash: &mut impl FnMut(&BlockHeader) -> BlockHash,
-  ) -> Result<Self, DecodeError> {
+  /// restore it from stays zero.
+  fn decode_wire(data: &mut &[u8], prev: Option<&BlockHeader>, versions: &mut Vec<i32>) -> Result<Self, DecodeError> {
     let flags = u8::decode(data)?;
     let version = if flags & VERSION_OFFSET_MASK == 0 {
       Some(i32::decode(data)?)
     } else {
       None
     };
-    let wire_prev_hash = if flags & FLAG_PREV_HASH != 0 {
-      Some(BlockHash::decode(data)?)
+    let prev_hash = if flags & FLAG_PREV_HASH != 0 {
+      BlockHash::decode(data)?
     } else {
-      None
+      prev.map(BlockHeader::hash).unwrap_or_default()
     };
     let merkle_root = MerkleRoot::decode(data)?;
     let (time, time_offset) = if flags & FLAG_TIMESTAMP_FULL != 0 {
@@ -133,11 +125,6 @@ impl CompressedHeader {
       prev.map_or(0, BlockHeader::bits)
     };
     let nonce = u32::decode(data)?;
-    // As Core's `Uncompress`, hash `prev` only once the whole entry is read.
-    let prev_hash = match wire_prev_hash {
-      Some(prev_hash) => prev_hash,
-      None => prev.map(hash).unwrap_or_default(),
-    };
     let version = match (version, prev) {
       (Some(version), _) => {
         save_version(versions, version);
@@ -160,18 +147,6 @@ impl CompressedHeader {
       header: BlockHeader::new(version, prev_hash, merkle_root, time, bits, nonce),
       time_offset,
     })
-  }
-
-  /// The version offset in the flags: 0 when the entry carries its version,
-  /// else the position plus one of the version in the recent versions.
-  pub const fn version_offset(&self) -> u8 {
-    self.flags & VERSION_OFFSET_MASK
-  }
-
-  /// Whether the entry leaves its previous block hash out, to be taken from
-  /// the hash of the header before it.
-  pub const fn is_prev_hash_compressed(&self) -> bool {
-    self.flags & FLAG_PREV_HASH == 0
   }
 
   /// Writes the fields the flags put on the wire.
@@ -230,11 +205,8 @@ impl GetHeaders2 {
 }
 
 /// Response carrying delta-compressed block headers.
-///
-/// A deserialized message must hold the headers its wire form decodes to.
 #[derive(Clone, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "Headers2Fields", into = "Headers2Fields"))]
 pub struct Headers2 {
   /// Entries in chain order.
   #[getset(get = "pub")]
@@ -249,7 +221,13 @@ impl BaseCodec for Headers2 {
   /// to restore from.
   fn decode(data: &mut &[u8]) -> Result<Self, DecodeError> {
     let count = decode_count(data, Self::MAX_COUNT, MIN_HEADERS2_SIZE)?;
-    Self::read(data, count, &mut |h: &BlockHeader| h.hash())
+    let mut versions = Vec::with_capacity(MAX_VERSION_CACHE);
+    let mut headers: Vec<CompressedHeader> = Vec::with_capacity(count);
+    for _ in 0..count {
+      let entry = CompressedHeader::decode_wire(data, headers.last().map(CompressedHeader::header), &mut versions)?;
+      headers.push(entry);
+    }
+    Ok(Self { headers })
   }
 
   /// Encodes a `headers2`, writing each entry in the form it took on the
@@ -295,57 +273,6 @@ impl Headers2 {
     self.headers.iter().map(CompressedHeader::header)
   }
 
-  /// Whether the decoder took the hash of header `index - 1` for header
-  /// `index`'s previous block hash, Core's `Uncompress` hash.
-  ///
-  /// `header[index].prev_hash` is then that hash.
-  pub fn is_prev_hash_derived(&self, index: usize) -> bool {
-    index > 0
-      && self
-        .headers
-        .get(index)
-        .is_some_and(CompressedHeader::is_prev_hash_compressed)
-  }
-
-  /// Decodes a `headers2` payload as Core's handler reads it, taking each
-  /// previous block hash Core's `Uncompress` takes from `hash`.
-  ///
-  /// `hash` is called once for every header after the first whose previous
-  /// block hash is left off, in order, and only for headers read before a
-  /// failure, as in Core. A count above [`Self::max_count`] for `ctx` is
-  /// rejected before any header is read, and so is a count larger than the
-  /// bytes left; another count the headers cannot fill fails where they run
-  /// out.
-  ///
-  /// # Errors
-  ///
-  /// Returns `TooManyEntries` for a count above Core's limit, or the read
-  /// error where Core's handler throws.
-  pub fn decode_with_hasher(
-    data: &mut &[u8],
-    ctx: &ProtoCtx,
-    mut hash: impl FnMut(&BlockHeader) -> BlockHash,
-  ) -> Result<Self, P2pDecodeError> {
-    let count = read_count_at_most(data, "headers2", Self::max_count(ctx.version()))?;
-    Ok(Self::read(data, count, &mut hash)?)
-  }
-
-  /// Reads `count` entries, each restored against the one before it.
-  fn read(
-    data: &mut &[u8],
-    count: usize,
-    hash: &mut impl FnMut(&BlockHeader) -> BlockHash,
-  ) -> Result<Self, DecodeError> {
-    let mut versions = Vec::with_capacity(MAX_VERSION_CACHE);
-    let mut headers: Vec<CompressedHeader> = Vec::with_capacity(count);
-    for _ in 0..count {
-      let prev = headers.last().map(CompressedHeader::header);
-      let entry = CompressedHeader::decode_wire(data, prev, &mut versions, hash)?;
-      headers.push(entry);
-    }
-    Ok(Self { headers })
-  }
-
   /// Compresses `headers`, the first one whole, keeping its version for the
   /// rest if `keep_first`.
   fn compress(headers: &[BlockHeader], keep_first: bool) -> Self {
@@ -363,42 +290,6 @@ impl Headers2 {
     Self {
       headers: iter::once(CompressedHeader::whole(first)).chain(rest).collect(),
     }
-  }
-}
-
-impl MsgDecode for Headers2 {
-  fn decode_msg(data: &mut &[u8], ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-    Self::decode_with_hasher(data, ctx, |h| h.hash())
-  }
-}
-
-/// A [`Headers2`]'s fields, checked by a round trip through the wire when
-/// deserialized.
-#[cfg(feature = "serde")]
-#[derive(Clone, Debug, Eq, Hash, PartialEq, Unencodable, ::serde::Serialize, ::serde::Deserialize)]
-struct Headers2Fields {
-  headers: Vec<CompressedHeader>,
-}
-
-#[cfg(feature = "serde")]
-impl TryFrom<Headers2Fields> for Headers2 {
-  type Error = &'static str;
-
-  fn try_from(f: Headers2Fields) -> Result<Self, Self::Error> {
-    let msg = Self { headers: f.headers };
-    let mut wire = Vec::new();
-    msg.encode(&mut wire);
-    match Self::decode(&mut &wire[..]) {
-      Ok(decoded) if decoded == msg => Ok(msg),
-      _ => Err("headers2 headers must be the ones their wire form decodes to"),
-    }
-  }
-}
-
-#[cfg(feature = "serde")]
-impl From<Headers2> for Headers2Fields {
-  fn from(m: Headers2) -> Self {
-    Self { headers: m.headers }
   }
 }
 
@@ -519,60 +410,6 @@ mod tests {
         remaining: MIN_HEADERS2_SIZE,
       })
     );
-  }
-
-  /// Decodes `bytes` under the v24 handler, returning the result and the
-  /// nonces of the headers the decoder hashed, in order.
-  fn hashed(bytes: &[u8]) -> (Result<Headers2, P2pDecodeError>, Vec<u32>) {
-    let ctx = ProtoCtx::new(ProtocolVersion::V24_0, dash_pkc::bls::BlsCtx::BASIC);
-    let mut nonces = Vec::new();
-    let r = Headers2::decode_with_hasher(&mut &bytes[..], &ctx, |h| {
-      nonces.push(h.nonce());
-      h.hash()
-    });
-    (r, nonces)
-  }
-
-  #[rstest]
-  fn hashes_only_where_core_does(#[with(5)] chain: Vec<BlockHeader>) {
-    let mut msg = Headers2::announce(&chain);
-    msg.headers[3].flags |= FLAG_PREV_HASH;
-    let mut bytes = Vec::new();
-    msg.encode(&mut bytes);
-    let (r, nonces) = hashed(&bytes);
-    assert!(r.is_ok());
-    assert_eq!(nonces, [0, 1, 3]);
-    // Cut inside header 3: hashed for headers 1 and 2 only.
-    let (r, nonces) = hashed(&bytes[..bytes.len() - 50]);
-    assert!(r.is_err());
-    assert_eq!(nonces, [0, 1]);
-    // Cut header 2, which leaves its previous hash out, after its flags: Core
-    // throws before it hashes header 1.
-    let msg = Headers2::announce(&chain[..3]);
-    assert!(msg.headers[2].is_prev_hash_compressed());
-    let (mut three, mut two) = (Vec::new(), Vec::new());
-    msg.encode(&mut three);
-    Headers2::announce(&chain[..2]).encode(&mut two);
-    let (r, nonces) = hashed(&three[..two.len() + 1]);
-    assert!(r.is_err());
-    assert_eq!(nonces, [0]);
-    // A count larger than the bytes left fails before any header.
-    let mut count = Vec::new();
-    CompactSize::from(bytes.len()).encode(&mut count);
-    let (r, nonces) = hashed(&[&count[..], &bytes[1..]].concat());
-    assert!(r.is_err());
-    assert!(nonces.is_empty());
-  }
-
-  #[rstest]
-  fn deserialization_checks_the_restored_fields(#[with(3)] chain: Vec<BlockHeader>) {
-    let msg = Headers2::announce(&chain);
-    dash_dev::assert_json_rt(&msg);
-    // Header 2's time goes as a delta, so its encoding drops the edit.
-    let mut edited = msg.clone();
-    let header = &mut edited.headers[2].header;
-    header.set_time(header.time() + 1);
-    assert!(dash_dev::json_rejects::<Headers2>(&dash_dev::to_json(&edited)));
   }
 
   #[rstest]

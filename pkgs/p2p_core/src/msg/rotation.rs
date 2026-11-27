@@ -6,9 +6,7 @@
 
 //! Quorum rotation messages.
 
-use crate::codec::{codec_p2p, decode_flag, impl_p2p, MsgDecode};
-use crate::ctx::ProtoCtx;
-use crate::error::P2pDecodeError;
+use crate::codec::{codec_p2p, decode_flag, impl_p2p};
 use crate::msg::mn_list::{MnListDiff, MnListFormat};
 use crate::prelude::*;
 
@@ -139,7 +137,7 @@ impl_new! {
 /// `CQuorumRotationInfo`).
 ///
 /// Its diffs are in the layout of the negotiated protocol version; the codec
-/// reads the current layout, [`MsgDecode`] the negotiated one, and each diff
+/// reads the current layout, and each diff
 /// is written in its own, so a peer reads them back only when they share one.
 #[derive(Clone, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
@@ -259,17 +257,6 @@ impl QrInfo {
       quorum_snapshot_list,
       mn_list_diff_list,
     })
-  }
-}
-
-impl MsgDecode for QrInfo {
-  /// Decodes rotation info in the negotiated layout.
-  ///
-  /// Core's handler reads nothing from a peer: it penalises one that sends
-  /// `qrinfo` and stops. A node that follows Core decides from the command,
-  /// before decoding, and decodes only the replies to its own requests.
-  fn decode_msg(data: &mut &[u8], ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-    Ok(Self::decode_as(data, MnListFormat::for_version(ctx.version()))?)
   }
 }
 

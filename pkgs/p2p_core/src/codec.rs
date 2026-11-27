@@ -6,8 +6,6 @@
 
 //! Codec helpers for P2P message types.
 
-use crate::ctx::ProtoCtx;
-use crate::limits;
 use crate::prelude::*;
 use crate::P2pDecodeError;
 
@@ -16,35 +14,8 @@ use dash_num::Hash256;
 use dash_types::codec::{read_bytes, BaseCodec, DecodeError, EncodeBuf};
 use dash_types::{CompactSize, Numeric};
 
-/// Core's `MAX_PROTOCOL_MESSAGE_LENGTH`, the V1 payload limit.
-pub const MAX_P2P_PAYLOAD_SIZE: usize = limits::MAX_PROTOCOL_MESSAGE_LENGTH;
-
-/// Core's V2 `MAX_CONTENTS_LEN`: the long-form type and a V1-sized payload.
-///
-/// Core checks it on the whole contents before reading the type, so a
-/// short-ID message may carry 12 payload bytes more than the V1 limit.
-pub(crate) const MAX_V2_CONTENTS_SIZE: usize = limits::MAX_V2_CONTENTS_LEN;
-
-/// A message payload decoded the way Core's handler reads it.
-///
-/// The handler's reads, not `Unserialize` alone, define what a peer may send.
-/// They can depend on the [`ProtoCtx`] and can stop before the end of the
-/// payload, whose remaining bytes Core ignores.
-///
-/// The default reads the type's wire image, for handlers that read exactly
-/// that whatever the context.
-pub trait MsgDecode: BaseCodec {
-  /// Decodes from the front of `data` under `ctx`, advancing past the bytes
-  /// the handler reads.
-  ///
-  /// # Errors
-  ///
-  /// Returns `P2pDecodeError` where Core's handler throws, or stops before
-  /// reading the rest of the payload.
-  fn decode_msg(data: &mut &[u8], _ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-    Ok(Self::decode(data)?)
-  }
-}
+/// Largest P2P message payload, in bytes.
+pub const MAX_P2P_PAYLOAD_SIZE: usize = 3_145_728;
 
 /// Reads a flag as 0 or 1, the bytes Core writes. Core reads any other byte
 /// as `true`; here it is [`DecodeError::NonCanonicalBool`].
@@ -53,12 +24,6 @@ pub(crate) fn decode_flag(data: &mut &[u8]) -> Result<bool, DecodeError> {
     0 => Ok(false),
     1 => Ok(true),
     value => Err(DecodeError::NonCanonicalBool { value }),
-  }
-}
-
-impl<T: MsgDecode> MsgDecode for Box<T> {
-  fn decode_msg(data: &mut &[u8], ctx: &ProtoCtx) -> Result<Self, P2pDecodeError> {
-    T::decode_msg(data, ctx).map(Box::new)
   }
 }
 
@@ -90,6 +55,15 @@ macro_rules! codec_p2p {
   };
 }
 pub(crate) use codec_p2p;
+
+/// `MAX_BLOOM_FILTER_SIZE`, the `filterload` data limit in bytes.
+pub(crate) const MAX_BLOOM_FILTER_SIZE: usize = 36_000;
+
+/// `MAX_HASH_FUNCS`; a `filterload` with more is penalised.
+pub(crate) const MAX_HASH_FUNCS: u32 = 50;
+
+/// `MAX_SCRIPT_ELEMENT_SIZE`, the `filteradd` data limit in bytes.
+pub(crate) const MAX_SCRIPT_ELEMENT_SIZE: usize = 520;
 
 /// Reads Core's `LIMITED_VECTOR(v, limit)` of bytes: a size above `limit`
 /// fails before any byte is read.
