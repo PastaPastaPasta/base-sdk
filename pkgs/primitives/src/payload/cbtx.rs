@@ -6,16 +6,15 @@
 
 //! CoinbaseCommitment coinbase commitment payload (type 5).
 
-use super::bls;
 use crate::codec::impl_payload;
 use crate::{hash_impl, MerkleRoot};
 
 use bitcoin_units::BlockHeight;
-use dash_pkc::bls::BlsGlobalSig;
+use dash_pkc::bls::BlsSigBytes;
 use dash_types::codec::{BaseCodec, DecodeError, EncodeBuf};
 use dash_types::type_id::{TypeId, Unencodable};
 use dash_types::{enum_map, impl_new, impl_num, Checkable, CompactSize, Numeric};
-use getset::{CopyGetters, Getters};
+use getset::CopyGetters;
 
 use core::fmt;
 
@@ -41,7 +40,7 @@ hash_impl!(CbCommitmentVersion);
 
 impl_new! {
 /// CoinbaseCommitment -- coinbase commitment payload.
-#[derive(Clone, CopyGetters, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
+#[derive(Clone, CopyGetters, Debug, Eq, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub struct CoinbaseCommitment {
@@ -60,12 +59,9 @@ pub struct CoinbaseCommitment {
   /// Best ChainLock height difference (v3+, CompactSize).
   #[getset(get_copy = "pub")]
   best_cl_height_diff: Option<u64>,
-  /// Best ChainLock BLS signature (v3+), as its wire bytes. Its scheme is
-  /// Core's process-wide flag where the signature is used, given to
-  /// [`get`](dash_pkc::bls::BlsGlobal::get).
-  #[cfg_attr(feature = "serde", serde(with = "super::bls::serde::opt_global"))]
-  #[getset(get = "pub")]
-  best_cl_signature: Option<BlsGlobalSig>,
+  /// Best ChainLock BLS signature (v3+).
+  #[getset(get_copy = "pub")]
+  best_cl_signature: Option<BlsSigBytes>,
   /// Credit pool balance in duffs (v3+).
   #[getset(get_copy = "pub")]
   credit_pool_balance: Option<i64>,
@@ -91,7 +87,7 @@ impl BaseCodec for CoinbaseCommitment {
     let (best_cl_height_diff, best_cl_signature, credit_pool_balance) = if version.to_base() >= 3 {
       (
         Some(CompactSize::decode(data)?.to_base()),
-        Some(bls::read_global(data)?),
+        Some(BlsSigBytes::decode(data)?),
         Some(i64::decode(data)?),
       )
     } else {
@@ -124,11 +120,11 @@ impl BaseCodec for CoinbaseCommitment {
     }
     if let (Some(diff), Some(sig), Some(bal)) = (
       self.best_cl_height_diff,
-      &self.best_cl_signature,
+      self.best_cl_signature,
       self.credit_pool_balance,
     ) {
       CompactSize::from(diff).encode(buf);
-      sig.to_bytes().encode(buf);
+      sig.encode(buf);
       bal.encode(buf);
     }
     if let Some(root) = self.merkle_root_asset_unlocks {

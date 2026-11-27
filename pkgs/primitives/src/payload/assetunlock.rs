@@ -6,18 +6,17 @@
 
 //! AssetUnlock (type 9): Platform to L1.
 
-use super::bls;
 use super::sighash::{request_id, tx_bytes_unsigned};
+use crate::codec::codec_payload;
 use crate::prelude::*;
 use crate::sptx::QuorumHash;
-use crate::{hash_impl, Transaction};
+use crate::Transaction;
 
 use dash_num::Hash256;
-use dash_pkc::bls::BlsGlobalSig;
-use dash_types::codec::{BaseCodec, DecodeError, EncodeBuf};
+use dash_pkc::bls::BlsSigBytes;
 use dash_types::type_id::{TypeId, Unencodable};
-use dash_types::{impl_new, impl_type, Checkable};
-use getset::{CopyGetters, Getters};
+use dash_types::Checkable;
+use getset::CopyGetters;
 
 use core::fmt;
 
@@ -25,11 +24,11 @@ use core::fmt;
 /// `ASSET_UNLOCK_REQUESTID_PREFIX`.
 const ASSET_UNLOCK_REQUESTID_PREFIX: &str = "plwdtx";
 
-impl_new! {
+codec_payload! {
 /// AssetUnlock: Platform-to-L1 (type 9).
 ///
 /// Versions 1 and 2 share a layout; version 2 (v24) changes the txid only.
-#[derive(Clone, CopyGetters, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
+#[derive(Clone, CopyGetters, Debug, Eq, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub struct AssetUnlock {
@@ -48,37 +47,10 @@ pub struct AssetUnlock {
   /// Quorum hash.
   #[getset(get_copy = "pub")]
   quorum_hash: QuorumHash,
-  /// Quorum BLS authorization signature, as its wire bytes. Its scheme is
-  /// Core's process-wide flag where the signature is used, given to
-  /// [`get`](dash_pkc::bls::BlsGlobal::get).
-  #[cfg_attr(feature = "serde", serde(with = "super::bls::serde::global"))]
-  #[getset(get = "pub")]
-  quorum_sig: BlsGlobalSig,
+  /// Quorum BLS authorization signature.
+  #[getset(get_copy = "pub")]
+  quorum_sig: BlsSigBytes,
 }
-}
-
-impl_type!(AssetUnlock);
-
-impl BaseCodec for AssetUnlock {
-  fn decode(data: &mut &[u8]) -> Result<Self, DecodeError> {
-    Ok(Self {
-      version: u8::decode(data)?,
-      index: u64::decode(data)?,
-      fee: u32::decode(data)?,
-      requested_height: u32::decode(data)?,
-      quorum_hash: QuorumHash::decode(data)?,
-      quorum_sig: bls::read_global(data)?,
-    })
-  }
-
-  fn encode(&self, buf: &mut impl EncodeBuf) {
-    self.version.encode(buf);
-    self.index.encode(buf);
-    self.fee.encode(buf);
-    self.requested_height.encode(buf);
-    self.quorum_hash.encode(buf);
-    self.quorum_sig.to_bytes().encode(buf);
-  }
 }
 
 /// Asset unlock validation failure.
@@ -110,8 +82,6 @@ impl Checkable for AssetUnlock {
   }
 }
 
-hash_impl!(AssetUnlock);
-
 impl AssetUnlock {
   /// The bytes whose SHA256d is the message hash the quorum signs: `tx`,
   /// the transaction that carries this payload, serialized whole with the
@@ -137,12 +107,10 @@ impl fmt::Display for AssetUnlock {
 }
 
 #[cfg(all(test, feature = "serde"))]
-#[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;
 
   use dash_dev::{assert_serde_rt, check_sptx, Corpus};
-  use dash_pkc::bls::BLS_SIG_LEN;
   use rstest::rstest;
 
   #[rstest]
@@ -161,14 +129,7 @@ mod tests {
   #[case::zero_fee(1, 0, Some(AssetUnlockInvalid::FeeOutOfRange { fee: 0 }))]
   #[case::v2_zero_fee(2, 0, Some(AssetUnlockInvalid::FeeOutOfRange { fee: 0 }))]
   fn check(#[case] version: u8, #[case] fee: u32, #[case] expected: Option<AssetUnlockInvalid>) {
-    let unlock = AssetUnlock::new(
-      version,
-      0,
-      fee,
-      0,
-      QuorumHash::default(),
-      BlsGlobalSig::decode(&[0; BLS_SIG_LEN]).unwrap(),
-    );
+    let unlock = AssetUnlock::new(version, 0, fee, 0, QuorumHash::default(), BlsSigBytes::default());
     assert_eq!(unlock.check(), expected);
   }
 }

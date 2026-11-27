@@ -260,10 +260,6 @@ pub(crate) fn check_sptx_netinfo(ext: &NetInfoV2, version: ProTxVersion, mn_type
 /// or future types are stored as opaque bytes for forward compatibility.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Unencodable)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
-#[expect(
-  clippy::large_enum_variant,
-  reason = "decoded BLS fields hold their points; payloads are decoded one at a time"
-)]
 pub enum SpecialPayload {
   /// Masternode registration (type 1).
   ProviderRegister(ProRegTx),
