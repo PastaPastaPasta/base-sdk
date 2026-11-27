@@ -33,9 +33,6 @@ const SMLE_VERSION_EXT_ADDR: u16 = 3;
 /// Entry version from which entries carry their type.
 const SMLE_VERSION_BASIC_BLS: u16 = 2;
 
-/// Entry version whose operator key uses the legacy BLS scheme.
-const SMLE_VERSION_LEGACY_BLS: u16 = 1;
-
 /// Version of an entry or diff that carries none on the wire.
 const DEFAULT_VERSION: u16 = 1;
 
@@ -326,10 +323,6 @@ impl_new! {
 /// `CSimplifiedMNListEntry`).
 ///
 /// Before protocol 70228 entries carry no version and read as version 1.
-/// The operator key is in the legacy scheme for version 1 and basic
-/// otherwise ([`SimplifiedMnListEntry::operator_key_scheme`]); Core reads it
-/// lazily and writes it back as read. Core writes the address list back as it
-/// reads it (an invalid address as the empty one), which [`NetInfo`] keeps.
 #[derive(Clone, CopyGetters, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
@@ -346,8 +339,7 @@ pub struct SimplifiedMnListEntry {
   /// Network info, extended from version 3.
   #[getset(get = "pub")]
   net_info: NetInfo,
-  /// BLS operator public key, as read. Its scheme comes from
-  /// [`SimplifiedMnListEntry::operator_key_scheme`], not the type's tag.
+  /// BLS operator public key.
   #[getset(get_copy = "pub")]
   operator_key: BlsPkBytes,
   /// Voting key hash (HASH160).
@@ -471,11 +463,6 @@ impl SimplifiedMnListEntry {
         self.platform_node_id.unwrap_or_default().encode(buf);
       }
     }
-  }
-
-  /// The scheme of the operator key: legacy for version 1, basic otherwise.
-  pub fn operator_key_scheme(&self) -> dash_pkc::bls::BlsSchemeKind {
-    dash_pkc::bls::BlsSchemeKind::from_legacy(self.version == SMLE_VERSION_LEGACY_BLS)
   }
 }
 

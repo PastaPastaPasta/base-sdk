@@ -324,7 +324,7 @@ mod tests {
   use bitcoin_primitives::script::{ScriptPubKeyBuf, ScriptSigBuf};
   use bitcoin_units::{BlockHeight, SignedAmount};
   use dash_dev::{assert_json_rt, assert_serde_rt, check_wire, vec_from_hex, Corpus};
-  use dash_pkc::bls::{BlsGlobalSig, BLS_SIG_LEN};
+  use dash_pkc::bls::BlsSigBytes;
   use dash_script::Opcode;
   use rstest::rstest;
   use serde::Deserialize;
@@ -448,7 +448,7 @@ mod tests {
       1,
       0,
       QuorumHash::from_lendian([quorum; 32]),
-      BlsGlobalSig::decode(&[0; BLS_SIG_LEN]).unwrap(),
+      BlsSigBytes::default(),
     );
     let mut extra_payload = Vec::new();
     payload.encode(&mut extra_payload);
@@ -471,7 +471,7 @@ mod tests {
       MerkleRoot::default(),
       Some(MerkleRoot::default()),
       Some(0),
-      Some(BlsGlobalSig::decode(&[0; BLS_SIG_LEN]).unwrap()),
+      Some(BlsSigBytes::default()),
       Some(0),
       root,
     );

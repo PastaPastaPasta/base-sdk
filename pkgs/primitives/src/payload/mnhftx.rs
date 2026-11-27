@@ -6,18 +6,17 @@
 
 //! MnHardFork hard-fork signal (type 7).
 
-use super::bls;
 use super::sighash::{request_id, tx_bytes_unsigned};
+use crate::codec::codec_payload;
 use crate::prelude::*;
 use crate::sptx::QuorumHash;
-use crate::{hash_impl, Transaction};
+use crate::Transaction;
 
 use dash_num::Hash256;
-use dash_pkc::bls::{BlsEagerSig, BlsSchemeKind, BlsSchemeSource};
-use dash_types::codec::{BaseCodec, DecodeError, EncodeBuf};
+use dash_pkc::bls::BlsSigBytes;
 use dash_types::type_id::{TypeId, Unencodable};
-use dash_types::{impl_new, impl_type, Checkable};
-use getset::{CopyGetters, Getters};
+use dash_types::Checkable;
+use getset::CopyGetters;
 
 use core::fmt;
 
@@ -27,9 +26,9 @@ pub const VERSIONBITS_NUM_BITS: u8 = 29;
 /// Prefix of an MnHF signal's request id, Core's `MNEHF_REQUESTID_PREFIX`.
 const MNHF_REQUESTID_PREFIX: &str = "mnhf";
 
-impl_new! {
+codec_payload! {
 /// MnHardFork -- hard-fork signal (type 7).
-#[derive(Clone, CopyGetters, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
+#[derive(Clone, CopyGetters, Debug, Eq, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 pub struct MnHardFork {
@@ -42,31 +41,10 @@ pub struct MnHardFork {
   /// Quorum hash.
   #[getset(get_copy = "pub")]
   quorum_hash: QuorumHash,
-  /// Quorum BLS signature, always under the basic scheme.
-  #[cfg_attr(feature = "serde", serde(with = "super::bls::serde::always_basic"))]
-  #[getset(get = "pub")]
-  sig: BlsEagerSig,
+  /// Quorum BLS signature.
+  #[getset(get_copy = "pub")]
+  sig: BlsSigBytes,
 }
-}
-
-impl_type!(MnHardFork);
-
-impl BaseCodec for MnHardFork {
-  fn decode(data: &mut &[u8]) -> Result<Self, DecodeError> {
-    Ok(Self {
-      version: u8::decode(data)?,
-      version_bit: u8::decode(data)?,
-      quorum_hash: QuorumHash::decode(data)?,
-      sig: bls::read_eager(data, BlsSchemeSource::AlwaysBasic)?,
-    })
-  }
-
-  fn encode(&self, buf: &mut impl EncodeBuf) {
-    self.version.encode(buf);
-    self.version_bit.encode(buf);
-    self.quorum_hash.encode(buf);
-    self.sig.to_bytes(BlsSchemeKind::Basic).encode(buf);
-  }
 }
 
 /// MNHF signal validation failure.
@@ -95,8 +73,6 @@ impl Checkable for MnHardFork {
     None
   }
 }
-
-hash_impl!(MnHardFork);
 
 impl MnHardFork {
   /// The bytes whose SHA256d is the message hash the quorum signs: `tx`,

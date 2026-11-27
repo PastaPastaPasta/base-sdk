@@ -83,31 +83,4 @@ fn payloads_encode_as_core_serializes_them() {
       "{name}"
     );
   }
-  // Both fields follow 34 bytes: MnHF's version, version bit and quorum hash;
-  let (name, len) = ("mnhf_sig_legacy", 96);
-  let tx = crafted_tx(name);
-  let mut expected = tx.extra_payload().clone();
-  expected[34..34 + len].fill(0);
-  assert_eq!(reencode(accepted(&tx).unwrap().payload()), expected, "{name}");
-}
-
-/// Core's `CFinalCommitment::IsNull` counts a BLS field that decoded invalid,
-/// its bytes canonical only in the other scheme, as absent (A1 quirk 36).
-#[test]
-fn null_commitment_ignores_fields_of_the_other_scheme() {
-  for (name, null) in [
-    ("qctx_v1_basic", true),
-    ("qctx_v3_basic", false),
-    ("qctx_v3_legacy", true),
-  ] {
-    let mut raw = dash_dev::vec_from_hex(CRAFTED[name]["raw"].as_str().unwrap());
-    // The crafted verification vector hash is 32 bytes of 0x06.
-    let at = raw.windows(32).position(|w| w == [6u8; 32]).unwrap();
-    raw[at..at + 32].fill(0);
-    let tx = Transaction::decode(&mut &raw[..]).unwrap();
-    let SpecialPayload::QuorumCommitment(p) = accepted(&tx).unwrap().into_payload() else {
-      panic!("{name}")
-    };
-    assert_eq!(p.commitment().is_null(), null, "{name}");
-  }
 }
