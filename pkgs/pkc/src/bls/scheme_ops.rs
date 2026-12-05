@@ -678,6 +678,29 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
     Self::g1_to_pk(result)
   }
 
+  /// Derive a signature share from the master signatures, the G2 counterpart
+  /// of [`Self::derive_pk_share`].
+  ///
+  /// # Errors
+  ///
+  /// Returns `InsufficientCoefficients` when fewer than two signatures are
+  /// given, `ZeroScalar` on a zero-reducing id, or `InvalidSignature` when a
+  /// coefficient or the result fails to decode.
+  fn derive_sig_share(master_sigs: &[&Self::InnerSig], id: &BlsShareId) -> Result<Self::InnerSig, BlsError> {
+    if master_sigs.len() < 2 {
+      return Err(BlsError::InsufficientCoefficients);
+    }
+    let coeffs_g2 = master_sigs
+      .iter()
+      .map(|sig| Self::sig_to_g2(sig))
+      .collect::<Result<Vec<_>, BlsError>>()?;
+
+    let x = Fr::from_bendian_reduce(id.as_bytes())?;
+    let result = threshold::eval_poly(&coeffs_g2, &x);
+
+    Self::g2_to_sig(result)
+  }
+
   /// Evaluate the master secret polynomial at a participant id, the secret
   /// counterpart to [`Self::derive_pk_share`].
   ///

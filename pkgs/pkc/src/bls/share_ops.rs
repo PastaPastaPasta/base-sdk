@@ -431,6 +431,31 @@ mod tests {
     assertion();
   }
 
+  /// Coefficients `pk` and `-pk` cancel at id 1.
+  fn derive_cancelling_share<S: BlsScheme>() -> Result<BlsPublicKey<S>, BlsError> {
+    let pk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap().public_key();
+    let neg = pk.negate().unwrap();
+    BlsPublicKey::<S>::derive_share(&[&pk, &neg], &make_id(1))
+  }
+
+  /// Chia returns the identity a share reaches, encoded as the infinity
+  /// marker.
+  #[rstest]
+  fn chia_share_returns_identity() {
+    let mut identity = [0u8; 48];
+    identity[0] = 0xc0;
+    assert_eq!(derive_cancelling_share::<BlsScChia>().unwrap().to_bytes(), identity);
+  }
+
+  /// Ietf refuses the identity a share reaches.
+  #[rstest]
+  fn ietf_share_refuses_identity() {
+    assert!(matches!(
+      derive_cancelling_share::<BlsScIetf>(),
+      Err(BlsError::InvalidPublicKey)
+    ));
+  }
+
   /// Public key shares interpolate back to the key they were derived from.
   ///
   /// Compared against the master key itself rather than verified against the

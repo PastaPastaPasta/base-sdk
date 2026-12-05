@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-//! Threshold signature recovery via Lagrange interpolation.
+//! Threshold signature shares and their recovery.
 
 use super::error::BlsError;
 use super::scheme_ops::BlsScheme;
@@ -14,6 +14,22 @@ use super::BlsShareId;
 use crate::prelude::*;
 
 impl<S: BlsScheme> BlsSignature<S> {
+  /// Derive a signature share by evaluating the master signature polynomial
+  /// at the given participant id.
+  ///
+  /// The share equals the signature the matching secret key share would
+  /// make, provided every master signature covers one message.
+  ///
+  /// # Errors
+  ///
+  /// Returns `InsufficientCoefficients` when fewer than two master signatures
+  /// are given, `ZeroScalar` on a zero-reducing id, or `InvalidSignature`
+  /// when a coefficient or the result fails to decode.
+  pub fn derive_share(master_sigs: &[&Self], id: &BlsShareId) -> Result<Self, BlsError> {
+    let inner_refs: Vec<&S::InnerSig> = master_sigs.iter().map(|sig| &sig.0).collect();
+    S::derive_sig_share(&inner_refs, id).map(BlsSignature::from_inner)
+  }
+
   /// Recover a full signature from threshold signature shares via Lagrange
   /// interpolation in G2.
   ///
@@ -42,6 +58,7 @@ mod tests {
   use crate::tests::bls::{make_id, sequential_ids, MSG_DEADBEEF, RSEED};
 
   use dash_dev::{arr_from_hex, Corpus, Value};
+  use dash_types::Numeric;
   use getrandom::SysRng;
   use hex_conservative::DisplayHex;
   use rand_core::UnwrapErr;
@@ -77,6 +94,65 @@ mod tests {
   #[case::ietf(assert_threshold_split_recover::<BlsScIetf>)]
   fn threshold_split_and_recover(#[case] assertion: fn()) {
     assertion();
+  }
+
+  /// A share derived from master signatures is the signature the secret key
+  /// share derived at that id makes, which ties the G2 evaluation to the
+  /// scalar one rather than to itself.
+  fn assert_derived_sig_share_matches_sk_share<S: BlsScheme>() {
+    let master: Vec<BlsSecretKey<S>> = RSEED[..3].iter().map(|s| BlsSecretKey::from_ikm(s).unwrap()).collect();
+    let master_refs: Vec<&BlsSecretKey<S>> = master.iter().collect();
+    let sigs: Vec<BlsSignature<S>> = master.iter().map(|sk| sk.sign_digest(&MSG_DEADBEEF)).collect();
+    let sig_refs: Vec<&BlsSignature<S>> = sigs.iter().collect();
+
+    for n in 1..=4 {
+      let id = make_id(n);
+      let sk_share = BlsSecretKey::<S>::derive_share(&master_refs, &id).unwrap();
+      let sig_share = BlsSignature::<S>::derive_share(&sig_refs, &id).unwrap();
+      assert_eq!(sig_share.to_bytes(), sk_share.sign_digest(&MSG_DEADBEEF).to_bytes());
+    }
+
+    assert!(matches!(
+      BlsSignature::<S>::derive_share(&sig_refs[..1], &make_id(1)),
+      Err(BlsError::InsufficientCoefficients)
+    ));
+    assert!(matches!(
+      BlsSignature::<S>::derive_share(&sig_refs, &BlsShareId::from_lendian([0u8; 32])),
+      Err(BlsError::ZeroScalar)
+    ));
+  }
+
+  #[rstest]
+  #[case::chia(assert_derived_sig_share_matches_sk_share::<BlsScChia>)]
+  #[case::ietf(assert_derived_sig_share_matches_sk_share::<BlsScIetf>)]
+  fn derived_sig_share_matches_sk_share(#[case] assertion: fn()) {
+    assertion();
+  }
+
+  /// Signatures by `sk` and `-sk` cancel at id 1.
+  fn derive_cancelling_sig_share<S: BlsScheme>() -> Result<BlsSignature<S>, BlsError> {
+    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sig = sk.sign_digest(&MSG_DEADBEEF);
+    let neg = sk.negate().unwrap().sign_digest(&MSG_DEADBEEF);
+    BlsSignature::<S>::derive_share(&[&sig, &neg], &make_id(1))
+  }
+
+  /// Chia returns the identity a share reaches, encoded as the infinity
+  /// marker.
+  #[rstest]
+  fn chia_sig_share_returns_identity() {
+    let mut identity = [0u8; 96];
+    identity[0] = 0xc0;
+    assert_eq!(derive_cancelling_sig_share::<BlsScChia>().unwrap().to_bytes(), identity);
+  }
+
+  /// Ietf refuses the identity a share reaches.
+  #[rstest]
+  fn ietf_sig_share_refuses_identity() {
+    assert!(matches!(
+      derive_cancelling_sig_share::<BlsScIetf>(),
+      Err(BlsError::InvalidSignature)
+    ));
   }
 
   /// Interpolating fewer than `threshold` shares still yields a point, so the
