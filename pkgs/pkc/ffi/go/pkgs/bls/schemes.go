@@ -43,7 +43,7 @@ func NewBasicSchemeMPL() *BasicSchemeMPL {
 // KeyGen derives a key from a seed of at least 32 bytes.
 func (s *BasicSchemeMPL) KeyGen(seed []byte) (*PrivateKey, error) {
 	var sk PrivateKey
-	if err := check(C.dashpkc_bls_sk_from_seed(ptr(seed), C.size_t(len(seed)), &sk.c)); err != nil {
+	if err := check(C.dashpkc_bls_sk_from_seed(basic, ptr(seed), C.size_t(len(seed)), &sk.c)); err != nil {
 		return nil, err
 	}
 	return &sk, nil

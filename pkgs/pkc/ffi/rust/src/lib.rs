@@ -15,5 +15,6 @@ mod error;
 #[expect(unsafe_code, reason = "C ABI")]
 mod exports;
 mod public;
+mod scheme;
 mod secret;
 mod signature;

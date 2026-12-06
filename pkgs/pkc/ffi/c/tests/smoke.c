@@ -22,13 +22,15 @@ int main(void)
   dashpkc_bls_sk sk;
 
   memset(seed, 7, sizeof(seed));
-  if (dashpkc_bls_sk_from_seed(NULL, sizeof(seed), &sk) != DASHPKC_ERR_FFI_INVALID_INPUT) {
+  if (dashpkc_bls_sk_from_seed(DASHPKC_BLS_SCHEME_BASIC, NULL, sizeof(seed), &sk) !=
+      DASHPKC_ERR_FFI_INVALID_INPUT) {
     return 1;
   }
-  if (dashpkc_bls_sk_from_seed(seed, sizeof(seed), NULL) != DASHPKC_ERR_FFI_INVALID_INPUT) {
+  if (dashpkc_bls_sk_from_seed(DASHPKC_BLS_SCHEME_BASIC, seed, sizeof(seed), NULL) !=
+      DASHPKC_ERR_FFI_INVALID_INPUT) {
     return 2;
   }
-  if (dashpkc_bls_sk_from_seed(seed, sizeof(seed), &sk) != DASHPKC_OK) {
+  if (dashpkc_bls_sk_from_seed(DASHPKC_BLS_SCHEME_BASIC, seed, sizeof(seed), &sk) != DASHPKC_OK) {
     return 3;
   }
   return 0;

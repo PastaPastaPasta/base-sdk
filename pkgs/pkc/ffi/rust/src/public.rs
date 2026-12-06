@@ -7,35 +7,98 @@
 //! Public keys and the operations they start.
 
 use crate::error::Status;
+use crate::scheme::{dispatch, Rules, Scheme};
 use crate::signature::Signature;
 
-use dash_pkc::bls::{BlsPublicKey, BlsScIetf, BLS_PK_LEN};
+use dash_pkc::bls::{BlsPublicKey, BLS_PK_LEN};
 
-type Pk = BlsPublicKey<BlsScIetf>;
-
-/// `dashpkc_bls_pk`.
+/// A public key and its scheme tag, laid out as `dashpkc_bls_pk`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 #[repr(C)]
 pub struct PublicKey {
   bytes: [u8; BLS_PK_LEN],
+  scheme: i32,
 }
 
 impl PublicKey {
-  pub(crate) fn new(pk: &Pk) -> Self {
-    Self { bytes: pk.to_bytes() }
+  pub(crate) fn new<S: Rules>(pk: &BlsPublicKey<S>) -> Self {
+    Self {
+      bytes: pk.to_bytes(),
+      scheme: S::SCHEME.tag(),
+    }
   }
 
-  fn parse(&self) -> Result<Pk, Status> {
-    Ok(Pk::from_bytes(&self.bytes)?)
+  /// Decodes the key bytes under `S`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`BlsPublicKey::from_bytes`] does.
+  pub(crate) fn parse<S: Rules>(&self) -> Result<BlsPublicKey<S>, Status> {
+    Ok(BlsPublicKey::from_bytes(&self.bytes)?)
   }
 
-  /// Parses `bytes`.
-  pub(crate) fn from_bytes(bytes: &[u8; BLS_PK_LEN]) -> Result<Self, Status> {
-    Ok(Self::new(&Pk::from_bytes(bytes)?))
+  /// Parses `bytes` under `scheme`.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when `scheme` names no scheme, or fails as
+  /// [`BlsPublicKey::from_bytes`] does.
+  pub(crate) fn from_bytes(scheme: i32, bytes: &[u8; BLS_PK_LEN]) -> Result<Self, Status> {
+    dispatch!(Scheme::try_from(scheme)?, S => Ok(Self::new(&BlsPublicKey::<S>::from_bytes(bytes)?)))
   }
 
-  /// Verifies `sig` over `msg` under the basic scheme.
+  /// Verifies `sig` over `msg` under the rules of the scheme both share.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when the tags differ or name no scheme,
+  /// `InvalidPublicKey` or `InvalidSignature` when a value does not decode, or
+  /// fails as [`Rules::verify`] does.
   pub(crate) fn verify(&self, msg: &[u8], sig: &Signature) -> Result<(), Status> {
-    Ok(self.parse()?.verify_message(msg, &sig.parse()?)?)
+    dispatch!(Scheme::of_list([self.scheme, sig.tag()])?, S => {
+      S::verify(&self.parse::<S>()?, msg, &sig.parse::<S>()?)
+    })
+  }
+}
+
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "test code")]
+mod tests {
+  use super::PublicKey;
+  use crate::error::Status;
+  use crate::scheme::Scheme;
+  use crate::secret::SecretKey;
+
+  use rstest::rstest;
+
+  const BASIC: i32 = Scheme::Basic.tag();
+  const LEGACY: i32 = Scheme::Legacy.tag();
+
+  /// Plain verify applies the rules of the tag the key and signature share.
+  #[rstest]
+  #[case::basic(BASIC)]
+  #[case::legacy(LEGACY)]
+  fn verify_applies_the_tag(#[case] tag: i32) {
+    let sk = SecretKey::from_seed(tag, &[7u8; 32]).unwrap();
+    let pk = sk.to_pk().unwrap();
+    let msg = [9u8; 32];
+    let sig = sk.sign(&msg).unwrap();
+
+    assert_eq!(pk.verify(&msg, &sig), Ok(()));
+    assert_eq!(pk.verify(&[8u8; 32], &sig), Err(Status::VerifyFailed));
+  }
+
+  /// Values of two schemes in one call are a C caller's error.
+  #[rstest]
+  fn mixed_tags_are_refused() {
+    let basic = SecretKey::from_seed(BASIC, &[7u8; 32]).unwrap();
+    let legacy = SecretKey::from_seed(LEGACY, &[7u8; 32]).unwrap();
+    let msg = [9u8; 32];
+    let pk: PublicKey = basic.to_pk().unwrap();
+
+    assert_eq!(
+      pk.verify(&msg, &legacy.sign(&msg).unwrap()),
+      Err(Status::FfiInvalidInput)
+    );
   }
 }

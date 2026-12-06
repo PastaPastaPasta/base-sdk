@@ -29,7 +29,7 @@ func PrivateKeyFromBytes(data []byte, modOrder bool) (*PrivateKey, error) {
 		return nil, ErrInvalidSize
 	}
 	var sk PrivateKey
-	if err := check(C.dashpkc_bls_sk_from_bytes(ptr(data), C.bool(modOrder), &sk.c)); err != nil {
+	if err := check(C.dashpkc_bls_sk_from_bytes(basic, ptr(data), C.bool(modOrder), &sk.c)); err != nil {
 		return nil, err
 	}
 	return &sk, nil

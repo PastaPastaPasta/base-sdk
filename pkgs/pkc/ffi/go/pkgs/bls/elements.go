@@ -25,7 +25,7 @@ func G1ElementFromBytes(data []byte) (*G1Element, error) {
 		return nil, ErrInvalidSize
 	}
 	var pk G1Element
-	if err := check(C.dashpkc_bls_pk_from_bytes(ptr(data), &pk.c)); err != nil {
+	if err := check(C.dashpkc_bls_pk_from_bytes(basic, ptr(data), &pk.c)); err != nil {
 		return nil, err
 	}
 	return &pk, nil
@@ -57,7 +57,7 @@ func G2ElementFromBytes(data []byte) (*G2Element, error) {
 		return nil, ErrInvalidSize
 	}
 	var sig G2Element
-	if err := check(C.dashpkc_bls_sig_from_bytes(ptr(data), &sig.c)); err != nil {
+	if err := check(C.dashpkc_bls_sig_from_bytes(basic, ptr(data), &sig.c)); err != nil {
 		return nil, err
 	}
 	return &sig, nil

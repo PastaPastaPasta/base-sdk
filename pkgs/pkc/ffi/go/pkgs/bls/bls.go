@@ -87,6 +87,9 @@ const (
 	G2ElementSize  = C.DASHPKC_BLS_SIG_SIZE
 )
 
+// basic tags every value this package makes, as IETF encoded.
+const basic = C.DASHPKC_BLS_SCHEME_BASIC
+
 func check(status C.dashpkc_status) error {
 	if status == C.DASHPKC_OK {
 		return nil

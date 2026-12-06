@@ -21,14 +21,16 @@ int main()
   dashpkc_bls_sk sk{};
 
   seed.fill(7);
-  if (dashpkc_bls_sk_from_seed(nullptr, seed.size(), &sk) != DASHPKC_ERR_FFI_INVALID_INPUT) {
+  if (dashpkc_bls_sk_from_seed(DASHPKC_BLS_SCHEME_BASIC, nullptr, seed.size(), &sk) !=
+      DASHPKC_ERR_FFI_INVALID_INPUT) {
     return 1;
   }
-  if (dashpkc_bls_sk_from_seed(seed.data(), seed.size(), nullptr) !=
+  if (dashpkc_bls_sk_from_seed(DASHPKC_BLS_SCHEME_BASIC, seed.data(), seed.size(), nullptr) !=
       DASHPKC_ERR_FFI_INVALID_INPUT) {
     return 2;
   }
-  if (dashpkc_bls_sk_from_seed(seed.data(), seed.size(), &sk) != DASHPKC_OK) {
+  if (dashpkc_bls_sk_from_seed(DASHPKC_BLS_SCHEME_BASIC, seed.data(), seed.size(), &sk) !=
+      DASHPKC_OK) {
     return 3;
   }
   return 0;

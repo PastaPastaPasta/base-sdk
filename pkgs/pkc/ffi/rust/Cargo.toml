@@ -30,6 +30,7 @@ dash-pkc = { version = "0.3.0-beta", path = "../..", default-features = false, f
 zeroize = { workspace = true }
 
 [dev-dependencies]
+dash-dev = { path = "../../../../meta/dev", features = ["full"] }
 rstest = { workspace = true }
 
 [lints]

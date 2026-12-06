@@ -14,17 +14,29 @@ use crate::signature::Signature;
 use dash_ffi_meta::memops::{array, emit, many, one};
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sk_from_bytes(bytes: *const u8, mod_order: bool, out: *mut SecretKey) -> i32 {
+pub unsafe extern "C" fn dashpkc_bls_sk_from_bytes(
+  scheme: i32,
+  bytes: *const u8,
+  mod_order: bool,
+  out: *mut SecretKey,
+) -> i32 {
   // SAFETY: the caller's guarantees for `bytes` and `out`.
   code((|| unsafe {
-    emit(out, SecretKey::from_bytes(array(bytes)?, mod_order)?)
+    emit(out, SecretKey::from_bytes(scheme, array(bytes)?, mod_order)?)
   })())
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sk_from_seed(seed: *const u8, len: usize, out: *mut SecretKey) -> i32 {
+pub unsafe extern "C" fn dashpkc_bls_sk_from_seed(
+  scheme: i32,
+  seed: *const u8,
+  len: usize,
+  out: *mut SecretKey,
+) -> i32 {
   // SAFETY: the caller's guarantees for `seed` and `out`.
-  code((|| unsafe { emit(out, SecretKey::from_seed(many(seed, len)?)?) })())
+  code((|| unsafe {
+    emit(out, SecretKey::from_seed(scheme, many(seed, len)?)?)
+  })())
 }
 
 #[no_mangle]
@@ -42,15 +54,15 @@ pub unsafe extern "C" fn dashpkc_bls_sk_to_pk(sk: *const SecretKey, out: *mut Pu
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_pk_from_bytes(bytes: *const u8, out: *mut PublicKey) -> i32 {
+pub unsafe extern "C" fn dashpkc_bls_pk_from_bytes(scheme: i32, bytes: *const u8, out: *mut PublicKey) -> i32 {
   // SAFETY: the caller's guarantees for `bytes` and `out`.
-  code((|| unsafe { emit(out, PublicKey::from_bytes(array(bytes)?)?) })())
+  code((|| unsafe { emit(out, PublicKey::from_bytes(scheme, array(bytes)?)?) })())
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sig_from_bytes(bytes: *const u8, out: *mut Signature) -> i32 {
+pub unsafe extern "C" fn dashpkc_bls_sig_from_bytes(scheme: i32, bytes: *const u8, out: *mut Signature) -> i32 {
   // SAFETY: the caller's guarantees for `bytes` and `out`.
-  code((|| unsafe { emit(out, Signature::from_bytes(array(bytes)?)?) })())
+  code((|| unsafe { emit(out, Signature::from_bytes(scheme, array(bytes)?)?) })())
 }
 
 #[no_mangle]

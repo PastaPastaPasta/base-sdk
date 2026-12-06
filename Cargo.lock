@@ -648,6 +648,7 @@ dependencies = [
 name = "dash-pkc-ffi"
 version = "0.0.0"
 dependencies = [
+ "dash-dev",
  "dash-ffi-meta",
  "dash-pkc",
  "rstest",

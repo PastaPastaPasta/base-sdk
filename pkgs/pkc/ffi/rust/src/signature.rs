@@ -7,29 +7,46 @@
 //! Signatures and the operations they start.
 
 use crate::error::Status;
+use crate::scheme::{dispatch, Rules, Scheme};
 
-use dash_pkc::bls::{BlsScIetf, BlsSignature, BLS_SIG_LEN};
+use dash_pkc::bls::{BlsSignature, BLS_SIG_LEN};
 
-type Sig = BlsSignature<BlsScIetf>;
-
-/// `dashpkc_bls_sig`.
+/// A signature and its scheme tag, laid out as `dashpkc_bls_sig`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 #[repr(C)]
 pub struct Signature {
   bytes: [u8; BLS_SIG_LEN],
+  scheme: i32,
 }
 
 impl Signature {
-  pub(crate) fn new(sig: &Sig) -> Self {
-    Self { bytes: sig.to_bytes() }
+  pub(crate) fn new<S: Rules>(sig: &BlsSignature<S>) -> Self {
+    Self {
+      bytes: sig.to_bytes(),
+      scheme: S::SCHEME.tag(),
+    }
   }
 
-  pub(crate) fn parse(&self) -> Result<Sig, Status> {
-    Ok(Sig::from_bytes(&self.bytes)?)
+  /// Decodes the signature bytes under `S`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`BlsSignature::from_bytes`] does.
+  pub(crate) fn parse<S: Rules>(&self) -> Result<BlsSignature<S>, Status> {
+    Ok(BlsSignature::from_bytes(&self.bytes)?)
   }
 
-  /// Parses `bytes`.
-  pub(crate) fn from_bytes(bytes: &[u8; BLS_SIG_LEN]) -> Result<Self, Status> {
-    Ok(Self::new(&Sig::from_bytes(bytes)?))
+  pub(crate) const fn tag(&self) -> i32 {
+    self.scheme
+  }
+
+  /// Parses `bytes` under `scheme`.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when `scheme` names no scheme, or fails as
+  /// [`BlsSignature::from_bytes`] does.
+  pub(crate) fn from_bytes(scheme: i32, bytes: &[u8; BLS_SIG_LEN]) -> Result<Self, Status> {
+    dispatch!(Scheme::try_from(scheme)?, S => Ok(Self::new(&BlsSignature::<S>::from_bytes(bytes)?)))
   }
 }
