@@ -183,6 +183,23 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sk_share(
 );
 
 /**
+ * Interpolates secret key shares back to the constant term.
+ *
+ * Any @p n shares yield a key, so compare its public key against a trusted
+ * one before relying on it.
+ *
+ * @param[in]  sks @p n secret key shares of one scheme.
+ * @param[in]  ids The @p n participant ids, in the order of @p sks.
+ * @param[in]  n   The number of shares, at least two.
+ * @param[out] out The recovered secret key.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sk_recover(
+  const dashpkc_bls_sk* sks, const dashpkc_bls_id* ids, size_t n, dashpkc_bls_sk* out
+);
+
+/**
  * Parses a public key.
  *
  * @param[in]  scheme The scheme encoding @p bytes.
@@ -218,6 +235,20 @@ dashpkc_bls_pk_aggregate(const dashpkc_bls_pk* pks, size_t n, dashpkc_bls_pk* ou
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_pk_share(
   const dashpkc_bls_pk* pks, size_t n, const dashpkc_bls_id* id, dashpkc_bls_pk* out
+);
+
+/**
+ * Interpolates public key shares back to the constant term in G1.
+ *
+ * @param[in]  pks @p n public key shares of one scheme.
+ * @param[in]  ids The @p n participant ids, in the order of @p pks.
+ * @param[in]  n   The number of shares, at least two.
+ * @param[out] out The recovered public key.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_pk_recover(
+  const dashpkc_bls_pk* pks, const dashpkc_bls_id* ids, size_t n, dashpkc_bls_pk* out
 );
 
 /**
@@ -257,6 +288,20 @@ dashpkc_bls_sig_aggregate(const dashpkc_bls_sig* sigs, size_t n, dashpkc_bls_sig
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sig_share(
   const dashpkc_bls_sig* sigs, size_t n, const dashpkc_bls_id* id, dashpkc_bls_sig* out
+);
+
+/**
+ * Interpolates signature shares back to the constant term in G2.
+ *
+ * @param[in]  sigs @p n signature shares of one scheme.
+ * @param[in]  ids  The @p n participant ids, in the order of @p sigs.
+ * @param[in]  n    The number of shares, at least two.
+ * @param[out] out  The recovered signature.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sig_recover(
+  const dashpkc_bls_sig* sigs, const dashpkc_bls_id* ids, size_t n, dashpkc_bls_sig* out
 );
 
 /**

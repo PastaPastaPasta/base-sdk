@@ -72,6 +72,19 @@ pub unsafe extern "C" fn dashpkc_bls_sk_share(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn dashpkc_bls_sk_recover(
+  sks: *const SecretKey,
+  ids: *const ShareId,
+  n: usize,
+  out: *mut SecretKey,
+) -> i32 {
+  // SAFETY: the caller's guarantees for `sks`, `ids` and `out`.
+  code((|| unsafe {
+    emit(out, SecretKey::recover(many(sks, n)?, many(ids, n)?)?)
+  })())
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn dashpkc_bls_pk_from_bytes(scheme: i32, bytes: *const u8, out: *mut PublicKey) -> i32 {
   // SAFETY: the caller's guarantees for `bytes` and `out`.
   code((|| unsafe { emit(out, PublicKey::from_bytes(scheme, array(bytes)?)?) })())
@@ -95,6 +108,19 @@ pub unsafe extern "C" fn dashpkc_bls_pk_share(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn dashpkc_bls_pk_recover(
+  pks: *const PublicKey,
+  ids: *const ShareId,
+  n: usize,
+  out: *mut PublicKey,
+) -> i32 {
+  // SAFETY: the caller's guarantees for `pks`, `ids` and `out`.
+  code((|| unsafe {
+    emit(out, PublicKey::recover(many(pks, n)?, many(ids, n)?)?)
+  })())
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn dashpkc_bls_sig_from_bytes(scheme: i32, bytes: *const u8, out: *mut Signature) -> i32 {
   // SAFETY: the caller's guarantees for `bytes` and `out`.
   code((|| unsafe { emit(out, Signature::from_bytes(scheme, array(bytes)?)?) })())
@@ -115,6 +141,19 @@ pub unsafe extern "C" fn dashpkc_bls_sig_share(
 ) -> i32 {
   // SAFETY: the caller's guarantees for `sigs`, `id` and `out`.
   code((|| unsafe { emit(out, Signature::share(many(sigs, n)?, one(id)?)?) })())
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dashpkc_bls_sig_recover(
+  sigs: *const Signature,
+  ids: *const ShareId,
+  n: usize,
+  out: *mut Signature,
+) -> i32 {
+  // SAFETY: the caller's guarantees for `sigs`, `ids` and `out`.
+  code((|| unsafe {
+    emit(out, Signature::recover(many(sigs, n)?, many(ids, n)?)?)
+  })())
 }
 
 #[no_mangle]

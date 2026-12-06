@@ -12,7 +12,7 @@ use crate::prelude::*;
 use crate::scheme::{dispatch, dispatch_as, parse_all, Identity, Rules, Scheme};
 use crate::signature::Signature;
 
-use dash_pkc::bls::{BlsPublicKey, BLS_PK_LEN};
+use dash_pkc::bls::{BlsPkShare, BlsPublicKey, BLS_PK_LEN};
 
 /// A public key and its scheme tag, laid out as `dashpkc_bls_pk`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -95,6 +95,24 @@ impl PublicKey {
       let keys = parse_all(pks, Self::parse::<S>)?;
       let refs: Vec<&BlsPublicKey<S>> = keys.iter().collect();
       Self::checked(&BlsPublicKey::derive_share(&refs, &id.to_pkc())?)
+    })
+  }
+
+  /// Interpolates the shares `pks`, paired with `ids`, to the master key.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when the tags differ or name no scheme, or
+  /// fails as [`BlsPublicKey::recover_shares`] does.
+  pub(crate) fn recover(pks: &[Self], ids: &[ShareId]) -> Result<Self, Status> {
+    dispatch!(Scheme::of_list(pks.iter().map(Self::tag))?, S => {
+      let shares = pks
+        .iter()
+        .zip(ids)
+        .map(|(pk, id)| Ok(BlsPkShare::new(id.to_pkc(), pk.parse::<S>()?)))
+        .collect::<Result<Vec<_>, Status>>()?;
+      let refs: Vec<&BlsPkShare<S>> = shares.iter().collect();
+      Ok(Self::new(&BlsPublicKey::recover_shares(&refs)?))
     })
   }
 
