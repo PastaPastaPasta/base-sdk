@@ -651,6 +651,7 @@ dependencies = [
  "dash-dev",
  "dash-ffi-meta",
  "dash-pkc",
+ "dash-types",
  "rstest",
  "zeroize",
 ]

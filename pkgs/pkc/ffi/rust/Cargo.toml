@@ -18,7 +18,7 @@ doctest = false
 
 [features]
 default = []
-std = ["dash-ffi-meta/std", "dash-pkc/std"]
+std = ["dash-ffi-meta/std", "dash-pkc/std", "dash-types/std"]
 full = ["std"]
 portable = ["dash-pkc/portable"]
 
@@ -27,6 +27,7 @@ dash-ffi-meta = { version = "0.0.0", path = "../../../../meta/ffi", default-feat
 dash-pkc = { version = "0.3.0-beta", path = "../..", default-features = false, features = [
   "bls",
 ] }
+dash-types = { version = "0.3.0-beta", path = "../../../types", default-features = false }
 zeroize = { workspace = true }
 
 [dev-dependencies]

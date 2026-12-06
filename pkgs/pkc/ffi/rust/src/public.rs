@@ -7,6 +7,7 @@
 //! Public keys and the operations they start.
 
 use crate::error::Status;
+use crate::id::ShareId;
 use crate::prelude::*;
 use crate::scheme::{dispatch, dispatch_as, parse_all, Identity, Rules, Scheme};
 use crate::signature::Signature;
@@ -79,6 +80,21 @@ impl PublicKey {
       let keys = parse_all(pks, Self::parse::<S>)?;
       let refs: Vec<&BlsPublicKey<S>> = keys.iter().collect();
       Self::checked(&BlsPublicKey::aggregate(&refs)?)
+    })
+  }
+
+  /// Evaluates the polynomial with coefficients `pks` at `id`.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when the tags differ or name no scheme,
+  /// `InvalidPublicKey` when Ietf refuses the identity the share reaches, or
+  /// fails as [`BlsPublicKey::derive_share`] does.
+  pub(crate) fn share(pks: &[Self], id: &ShareId) -> Result<Self, Status> {
+    dispatch!(Scheme::of_list(pks.iter().map(Self::tag))?, S => {
+      let keys = parse_all(pks, Self::parse::<S>)?;
+      let refs: Vec<&BlsPublicKey<S>> = keys.iter().collect();
+      Self::checked(&BlsPublicKey::derive_share(&refs, &id.to_pkc())?)
     })
   }
 

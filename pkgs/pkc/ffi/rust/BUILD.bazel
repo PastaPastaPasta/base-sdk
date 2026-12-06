@@ -7,4 +7,5 @@ dash_ffi_rust(
         "std",
     ],
     portable = True,
+    deps = ["//pkgs/types:dash-types"],
 )

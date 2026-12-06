@@ -7,6 +7,7 @@
 //! The C exports `dashpay/pkc.h` declares, under the contracts it documents.
 
 use crate::error::code;
+use crate::id::ShareId;
 use crate::public::PublicKey;
 use crate::secret::SecretKey;
 use crate::signature::Signature;
@@ -60,6 +61,17 @@ pub unsafe extern "C" fn dashpkc_bls_sk_aggregate(sks: *const SecretKey, n: usiz
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn dashpkc_bls_sk_share(
+  sks: *const SecretKey,
+  n: usize,
+  id: *const ShareId,
+  out: *mut SecretKey,
+) -> i32 {
+  // SAFETY: the caller's guarantees for `sks`, `id` and `out`.
+  code((|| unsafe { emit(out, SecretKey::share(many(sks, n)?, one(id)?)?) })())
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn dashpkc_bls_pk_from_bytes(scheme: i32, bytes: *const u8, out: *mut PublicKey) -> i32 {
   // SAFETY: the caller's guarantees for `bytes` and `out`.
   code((|| unsafe { emit(out, PublicKey::from_bytes(scheme, array(bytes)?)?) })())
@@ -72,6 +84,17 @@ pub unsafe extern "C" fn dashpkc_bls_pk_aggregate(pks: *const PublicKey, n: usiz
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn dashpkc_bls_pk_share(
+  pks: *const PublicKey,
+  n: usize,
+  id: *const ShareId,
+  out: *mut PublicKey,
+) -> i32 {
+  // SAFETY: the caller's guarantees for `pks`, `id` and `out`.
+  code((|| unsafe { emit(out, PublicKey::share(many(pks, n)?, one(id)?)?) })())
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn dashpkc_bls_sig_from_bytes(scheme: i32, bytes: *const u8, out: *mut Signature) -> i32 {
   // SAFETY: the caller's guarantees for `bytes` and `out`.
   code((|| unsafe { emit(out, Signature::from_bytes(scheme, array(bytes)?)?) })())
@@ -81,6 +104,17 @@ pub unsafe extern "C" fn dashpkc_bls_sig_from_bytes(scheme: i32, bytes: *const u
 pub unsafe extern "C" fn dashpkc_bls_sig_aggregate(sigs: *const Signature, n: usize, out: *mut Signature) -> i32 {
   // SAFETY: the caller's guarantees for `sigs` and `out`.
   code((|| unsafe { emit(out, Signature::aggregate(many(sigs, n)?)?) })())
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dashpkc_bls_sig_share(
+  sigs: *const Signature,
+  n: usize,
+  id: *const ShareId,
+  out: *mut Signature,
+) -> i32 {
+  // SAFETY: the caller's guarantees for `sigs`, `id` and `out`.
+  code((|| unsafe { emit(out, Signature::share(many(sigs, n)?, one(id)?)?) })())
 }
 
 #[no_mangle]

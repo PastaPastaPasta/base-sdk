@@ -7,6 +7,7 @@
 //! Secret keys and the operations they start.
 
 use crate::error::Status;
+use crate::id::ShareId;
 use crate::prelude::*;
 use crate::public::PublicKey;
 use crate::scheme::{dispatch, dispatch_as, parse_all, Rules, Scheme};
@@ -101,6 +102,20 @@ impl SecretKey {
       let keys = parse_all(sks, Self::parse::<S>)?;
       let refs: Vec<&BlsSecretKey<S>> = keys.iter().collect();
       Ok(Self::new(&BlsSecretKey::aggregate(&refs)?))
+    })
+  }
+
+  /// Evaluates the polynomial with coefficients `sks` at `id`.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when the tags differ or name no scheme, or
+  /// fails as [`BlsSecretKey::derive_share`] does.
+  pub(crate) fn share(sks: &[Self], id: &ShareId) -> Result<Self, Status> {
+    dispatch!(Scheme::of_list(sks.iter().map(|sk| sk.scheme))?, S => {
+      let keys = parse_all(sks, Self::parse::<S>)?;
+      let refs: Vec<&BlsSecretKey<S>> = keys.iter().collect();
+      Ok(Self::new(&BlsSecretKey::derive_share(&refs, &id.to_pkc())?))
     })
   }
 

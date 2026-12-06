@@ -52,3 +52,43 @@ func ThresholdSign(sk *PrivateKey, hash Hash) *G2Element {
 func ThresholdVerify(pk *G1Element, hash Hash, sig *G2Element) bool {
 	return C.dashpkc_bls_verify_as(&pk.c, ptr(hash[:]), HashSize, &sig.c) == C.DASHPKC_OK
 }
+
+// ThresholdPrivateKeyShare evaluates the secret polynomial with coefficients
+// sks at the participant id hash.
+func ThresholdPrivateKeyShare(sks []*PrivateKey, hash Hash) (*PrivateKey, error) {
+	in, id := skList(sks), toID(hash)
+	defer clear(in)
+	var sk PrivateKey
+	if err := check(C.dashpkc_bls_sk_share(first(in), C.size_t(len(in)), &id, &sk.c)); err != nil {
+		return nil, err
+	}
+	return &sk, nil
+}
+
+// ThresholdPublicKeyShare evaluates the polynomial with coefficients pks at
+// the participant id hash.
+func ThresholdPublicKeyShare(pks []*G1Element, hash Hash) (*G1Element, error) {
+	in, id := pkList(pks), toID(hash)
+	var pk G1Element
+	if err := check(C.dashpkc_bls_pk_share(first(in), C.size_t(len(in)), &id, &pk.c)); err != nil {
+		return nil, err
+	}
+	return &pk, nil
+}
+
+// ThresholdSignatureShare evaluates the polynomial with coefficients sigs, all
+// over one message, at the participant id hash.
+func ThresholdSignatureShare(sigs []*G2Element, hash Hash) (*G2Element, error) {
+	in, id := sigList(sigs), toID(hash)
+	var sig G2Element
+	if err := check(C.dashpkc_bls_sig_share(first(in), C.size_t(len(in)), &id, &sig.c)); err != nil {
+		return nil, err
+	}
+	return &sig, nil
+}
+
+func toID(hash Hash) C.dashpkc_bls_id {
+	var id C.dashpkc_bls_id
+	copy(view(&id.bytes[0], HashSize), hash[:])
+	return id
+}

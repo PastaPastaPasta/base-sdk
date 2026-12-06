@@ -21,6 +21,8 @@ extern "C" {
 #define DASHPKC_BLS_PK_SIZE 48
 /** Bytes in a compressed signature. */
 #define DASHPKC_BLS_SIG_SIZE 96
+/** Bytes in a threshold participant id. */
+#define DASHPKC_BLS_ID_SIZE 32
 
 /** Outcome of a call, which writes its out parameter only on DASHPKC_OK. */
 typedef enum dashpkc_status {
@@ -103,6 +105,11 @@ typedef struct dashpkc_bls_sig {
   dashpkc_bls_scheme scheme;
 } dashpkc_bls_sig;
 
+/** A threshold participant id, read as a big-endian integer. */
+typedef struct dashpkc_bls_id {
+  uint8_t bytes[DASHPKC_BLS_ID_SIZE];
+} dashpkc_bls_id;
+
 /**
  * Parses a secret key, or with @p mod_order reduces any 32 bytes into one.
  *
@@ -162,6 +169,20 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
 dashpkc_bls_sk_aggregate(const dashpkc_bls_sk* sks, size_t n, dashpkc_bls_sk* out);
 
 /**
+ * Evaluates the secret polynomial with coefficients @p sks at @p id.
+ *
+ * @param[in]  sks @p n secret keys of one scheme, constant term first.
+ * @param[in]  n   The number of keys, at least two.
+ * @param[in]  id  The participant id.
+ * @param[out] out The participant's secret key share.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sk_share(
+  const dashpkc_bls_sk* sks, size_t n, const dashpkc_bls_id* id, dashpkc_bls_sk* out
+);
+
+/**
  * Parses a public key.
  *
  * @param[in]  scheme The scheme encoding @p bytes.
@@ -186,6 +207,20 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
 dashpkc_bls_pk_aggregate(const dashpkc_bls_pk* pks, size_t n, dashpkc_bls_pk* out);
 
 /**
+ * Evaluates the polynomial with coefficients @p pks at @p id in G1.
+ *
+ * @param[in]  pks @p n public keys of one scheme, constant term first.
+ * @param[in]  n   The number of keys, at least two.
+ * @param[in]  id  The participant id.
+ * @param[out] out The participant's public key share.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_pk_share(
+  const dashpkc_bls_pk* pks, size_t n, const dashpkc_bls_id* id, dashpkc_bls_pk* out
+);
+
+/**
  * Parses a signature.
  *
  * @param[in]  scheme The scheme encoding @p bytes.
@@ -208,6 +243,21 @@ dashpkc_bls_sig_from_bytes(dashpkc_bls_scheme scheme, const uint8_t* bytes, dash
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
 dashpkc_bls_sig_aggregate(const dashpkc_bls_sig* sigs, size_t n, dashpkc_bls_sig* out);
+
+/**
+ * Evaluates the polynomial with coefficients @p sigs at @p id in G2.
+ *
+ * @param[in]  sigs @p n signatures of one scheme over one message, constant
+ *                  term first.
+ * @param[in]  n    The number of signatures, at least two.
+ * @param[in]  id   The participant id.
+ * @param[out] out  The participant's signature share.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sig_share(
+  const dashpkc_bls_sig* sigs, size_t n, const dashpkc_bls_id* id, dashpkc_bls_sig* out
+);
 
 /**
  * Signs under the rules of the key's scheme.

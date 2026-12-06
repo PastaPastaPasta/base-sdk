@@ -79,13 +79,14 @@ def _shared_names(crate):
         ),
     }
 
-def dash_ffi_rust(crate, crate_features, portable = False):
+def dash_ffi_rust(crate, crate_features, portable = False, deps = []):
     """Define the static and shared libraries of the bindings to `crate`.
 
     Args:
       crate: Name of the crate the bindings wrap.
       crate_features: Features both libraries build with.
       portable: Whether the portable profiles enable the `portable` feature.
+      deps: Workspace crates the bindings use besides `crate`.
     """
     _check_package(crate, "rust")
     lib = _lib(crate)
@@ -99,7 +100,7 @@ def dash_ffi_rust(crate, crate_features, portable = False):
         "deps": [
             "//{}:{}".format(_package(crate), crate),
             _META + ":dash-ffi-meta",
-        ],
+        ] + deps,
         "portable": portable,
         "visibility": ["//{}/ffi/c:__pkg__".format(_package(crate))],
     }

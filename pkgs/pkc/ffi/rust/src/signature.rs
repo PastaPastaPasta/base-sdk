@@ -7,6 +7,7 @@
 //! Signatures and the operations they start.
 
 use crate::error::Status;
+use crate::id::ShareId;
 use crate::prelude::*;
 use crate::public::PublicKey;
 use crate::scheme::{dispatch, dispatch_as, parse_all, Identity, Rules, Scheme};
@@ -79,6 +80,21 @@ impl Signature {
       let all = parse_all(sigs, Self::parse::<S>)?;
       let refs: Vec<&BlsSignature<S>> = all.iter().collect();
       Self::checked(&BlsSignature::aggregate(&refs)?)
+    })
+  }
+
+  /// Evaluates the polynomial with coefficients `sigs` at `id`.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when the tags differ or name no scheme,
+  /// `InvalidSignature` when Ietf refuses the identity the share reaches, or
+  /// fails as [`BlsSignature::derive_share`] does.
+  pub(crate) fn share(sigs: &[Self], id: &ShareId) -> Result<Self, Status> {
+    dispatch!(Scheme::of_list(sigs.iter().map(Self::tag))?, S => {
+      let all = parse_all(sigs, Self::parse::<S>)?;
+      let refs: Vec<&BlsSignature<S>> = all.iter().collect();
+      Self::checked(&BlsSignature::derive_share(&refs, &id.to_pkc())?)
     })
   }
 

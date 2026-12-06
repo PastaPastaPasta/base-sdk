@@ -503,7 +503,7 @@
           "REPO_MAPPING:rules_rust+,bazel_skylib bazel_skylib+",
           "REPO_MAPPING:rules_rust+,bazel_tools bazel_tools",
           "REPO_MAPPING:rules_rust+,rules_cc rules_cc+",
-          "FILE:@@//Cargo.lock 1d3cf16bb3044d7c0bb4b45c5c49ef764098aae2772bef6a3237445dd3b074f7",
+          "FILE:@@//Cargo.lock 66493b716cea0899f41f30d781c51cf77f122f02e384662a11811add9ab33727",
           "FILE:@@//Cargo.toml 50f66c59139a7660b70624f2f4fdeebc8f8761821a62e641c76eb457dae21e04",
           "FILE:@@//meta/bazel/Cargo.toml 9b30db5025f18c9c26c0506337c7ffe5b07f81afbb9dd12cd129054fa4b3f05f",
           "FILE:@@//pkgs/bells/Cargo.toml d2bbadebef6c40ca486a201786aa72b876a31de6bc592d87ed8b236537c07cc4",
@@ -517,7 +517,7 @@
           "FILE:@@//pkgs/pkc/Cargo.toml 42c9a3d2ff9956a21257f4c22029c867dda8178b106f53a972a8c1c3b679456f",
           "FILE:@@//pkgs/script/Cargo.toml 31ada2fc5013cf996325dd2fba4d10a815adb197d13763635876e74b4cc71309",
           "FILE:@@//pkgs/p2p_core/Cargo.toml 06e6b6659447326e15ae2bc099cc0128a15c1f1857e1a3da79f8660d6390cb6a",
-          "FILE:@@//pkgs/pkc/ffi/rust/Cargo.toml 5a3502182ca752f14badda538a03db8b91930be48507fd0fbb53e97584a3cfce",
+          "FILE:@@//pkgs/pkc/ffi/rust/Cargo.toml 4df882824ca7a12223be728453fc28409eb864a9bcd9e6ff518883b994303f47",
           "FILE:@@//meta/ffi/Cargo.toml f353fbb570e0cf1c2db466004df9ea7b76c6dc40b483df606d9a81073594e5bb",
           "FILE:@@//pkgs/pow/ffi/rust/Cargo.toml 2c454f1195a665ba02046eb52405516b7afac9a31415515e3e790bf01e193088"
         ],
