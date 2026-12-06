@@ -8,7 +8,7 @@
 
 use crate::error::Status;
 use crate::public::PublicKey;
-use crate::scheme::{dispatch, Rules, Scheme};
+use crate::scheme::{dispatch, dispatch_as, Rules, Scheme};
 use crate::signature::Signature;
 
 use dash_pkc::bls::{BlsSecretKey, Fr, BLS_SK_LEN};
@@ -98,6 +98,21 @@ impl SecretKey {
   pub(crate) fn sign(&self, msg: &[u8]) -> Result<Signature, Status> {
     dispatch!(self.scheme()?, S => Ok(Signature::new(&S::sign(&self.parse::<S>()?, msg)?)))
   }
+
+  /// Signs `msg` under the rules of the scheme the key does not carry, encoding
+  /// the signature under the key's own.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when the tag names no scheme, `InvalidSecretKey`
+  /// or `InvalidSignature` when a value does not decode or convert, or fails as
+  /// [`Rules::sign`] does.
+  pub(crate) fn sign_as(&self, msg: &[u8]) -> Result<Signature, Status> {
+    dispatch_as!(self.scheme()?, S, R => {
+      let sig = R::sign(&self.parse::<S>()?.to_scheme::<R>()?, msg)?;
+      Ok(Signature::new(&sig.to_scheme::<S>()?))
+    })
+  }
 }
 
 impl Drop for SecretKey {
@@ -127,12 +142,15 @@ impl ZeroizeOnDrop for SecretKey {}
 mod tests {
   use super::SecretKey;
   use crate::error::Status;
+  use crate::scheme::Scheme;
   use crate::signature::Signature;
 
   use dash_dev::arr_from_hex;
+  use dash_pkc::bls::{BlsScChia, BlsScIetf};
   use rstest::rstest;
 
-  const LEGACY: i32 = 1;
+  const BASIC: i32 = Scheme::Basic.tag();
+  const LEGACY: i32 = Scheme::Legacy.tag();
 
   // The key, digest and signature come from the dash-pkc `bls_sign` corpus.
   const SK: &str = "0101010101010101010101010101010101010101010101010101010101010101";
@@ -148,6 +166,25 @@ mod tests {
     let sk = SecretKey::from_bytes(LEGACY, &arr_from_hex(SK), false).unwrap();
     let sig = sk.sign(&arr_from_hex::<32>(DIGEST)).unwrap();
     assert_eq!(sig, Signature::from_bytes(LEGACY, &arr_from_hex(LEGACY_SIG)).unwrap());
+  }
+
+  /// `sign_as` on a basic key makes the point a legacy key signs, kept in the
+  /// basic encoding.
+  #[rstest]
+  fn sign_as_signs_under_counterpart_rules_in_its_own_encoding() {
+    let digest: [u8; 32] = arr_from_hex(DIGEST);
+    let legacy = SecretKey::from_bytes(LEGACY, &arr_from_hex(SK), false)
+      .unwrap()
+      .sign(&digest)
+      .unwrap();
+    let basic = SecretKey::from_bytes(BASIC, &arr_from_hex(SK), false)
+      .unwrap()
+      .sign_as(&digest)
+      .unwrap();
+
+    assert_eq!(basic.tag(), BASIC);
+    let point = basic.parse::<BlsScIetf>().unwrap().to_scheme::<BlsScChia>().unwrap();
+    assert_eq!(point, legacy.parse::<BlsScChia>().unwrap());
   }
 
   /// Legacy rules take a 32-byte digest only, a length C callers can get wrong.

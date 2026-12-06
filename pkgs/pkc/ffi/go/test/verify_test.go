@@ -28,4 +28,17 @@ var _ = Describe("Verify", func() {
 		sk1, sk2 := keyGen(seed(0)), keyGen(seed(1))
 		Expect(scheme.Verify(pubKey(sk1), msg, scheme.Sign(sk2, msg))).To(BeFalse())
 	})
+
+	It("checks legacy and basic signatures each under its own rules", func() {
+		sk := keyGen(seed(4))
+		pk := pubKey(sk)
+		hash := hashOf(9)
+		legacy := bls.ThresholdSign(sk, hash)
+		basic := scheme.Sign(sk, hash[:])
+
+		Expect(bls.ThresholdVerify(pk, hash, legacy)).To(BeTrue())
+		Expect(scheme.Verify(pk, hash[:], legacy)).To(BeFalse())
+		Expect(scheme.Verify(pk, hash[:], basic)).To(BeTrue())
+		Expect(bls.ThresholdVerify(pk, hash, basic)).To(BeFalse())
+	})
 })

@@ -77,6 +77,17 @@ pub unsafe extern "C" fn dashpkc_bls_sign(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn dashpkc_bls_sign_as(
+  sk: *const SecretKey,
+  msg: *const u8,
+  len: usize,
+  out: *mut Signature,
+) -> i32 {
+  // SAFETY: the caller's guarantees for `sk`, `msg` and `out`.
+  code((|| unsafe { emit(out, one(sk)?.sign_as(many(msg, len)?)?) })())
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn dashpkc_bls_verify(
   pk: *const PublicKey,
   msg: *const u8,
@@ -85,4 +96,15 @@ pub unsafe extern "C" fn dashpkc_bls_verify(
 ) -> i32 {
   // SAFETY: the caller's guarantees for `pk`, `msg` and `sig`.
   code((|| unsafe { one(pk)?.verify(many(msg, len)?, one(sig)?) })())
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dashpkc_bls_verify_as(
+  pk: *const PublicKey,
+  msg: *const u8,
+  len: usize,
+  sig: *const Signature,
+) -> i32 {
+  // SAFETY: the caller's guarantees for `pk`, `msg` and `sig`.
+  code((|| unsafe { one(pk)?.verify_as(many(msg, len)?, one(sig)?) })())
 }

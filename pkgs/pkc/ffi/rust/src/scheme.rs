@@ -135,4 +135,23 @@ macro_rules! dispatch {
   };
 }
 
-pub(crate) use dispatch;
+/// Runs `$body` with `$s` naming the dash-pkc scheme that `$scheme` selects
+/// and `$r` naming the scheme whose rules `_as` operations apply.
+macro_rules! dispatch_as {
+  ($scheme:expr, $s:ident, $r:ident => $body:expr) => {
+    match $scheme {
+      $crate::scheme::Scheme::Basic => {
+        type $s = $crate::scheme::PkcBasic;
+        type $r = $crate::scheme::PkcLegacy;
+        $body
+      }
+      $crate::scheme::Scheme::Legacy => {
+        type $s = $crate::scheme::PkcLegacy;
+        type $r = $crate::scheme::PkcBasic;
+        $body
+      }
+    }
+  };
+}
+
+pub(crate) use {dispatch, dispatch_as};

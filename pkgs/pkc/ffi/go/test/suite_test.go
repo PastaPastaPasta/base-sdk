@@ -32,6 +32,12 @@ func seed(v byte) []byte {
 	return filled(v, 32)
 }
 
+func hashOf(v byte) bls.Hash {
+	var h bls.Hash
+	copy(h[:], seed(v))
+	return h
+}
+
 func unhex(s string) []byte {
 	b, err := hex.DecodeString(s)
 	Expect(err).NotTo(HaveOccurred())

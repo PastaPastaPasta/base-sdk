@@ -7,7 +7,7 @@
 //! Public keys and the operations they start.
 
 use crate::error::Status;
-use crate::scheme::{dispatch, Rules, Scheme};
+use crate::scheme::{dispatch, dispatch_as, Rules, Scheme};
 use crate::signature::Signature;
 
 use dash_pkc::bls::{BlsPublicKey, BLS_PK_LEN};
@@ -59,6 +59,20 @@ impl PublicKey {
       S::verify(&self.parse::<S>()?, msg, &sig.parse::<S>()?)
     })
   }
+
+  /// Verifies `sig` over `msg` under the rules of the scheme neither carries.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when the tags differ or name no scheme,
+  /// `InvalidPublicKey` or `InvalidSignature` when a value does not decode or
+  /// convert, or fails as [`Rules::verify`] does.
+  pub(crate) fn verify_as(&self, msg: &[u8], sig: &Signature) -> Result<(), Status> {
+    dispatch_as!(Scheme::of_list([self.scheme, sig.tag()])?, S, R => {
+      let pk = self.parse::<S>()?.to_scheme::<R>()?;
+      R::verify(&pk, msg, &sig.parse::<S>()?.to_scheme::<R>()?)
+    })
+  }
 }
 
 #[cfg(test)]
@@ -74,18 +88,22 @@ mod tests {
   const BASIC: i32 = Scheme::Basic.tag();
   const LEGACY: i32 = Scheme::Legacy.tag();
 
-  /// Plain verify applies the rules of the tag the key and signature share.
+  /// `verify` applies the rules the tag names and `verify_as` the rules it does
+  /// not, each refusing what its counterpart accepts.
   #[rstest]
   #[case::basic(BASIC)]
   #[case::legacy(LEGACY)]
-  fn verify_applies_the_tag(#[case] tag: i32) {
+  fn verify_applies_the_tag_and_verify_as_its_counterpart(#[case] tag: i32) {
     let sk = SecretKey::from_seed(tag, &[7u8; 32]).unwrap();
     let pk = sk.to_pk().unwrap();
     let msg = [9u8; 32];
-    let sig = sk.sign(&msg).unwrap();
+    let own = sk.sign(&msg).unwrap();
+    let other = sk.sign_as(&msg).unwrap();
 
-    assert_eq!(pk.verify(&msg, &sig), Ok(()));
-    assert_eq!(pk.verify(&[8u8; 32], &sig), Err(Status::VerifyFailed));
+    assert_eq!(pk.verify(&msg, &own), Ok(()));
+    assert_eq!(pk.verify_as(&msg, &other), Ok(()));
+    assert_eq!(pk.verify(&msg, &other), Err(Status::VerifyFailed));
+    assert_eq!(pk.verify_as(&msg, &own), Err(Status::VerifyFailed));
   }
 
   /// Values of two schemes in one call are a C caller's error.
@@ -98,6 +116,10 @@ mod tests {
 
     assert_eq!(
       pk.verify(&msg, &legacy.sign(&msg).unwrap()),
+      Err(Status::FfiInvalidInput)
+    );
+    assert_eq!(
+      pk.verify_as(&msg, &legacy.sign(&msg).unwrap()),
       Err(Status::FfiInvalidInput)
     );
   }

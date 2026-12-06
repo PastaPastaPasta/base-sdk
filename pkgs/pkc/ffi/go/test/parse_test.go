@@ -97,3 +97,21 @@ var _ = Describe("PrivateKeyFromBytes", func() {
 		Expect(err).To(MatchError(bls.ErrInvalidSecretKey))
 	})
 })
+
+// Vectors from the bls-signatures Go bindings, TestHashFromString.
+var _ = Describe("HashFromString", func() {
+	It("reads the bytes in reverse", func() {
+		hash, err := bls.HashFromString("0000000000000000000000000000000000000000000000000000000000000001")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(hash).To(Equal(bls.Hash{1}))
+	})
+
+	It("refuses input other than 32 bytes, or non-hex input", func() {
+		_, err := bls.HashFromString("")
+		Expect(err).To(MatchError(bls.ErrInvalidSize))
+		_, err = bls.HashFromString("000000000000000000000000000000000000000000000000000000000000000000")
+		Expect(err).To(MatchError(bls.ErrInvalidSize))
+		_, err = bls.HashFromString("_+")
+		Expect(err).To(MatchError(ContainSubstring("invalid byte")))
+	})
+})

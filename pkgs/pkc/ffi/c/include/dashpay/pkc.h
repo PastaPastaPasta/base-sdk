@@ -187,6 +187,19 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
 dashpkc_bls_sign(const dashpkc_bls_sk* sk, const uint8_t* msg, size_t len, dashpkc_bls_sig* out);
 
 /**
+ * Signs under the rules of the scheme the key does not carry.
+ *
+ * @param[in]  sk  The signing key.
+ * @param[in]  msg The message, NULL only when @p len is zero.
+ * @param[in]  len The length of @p msg.
+ * @param[out] out The signature, encoded under the key's scheme.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls_sign_as(const dashpkc_bls_sk* sk, const uint8_t* msg, size_t len, dashpkc_bls_sig* out);
+
+/**
  * Verifies under the rules of the scheme @p pk and @p sig share.
  *
  * @param[in]  pk  The signer's public key.
@@ -198,6 +211,22 @@ dashpkc_bls_sign(const dashpkc_bls_sk* sk, const uint8_t* msg, size_t len, dashp
  *         does not.
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify(
+  const dashpkc_bls_pk* pk, const uint8_t* msg, size_t len, const dashpkc_bls_sig* sig
+);
+
+/**
+ * Verifies under the rules of the scheme other than the one @p pk and @p sig
+ * share.
+ *
+ * @param[in]  pk  The signer's public key.
+ * @param[in]  msg The message, NULL only when @p len is zero.
+ * @param[in]  len The length of @p msg.
+ * @param[in]  sig The signature.
+ *
+ * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
+ *         does not.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify_as(
   const dashpkc_bls_pk* pk, const uint8_t* msg, size_t len, const dashpkc_bls_sig* sig
 );
 #if defined(__cplusplus)
