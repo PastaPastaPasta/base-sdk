@@ -19,6 +19,8 @@ extern "C" {
 #define DASHPKC_BLS_SK_SIZE 32
 /** Bytes in a compressed public key. */
 #define DASHPKC_BLS_PK_SIZE 48
+/** Bytes in a compressed signature. */
+#define DASHPKC_BLS_SIG_SIZE 96
 
 /** Outcome of a call, which writes its out parameter only on DASHPKC_OK. */
 typedef enum dashpkc_status {
@@ -77,6 +79,11 @@ typedef struct dashpkc_bls_pk {
   uint8_t bytes[DASHPKC_BLS_PK_SIZE];
 } dashpkc_bls_pk;
 
+/** A signature. */
+typedef struct dashpkc_bls_sig {
+  uint8_t bytes[DASHPKC_BLS_SIG_SIZE];
+} dashpkc_bls_sig;
+
 /**
  * Parses a secret key, or with @p mod_order reduces any 32 bytes into one.
  *
@@ -129,6 +136,45 @@ dashpkc_bls_sk_to_pk(const dashpkc_bls_sk* sk, dashpkc_bls_pk* out);
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
 dashpkc_bls_pk_from_bytes(const uint8_t* bytes, dashpkc_bls_pk* out);
+
+/**
+ * Parses a signature.
+ *
+ * @param[in]  bytes DASHPKC_BLS_SIG_SIZE bytes.
+ * @param[out] out   The signature, in its canonical encoding.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls_sig_from_bytes(const uint8_t* bytes, dashpkc_bls_sig* out);
+
+/**
+ * Signs under the basic scheme.
+ *
+ * @param[in]  sk  The signing key.
+ * @param[in]  msg The message, NULL only when @p len is zero.
+ * @param[in]  len The length of @p msg.
+ * @param[out] out The signature.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls_sign(const dashpkc_bls_sk* sk, const uint8_t* msg, size_t len, dashpkc_bls_sig* out);
+
+/**
+ * Verifies under the basic scheme.
+ *
+ * @param[in]  pk  The signer's public key.
+ * @param[in]  msg The message, NULL only when @p len is zero.
+ * @param[in]  len The length of @p msg.
+ * @param[in]  sig The signature.
+ *
+ * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
+ *         does not.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify(
+  const dashpkc_bls_pk* pk, const uint8_t* msg, size_t len, const dashpkc_bls_sig* sig
+);
 #if defined(__cplusplus)
 }
 #endif // defined(__cplusplus)

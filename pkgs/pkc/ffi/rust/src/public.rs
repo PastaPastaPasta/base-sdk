@@ -7,6 +7,7 @@
 //! Public keys and the operations they start.
 
 use crate::error::Status;
+use crate::signature::Signature;
 
 use dash_pkc::bls::{BlsPublicKey, BlsScIetf, BLS_PK_LEN};
 
@@ -24,8 +25,17 @@ impl PublicKey {
     Self { bytes: pk.to_bytes() }
   }
 
+  fn parse(&self) -> Result<Pk, Status> {
+    Ok(Pk::from_bytes(&self.bytes)?)
+  }
+
   /// Parses `bytes`.
   pub(crate) fn from_bytes(bytes: &[u8; BLS_PK_LEN]) -> Result<Self, Status> {
     Ok(Self::new(&Pk::from_bytes(bytes)?))
+  }
+
+  /// Verifies `sig` over `msg` under the basic scheme.
+  pub(crate) fn verify(&self, msg: &[u8], sig: &Signature) -> Result<(), Status> {
+    Ok(self.parse()?.verify_message(msg, &sig.parse()?)?)
   }
 }

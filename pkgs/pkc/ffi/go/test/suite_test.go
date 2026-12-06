@@ -56,3 +56,12 @@ func keyFromBytes(b []byte, modOrder bool) *bls.PrivateKey {
 	Expect(err).NotTo(HaveOccurred())
 	return sk
 }
+
+// referenceKeys are the two keys the reference signature vectors use.
+func referenceKeys() (*bls.PrivateKey, *bls.PrivateKey) {
+	secret2 := make([]byte, 32)
+	for i := range secret2 {
+		secret2[i] = byte(i * 314159 % 256)
+	}
+	return keyFromBytes(filled(1, 32), false), keyFromBytes(secret2, false)
+}

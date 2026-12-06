@@ -43,6 +43,29 @@ var _ = Describe("G1ElementFromBytes", func() {
 	})
 })
 
+var _ = Describe("G2ElementFromBytes", func() {
+	DescribeTable("refuses",
+		func(in string, want error) {
+			sig, err := bls.G2ElementFromBytes(unhex(in))
+			Expect(sig).To(BeNil())
+			Expect(err).To(MatchError(want))
+		},
+		Entry("a bad tag",
+			"3a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaaa000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+			bls.ErrInvalidSignature),
+		Entry("a short identity",
+			"c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+			bls.ErrInvalidSize),
+	)
+
+	It("round trips a signature", func() {
+		sig := bls.NewBasicSchemeMPL().Sign(keyGen(seed(3)), []byte{1, 2, 3})
+		back, err := bls.G2ElementFromBytes(sig.Serialize())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(back.EqualTo(sig)).To(BeTrue())
+	})
+})
+
 var _ = Describe("PrivateKeyFromBytes", func() {
 	order := unhex("73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001")
 	orderPlusOne := unhex("73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000002")

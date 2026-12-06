@@ -8,6 +8,7 @@
 
 use crate::error::Status;
 use crate::public::PublicKey;
+use crate::signature::Signature;
 
 use dash_pkc::bls::{BlsScIetf, BlsSecretKey, Fr, BLS_SK_LEN};
 use zeroize::{Zeroize, ZeroizeOnDrop};
@@ -48,6 +49,11 @@ impl SecretKey {
 
   pub(crate) fn to_pk(&self) -> Result<PublicKey, Status> {
     Ok(PublicKey::new(&self.parse()?.public_key()))
+  }
+
+  /// Signs `msg` under the basic scheme.
+  pub(crate) fn sign(&self, msg: &[u8]) -> Result<Signature, Status> {
+    Ok(Signature::new(&self.parse()?.sign_message(msg)))
   }
 }
 

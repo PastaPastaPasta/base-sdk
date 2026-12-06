@@ -84,6 +84,7 @@ var ErrInvalidSize = errors.New("bls: input has the wrong size")
 const (
 	PrivateKeySize = C.DASHPKC_BLS_SK_SIZE
 	G1ElementSize  = C.DASHPKC_BLS_PK_SIZE
+	G2ElementSize  = C.DASHPKC_BLS_SIG_SIZE
 )
 
 func check(status C.dashpkc_status) error {

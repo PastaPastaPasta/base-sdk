@@ -1,0 +1,31 @@
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
+
+package test
+
+import (
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/dashpay/base-sdk/pkgs/pkc/ffi/go/pkgs/bls"
+)
+
+var _ = Describe("Verify", func() {
+	scheme := bls.NewBasicSchemeMPL()
+	msg := []byte{100, 2, 254, 88, 90, 45, 23}
+
+	It("accepts a signature over its own message only", func() {
+		sk := keyGen(seed(1))
+		sig := scheme.Sign(sk, msg)
+		Expect(scheme.Verify(scheme.SkToG1(sk), msg, sig)).To(BeTrue())
+		Expect(scheme.Verify(scheme.SkToG1(sk), msg[1:], sig)).To(BeFalse())
+	})
+
+	It("refuses a signature by another key", func() {
+		sk1, sk2 := keyGen(seed(0)), keyGen(seed(1))
+		Expect(scheme.Verify(pubKey(sk1), msg, scheme.Sign(sk2, msg))).To(BeFalse())
+	})
+})

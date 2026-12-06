@@ -9,9 +9,27 @@ package bls
 // #include <dashpay/pkc.h>
 import "C"
 
+// Signer signs messages.
+type Signer interface {
+	Sign(sk *PrivateKey, msg []byte) *G2Element
+}
+
 // Generator derives keys from seeds.
 type Generator interface {
 	KeyGen(seed []byte) (*PrivateKey, error)
+}
+
+// Verifier checks signatures and aggregates of them.
+type Verifier interface {
+	Verify(pk *G1Element, msg []byte, sig *G2Element) bool
+}
+
+// Scheme is a complete set of signing rules.
+type Scheme interface {
+	Signer
+	Generator
+	Verifier
+	SkToG1(sk *PrivateKey) *G1Element
 }
 
 // BasicSchemeMPL is the IETF basic scheme.
@@ -35,6 +53,19 @@ func (s *BasicSchemeMPL) KeyGen(seed []byte) (*PrivateKey, error) {
 // constructor returns.
 func (s *BasicSchemeMPL) SkToG1(sk *PrivateKey) *G1Element {
 	return must(sk.G1Element())
+}
+
+// Sign signs msg with sk. It panics on a zero-value key, which no constructor
+// returns.
+func (s *BasicSchemeMPL) Sign(sk *PrivateKey, msg []byte) *G2Element {
+	var sig G2Element
+	must(struct{}{}, check(C.dashpkc_bls_sign(&sk.c, ptr(msg), C.size_t(len(msg)), &sig.c)))
+	return &sig
+}
+
+// Verify reports whether sig is the signature of pk over msg.
+func (s *BasicSchemeMPL) Verify(pk *G1Element, msg []byte, sig *G2Element) bool {
+	return C.dashpkc_bls_verify(&pk.c, ptr(msg), C.size_t(len(msg)), &sig.c) == C.DASHPKC_OK
 }
 
 // must unwraps a result whose error the types rule out, as a key or element

@@ -45,3 +45,35 @@ func (g *G1Element) Serialize() []byte {
 func (g *G1Element) HexString() string {
 	return hex.EncodeToString(view(&g.c.bytes[0], G1ElementSize))
 }
+
+// G2Element is a signature, a point in G2 other than the identity.
+type G2Element struct {
+	c C.dashpkc_bls_sig
+}
+
+// G2ElementFromBytes parses a 96-byte compressed signature.
+func G2ElementFromBytes(data []byte) (*G2Element, error) {
+	if len(data) != G2ElementSize {
+		return nil, ErrInvalidSize
+	}
+	var sig G2Element
+	if err := check(C.dashpkc_bls_sig_from_bytes(ptr(data), &sig.c)); err != nil {
+		return nil, err
+	}
+	return &sig, nil
+}
+
+// EqualTo reports whether g and el are one point.
+func (g *G2Element) EqualTo(el *G2Element) bool {
+	return g.c == el.c
+}
+
+// Serialize returns the 96-byte compressed encoding of g.
+func (g *G2Element) Serialize() []byte {
+	return bytes.Clone(view(&g.c.bytes[0], G2ElementSize))
+}
+
+// HexString returns the encoding of g in hex.
+func (g *G2Element) HexString() string {
+	return hex.EncodeToString(view(&g.c.bytes[0], G2ElementSize))
+}

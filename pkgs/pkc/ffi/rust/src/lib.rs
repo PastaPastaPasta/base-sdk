@@ -16,3 +16,4 @@ mod error;
 mod exports;
 mod public;
 mod secret;
+mod signature;
