@@ -141,6 +141,16 @@ mod tests {
     assert_eq!(pk.verify_as(&msg, &other), Ok(()));
     assert_eq!(pk.verify(&msg, &other), Err(Status::VerifyFailed));
     assert_eq!(pk.verify_as(&msg, &own), Err(Status::VerifyFailed));
+
+    let agg = Signature::aggregate(&[own, sk.sign(&[8u8; 32]).unwrap()]).unwrap();
+    let pks = [pk.clone(), pk];
+    let msgs: [&[u8]; 2] = [&msg, &[8u8; 32]];
+    assert_eq!(agg.verify_aggregate(&pks, &msgs), Ok(()));
+    assert_eq!(agg.verify_aggregate_as(&pks, &msgs), Err(Status::VerifyFailed));
+
+    let agg = Signature::aggregate(&[other, sk.sign_as(&[8u8; 32]).unwrap()]).unwrap();
+    assert_eq!(agg.verify_aggregate_as(&pks, &msgs), Ok(()));
+    assert_eq!(agg.verify_aggregate(&pks, &msgs), Err(Status::VerifyFailed));
   }
 
   /// A key and a signature, each beside its negation, which sum to the

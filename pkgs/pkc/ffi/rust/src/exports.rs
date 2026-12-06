@@ -11,7 +11,7 @@ use crate::public::PublicKey;
 use crate::secret::SecretKey;
 use crate::signature::Signature;
 
-use dash_ffi_meta::memops::{array, emit, many, one};
+use dash_ffi_meta::memops::{array, emit, many, messages, one};
 
 #[no_mangle]
 pub unsafe extern "C" fn dashpkc_bls_sk_from_bytes(
@@ -125,4 +125,32 @@ pub unsafe extern "C" fn dashpkc_bls_verify_as(
 ) -> i32 {
   // SAFETY: the caller's guarantees for `pk`, `msg` and `sig`.
   code((|| unsafe { one(pk)?.verify_as(many(msg, len)?, one(sig)?) })())
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dashpkc_bls_verify_aggregate(
+  pks: *const PublicKey,
+  n: usize,
+  msgs: *const u8,
+  msg_lens: *const usize,
+  sig: *const Signature,
+) -> i32 {
+  // SAFETY: the caller's guarantees for `pks`, `msgs`, `msg_lens` and `sig`.
+  code((|| unsafe {
+    one(sig)?.verify_aggregate(many(pks, n)?, &messages(msgs, msg_lens, n)?)
+  })())
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dashpkc_bls_verify_aggregate_as(
+  pks: *const PublicKey,
+  n: usize,
+  msgs: *const u8,
+  msg_lens: *const usize,
+  sig: *const Signature,
+) -> i32 {
+  // SAFETY: the caller's guarantees for `pks`, `msgs`, `msg_lens` and `sig`.
+  code((|| unsafe {
+    one(sig)?.verify_aggregate_as(many(pks, n)?, &messages(msgs, msg_lens, n)?)
+  })())
 }

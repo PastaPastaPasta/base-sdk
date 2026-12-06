@@ -8,9 +8,10 @@
 
 use crate::error::Status;
 use crate::prelude::*;
-use crate::scheme::{dispatch, parse_all, Identity, Rules, Scheme};
+use crate::public::PublicKey;
+use crate::scheme::{dispatch, dispatch_as, parse_all, Identity, Rules, Scheme};
 
-use dash_pkc::bls::{BlsSignature, BLS_SIG_LEN};
+use dash_pkc::bls::{BlsPublicKey, BlsSignature, BLS_SIG_LEN};
 
 /// A signature and its scheme tag, laid out as `dashpkc_bls_sig`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -78,6 +79,42 @@ impl Signature {
       let all = parse_all(sigs, Self::parse::<S>)?;
       let refs: Vec<&BlsSignature<S>> = all.iter().collect();
       Self::checked(&BlsSignature::aggregate(&refs)?)
+    })
+  }
+
+  /// Verifies the signature aggregates one signature per key in `pks`, each
+  /// over the message at that key's index, under the rules every value shares.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when the tags differ or name no scheme,
+  /// `InvalidPublicKey` or `InvalidSignature` when a value does not decode, or
+  /// fails as [`Rules::verify_aggregate`] does.
+  pub(crate) fn verify_aggregate(&self, pks: &[PublicKey], msgs: &[&[u8]]) -> Result<(), Status> {
+    let tags = pks.iter().map(PublicKey::tag).chain([self.scheme]);
+    dispatch!(Scheme::of_list(tags)?, S => {
+      let keys = parse_all(pks, PublicKey::parse::<S>)?;
+      let refs: Vec<&BlsPublicKey<S>> = keys.iter().collect();
+      S::verify_aggregate(&self.parse::<S>()?, msgs, &refs)
+    })
+  }
+
+  /// As [`Self::verify_aggregate`], under the rules no value's tag names.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when the tags differ or name no scheme,
+  /// `InvalidPublicKey` or `InvalidSignature` when a value does not decode or
+  /// convert, or fails as [`Rules::verify_aggregate`] does.
+  pub(crate) fn verify_aggregate_as(&self, pks: &[PublicKey], msgs: &[&[u8]]) -> Result<(), Status> {
+    let tags = pks.iter().map(PublicKey::tag).chain([self.scheme]);
+    dispatch_as!(Scheme::of_list(tags)?, S, R => {
+      let keys = pks
+        .iter()
+        .map(|pk| Ok(pk.parse::<S>()?.to_scheme::<R>()?))
+        .collect::<Result<Vec<_>, Status>>()?;
+      let refs: Vec<&BlsPublicKey<R>> = keys.iter().collect();
+      R::verify_aggregate(&self.parse::<S>()?.to_scheme::<R>()?, msgs, &refs)
     })
   }
 }

@@ -265,6 +265,48 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify(
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify_as(
   const dashpkc_bls_pk* pk, const uint8_t* msg, size_t len, const dashpkc_bls_sig* sig
 );
+
+/**
+ * Verifies an aggregate of signatures, each by one key over its own message,
+ * under the rules of the scheme every value shares.
+ *
+ * @param[in]  pks      @p n public keys.
+ * @param[in]  n        The number of keys and messages.
+ * @param[in]  msgs     The @p n messages laid end to end.
+ * @param[in]  msg_lens The length of each message.
+ * @param[in]  sig      The aggregate signature.
+ *
+ * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
+ *         does not.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify_aggregate(
+  const dashpkc_bls_pk* pks,
+  size_t n,
+  const uint8_t* msgs,
+  const size_t* msg_lens,
+  const dashpkc_bls_sig* sig
+);
+
+/**
+ * As dashpkc_bls_verify_aggregate, under the rules of the scheme other than
+ * the one every value shares.
+ *
+ * @param[in]  pks      @p n public keys.
+ * @param[in]  n        The number of keys and messages.
+ * @param[in]  msgs     The @p n messages laid end to end.
+ * @param[in]  msg_lens The length of each message.
+ * @param[in]  sig      The aggregate signature.
+ *
+ * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
+ *         does not.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify_aggregate_as(
+  const dashpkc_bls_pk* pks,
+  size_t n,
+  const uint8_t* msgs,
+  const size_t* msg_lens,
+  const dashpkc_bls_sig* sig
+);
 #if defined(__cplusplus)
 }
 #endif // defined(__cplusplus)

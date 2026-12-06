@@ -101,6 +101,16 @@ pub(crate) trait Rules: BlsScheme {
   /// Returns `VerifyFailed` when `sig` does not verify, or `FfiInvalidInput`
   /// when the rules refuse a message of its length.
   fn verify(pk: &BlsPublicKey<Self>, msg: &[u8], sig: &BlsSignature<Self>) -> Result<(), Status>;
+
+  /// Verifies `sig` aggregates one signature per key, each over the message at
+  /// that key's index.
+  ///
+  /// # Errors
+  ///
+  /// Returns `CountMismatch` when the key and message counts differ,
+  /// `EmptyAggregation` when no keys are given, `DuplicateMessage` when the
+  /// rules need distinct messages, or fails as [`Self::verify`] does.
+  fn verify_aggregate(sig: &BlsSignature<Self>, msgs: &[&[u8]], pks: &[&BlsPublicKey<Self>]) -> Result<(), Status>;
 }
 
 impl Rules for BlsScIetf {
@@ -114,6 +124,10 @@ impl Rules for BlsScIetf {
   fn verify(pk: &BlsPublicKey<Self>, msg: &[u8], sig: &BlsSignature<Self>) -> Result<(), Status> {
     Ok(pk.verify_message(msg, sig)?)
   }
+
+  fn verify_aggregate(sig: &BlsSignature<Self>, msgs: &[&[u8]], pks: &[&BlsPublicKey<Self>]) -> Result<(), Status> {
+    Ok(sig.verify_aggregates_messages(msgs, pks)?)
+  }
 }
 
 impl Rules for BlsScChia {
@@ -126,6 +140,14 @@ impl Rules for BlsScChia {
 
   fn verify(pk: &BlsPublicKey<Self>, msg: &[u8], sig: &BlsSignature<Self>) -> Result<(), Status> {
     Ok(pk.verify_digest(digest(msg)?, sig)?)
+  }
+
+  fn verify_aggregate(sig: &BlsSignature<Self>, msgs: &[&[u8]], pks: &[&BlsPublicKey<Self>]) -> Result<(), Status> {
+    let digests = msgs
+      .iter()
+      .map(|msg| digest(msg).copied())
+      .collect::<Result<Vec<_>, _>>()?;
+    Ok(sig.verify_aggregates_digests(&digests, pks)?)
   }
 }
 

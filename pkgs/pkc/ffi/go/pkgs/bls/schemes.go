@@ -22,6 +22,7 @@ type Generator interface {
 // Verifier checks signatures and aggregates of them.
 type Verifier interface {
 	Verify(pk *G1Element, msg []byte, sig *G2Element) bool
+	AggregateVerify(pks []*G1Element, msgs [][]byte, sig *G2Element) bool
 }
 
 // Aggregator sums public keys and signatures.
@@ -39,7 +40,8 @@ type Scheme interface {
 	SkToG1(sk *PrivateKey) *G1Element
 }
 
-// BasicSchemeMPL is the IETF basic scheme.
+// BasicSchemeMPL is the IETF basic scheme, which needs distinct messages to
+// verify an aggregate.
 type BasicSchemeMPL struct{}
 
 // NewBasicSchemeMPL returns the IETF basic scheme.
@@ -85,8 +87,26 @@ func (s *BasicSchemeMPL) AggregateSigs(sigs ...*G2Element) *G2Element {
 	return aggregateSigs(sigs...)
 }
 
-// must unwraps a result whose error the types rule out, as a key or element
-// is valid from construction on.
+// AggregateVerify reports whether sig aggregates one signature per key in
+// pks, each over the message at that key's index in msgs.
+func (s *BasicSchemeMPL) AggregateVerify(pks []*G1Element, msgs [][]byte, sig *G2Element) bool {
+	if len(pks) != len(msgs) {
+		return false
+	}
+	keys := pkList(pks)
+	lens := make([]C.size_t, len(msgs))
+	var all []byte
+	for i, msg := range msgs {
+		lens[i] = C.size_t(len(msg))
+		all = append(all, msg...)
+	}
+	return C.dashpkc_bls_verify_aggregate(
+		first(keys), C.size_t(len(keys)), ptr(all), first(lens), &sig.c,
+	) == C.DASHPKC_OK
+}
+
+// must unwraps a result that fails only for a zero-value key, which no
+// constructor returns.
 func must[T any](v T, err error) T {
 	if err != nil {
 		panic(err)
