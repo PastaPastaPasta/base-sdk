@@ -35,6 +35,18 @@ func PrivateKeyFromBytes(data []byte, modOrder bool) (*PrivateKey, error) {
 	return &sk, nil
 }
 
+// PrivateKeyAggregate sums keys, giving the key that signs the aggregate of
+// their signatures. It returns nil for no keys or a zero sum.
+func PrivateKeyAggregate(sks ...*PrivateKey) *PrivateKey {
+	in := skList(sks)
+	defer clear(in)
+	var sk PrivateKey
+	if check(C.dashpkc_bls_sk_aggregate(first(in), C.size_t(len(in)), &sk.c)) != nil {
+		return nil
+	}
+	return &sk
+}
+
 // G1Element returns the public key of sk.
 func (sk *PrivateKey) G1Element() (*G1Element, error) {
 	var pk G1Element
@@ -72,4 +84,12 @@ func (PrivateKey) Format(f fmt.State, _ rune) {
 
 func (sk *PrivateKey) bytes() []byte {
 	return view(&sk.c.bytes[0], PrivateKeySize)
+}
+
+func skList(sks []*PrivateKey) []C.dashpkc_bls_sk {
+	out := make([]C.dashpkc_bls_sk, len(sks))
+	for i, sk := range sks {
+		out[i] = sk.c
+	}
+	return out
 }

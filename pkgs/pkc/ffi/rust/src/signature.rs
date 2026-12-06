@@ -7,7 +7,8 @@
 //! Signatures and the operations they start.
 
 use crate::error::Status;
-use crate::scheme::{dispatch, Rules, Scheme};
+use crate::prelude::*;
+use crate::scheme::{dispatch, parse_all, Identity, Rules, Scheme};
 
 use dash_pkc::bls::{BlsSignature, BLS_SIG_LEN};
 
@@ -25,6 +26,21 @@ impl Signature {
       bytes: sig.to_bytes(),
       scheme: S::SCHEME.tag(),
     }
+  }
+
+  /// Wraps `sig`, refusing the identity where the rules of `S` refuse it.
+  ///
+  /// # Errors
+  ///
+  /// Returns `InvalidSignature` when `sig` is the identity and the rules of `S`
+  /// refuse it.
+  fn checked<S: Rules>(sig: &BlsSignature<S>) -> Result<Self, Status> {
+    let out = Self::new(sig);
+    if S::IDENTITY == Identity::Refused {
+      // Every value but the identity parses back.
+      out.parse::<S>()?;
+    }
+    Ok(out)
   }
 
   /// Decodes the signature bytes under `S`.
@@ -48,5 +64,20 @@ impl Signature {
   /// [`BlsSignature::from_bytes`] does.
   pub(crate) fn from_bytes(scheme: i32, bytes: &[u8; BLS_SIG_LEN]) -> Result<Self, Status> {
     dispatch!(Scheme::try_from(scheme)?, S => Ok(Self::new(&BlsSignature::<S>::from_bytes(bytes)?)))
+  }
+
+  /// Sums signatures of one scheme.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when the tags differ or name no scheme,
+  /// `InvalidSignature` when Ietf refuses the identity the sum reaches, or
+  /// fails as [`BlsSignature::aggregate`] does.
+  pub(crate) fn aggregate(sigs: &[Self]) -> Result<Self, Status> {
+    dispatch!(Scheme::of_list(sigs.iter().map(Self::tag))?, S => {
+      let all = parse_all(sigs, Self::parse::<S>)?;
+      let refs: Vec<&BlsSignature<S>> = all.iter().collect();
+      Self::checked(&BlsSignature::aggregate(&refs)?)
+    })
   }
 }

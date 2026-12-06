@@ -150,6 +150,18 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
 dashpkc_bls_sk_to_pk(const dashpkc_bls_sk* sk, dashpkc_bls_pk* out);
 
 /**
+ * Sums secret keys of one scheme.
+ *
+ * @param[in]  sks @p n secret keys.
+ * @param[in]  n   The number of keys.
+ * @param[out] out The sum.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls_sk_aggregate(const dashpkc_bls_sk* sks, size_t n, dashpkc_bls_sk* out);
+
+/**
  * Parses a public key.
  *
  * @param[in]  scheme The scheme encoding @p bytes.
@@ -162,6 +174,18 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
 dashpkc_bls_pk_from_bytes(dashpkc_bls_scheme scheme, const uint8_t* bytes, dashpkc_bls_pk* out);
 
 /**
+ * Sums public keys of one scheme in G1.
+ *
+ * @param[in]  pks @p n public keys.
+ * @param[in]  n   The number of keys.
+ * @param[out] out The sum.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls_pk_aggregate(const dashpkc_bls_pk* pks, size_t n, dashpkc_bls_pk* out);
+
+/**
  * Parses a signature.
  *
  * @param[in]  scheme The scheme encoding @p bytes.
@@ -172,6 +196,18 @@ dashpkc_bls_pk_from_bytes(dashpkc_bls_scheme scheme, const uint8_t* bytes, dashp
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
 dashpkc_bls_sig_from_bytes(dashpkc_bls_scheme scheme, const uint8_t* bytes, dashpkc_bls_sig* out);
+
+/**
+ * Sums signatures of one scheme in G2.
+ *
+ * @param[in]  sigs @p n signatures.
+ * @param[in]  n    The number of signatures.
+ * @param[out] out  The sum.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls_sig_aggregate(const dashpkc_bls_sig* sigs, size_t n, dashpkc_bls_sig* out);
 
 /**
  * Signs under the rules of the key's scheme.

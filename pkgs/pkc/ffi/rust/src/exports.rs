@@ -54,15 +54,33 @@ pub unsafe extern "C" fn dashpkc_bls_sk_to_pk(sk: *const SecretKey, out: *mut Pu
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn dashpkc_bls_sk_aggregate(sks: *const SecretKey, n: usize, out: *mut SecretKey) -> i32 {
+  // SAFETY: the caller's guarantees for `sks` and `out`.
+  code((|| unsafe { emit(out, SecretKey::aggregate(many(sks, n)?)?) })())
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn dashpkc_bls_pk_from_bytes(scheme: i32, bytes: *const u8, out: *mut PublicKey) -> i32 {
   // SAFETY: the caller's guarantees for `bytes` and `out`.
   code((|| unsafe { emit(out, PublicKey::from_bytes(scheme, array(bytes)?)?) })())
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn dashpkc_bls_pk_aggregate(pks: *const PublicKey, n: usize, out: *mut PublicKey) -> i32 {
+  // SAFETY: the caller's guarantees for `pks` and `out`.
+  code((|| unsafe { emit(out, PublicKey::aggregate(many(pks, n)?)?) })())
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn dashpkc_bls_sig_from_bytes(scheme: i32, bytes: *const u8, out: *mut Signature) -> i32 {
   // SAFETY: the caller's guarantees for `bytes` and `out`.
   code((|| unsafe { emit(out, Signature::from_bytes(scheme, array(bytes)?)?) })())
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dashpkc_bls_sig_aggregate(sigs: *const Signature, n: usize, out: *mut Signature) -> i32 {
+  // SAFETY: the caller's guarantees for `sigs` and `out`.
+  code((|| unsafe { emit(out, Signature::aggregate(many(sigs, n)?)?) })())
 }
 
 #[no_mangle]

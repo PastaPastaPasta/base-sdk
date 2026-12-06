@@ -7,7 +7,8 @@
 //! Public keys and the operations they start.
 
 use crate::error::Status;
-use crate::scheme::{dispatch, dispatch_as, Rules, Scheme};
+use crate::prelude::*;
+use crate::scheme::{dispatch, dispatch_as, parse_all, Identity, Rules, Scheme};
 use crate::signature::Signature;
 
 use dash_pkc::bls::{BlsPublicKey, BLS_PK_LEN};
@@ -28,6 +29,21 @@ impl PublicKey {
     }
   }
 
+  /// Wraps `pk`, refusing the identity where the rules of `S` refuse it.
+  ///
+  /// # Errors
+  ///
+  /// Returns `InvalidPublicKey` when `pk` is the identity and the rules of `S`
+  /// refuse it.
+  fn checked<S: Rules>(pk: &BlsPublicKey<S>) -> Result<Self, Status> {
+    let out = Self::new(pk);
+    if S::IDENTITY == Identity::Refused {
+      // Every value but the identity parses back.
+      out.parse::<S>()?;
+    }
+    Ok(out)
+  }
+
   /// Decodes the key bytes under `S`.
   ///
   /// # Errors
@@ -35,6 +51,10 @@ impl PublicKey {
   /// Fails as [`BlsPublicKey::from_bytes`] does.
   pub(crate) fn parse<S: Rules>(&self) -> Result<BlsPublicKey<S>, Status> {
     Ok(BlsPublicKey::from_bytes(&self.bytes)?)
+  }
+
+  pub(crate) const fn tag(&self) -> i32 {
+    self.scheme
   }
 
   /// Parses `bytes` under `scheme`.
@@ -45,6 +65,21 @@ impl PublicKey {
   /// [`BlsPublicKey::from_bytes`] does.
   pub(crate) fn from_bytes(scheme: i32, bytes: &[u8; BLS_PK_LEN]) -> Result<Self, Status> {
     dispatch!(Scheme::try_from(scheme)?, S => Ok(Self::new(&BlsPublicKey::<S>::from_bytes(bytes)?)))
+  }
+
+  /// Sums public keys of one scheme.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when the tags differ or name no scheme,
+  /// `InvalidPublicKey` when Ietf refuses the identity the sum reaches, or
+  /// fails as [`BlsPublicKey::aggregate`] does.
+  pub(crate) fn aggregate(pks: &[Self]) -> Result<Self, Status> {
+    dispatch!(Scheme::of_list(pks.iter().map(Self::tag))?, S => {
+      let keys = parse_all(pks, Self::parse::<S>)?;
+      let refs: Vec<&BlsPublicKey<S>> = keys.iter().collect();
+      Self::checked(&BlsPublicKey::aggregate(&refs)?)
+    })
   }
 
   /// Verifies `sig` over `msg` under the rules of the scheme both share.
@@ -80,9 +115,11 @@ impl PublicKey {
 mod tests {
   use super::PublicKey;
   use crate::error::Status;
-  use crate::scheme::Scheme;
+  use crate::scheme::{Rules, Scheme};
   use crate::secret::SecretKey;
+  use crate::signature::Signature;
 
+  use dash_pkc::bls::{BlsPublicKey, BlsScChia, BlsScIetf, BlsSecretKey, BlsSignature, BLS_PK_LEN, BLS_SIG_LEN};
   use rstest::rstest;
 
   const BASIC: i32 = Scheme::Basic.tag();
@@ -106,6 +143,51 @@ mod tests {
     assert_eq!(pk.verify_as(&msg, &own), Err(Status::VerifyFailed));
   }
 
+  /// A key and a signature, each beside its negation, which sum to the
+  /// identity.
+  fn cancelling_pairs<S: Rules>() -> ([BlsPublicKey<S>; 2], [BlsSignature<S>; 2]) {
+    let sk = BlsSecretKey::<S>::from_ikm(&[7u8; 32]).unwrap();
+    let neg = sk.negate().unwrap();
+    let sigs = [sk.sign_digest(&[9u8; 32]), neg.sign_digest(&[9u8; 32])];
+    ([sk.public_key(), neg.public_key()], sigs)
+  }
+
+  /// Ietf refuses the identity a sum reaches.
+  #[rstest]
+  fn ietf_cancelling_sums_are_refused() {
+    let (pks, sigs) = cancelling_pairs::<BlsScIetf>();
+    assert_eq!(
+      PublicKey::aggregate(&pks.map(|pk| PublicKey::new(&pk))),
+      Err(Status::InvalidPublicKey)
+    );
+    assert_eq!(
+      Signature::aggregate(&sigs.map(|sig| Signature::new(&sig))),
+      Err(Status::InvalidSignature)
+    );
+  }
+
+  /// Chia returns the identity a sum reaches, encoded as the infinity marker.
+  #[rstest]
+  fn chia_cancelling_sums_return_identity() {
+    let (pks, sigs) = cancelling_pairs::<BlsScChia>();
+    let pk_sum = BlsPublicKey::aggregate(&[&pks[0], &pks[1]]).unwrap();
+    let sig_sum = BlsSignature::aggregate(&[&sigs[0], &sigs[1]]).unwrap();
+    let mut pk_identity = [0u8; BLS_PK_LEN];
+    pk_identity[0] = 0xc0;
+    let mut sig_identity = [0u8; BLS_SIG_LEN];
+    sig_identity[0] = 0xc0;
+    assert_eq!(pk_sum.to_bytes(), pk_identity);
+    assert_eq!(sig_sum.to_bytes(), sig_identity);
+    assert_eq!(
+      PublicKey::aggregate(&pks.map(|pk| PublicKey::new(&pk))),
+      Ok(PublicKey::new(&pk_sum))
+    );
+    assert_eq!(
+      Signature::aggregate(&sigs.map(|sig| Signature::new(&sig))),
+      Ok(Signature::new(&sig_sum))
+    );
+  }
+
   /// Values of two schemes in one call are a C caller's error.
   #[rstest]
   fn mixed_tags_are_refused() {
@@ -122,5 +204,7 @@ mod tests {
       pk.verify_as(&msg, &legacy.sign(&msg).unwrap()),
       Err(Status::FfiInvalidInput)
     );
+    let pks = [pk, legacy.to_pk().unwrap()];
+    assert_eq!(PublicKey::aggregate(&pks).unwrap_err(), Status::FfiInvalidInput);
   }
 }

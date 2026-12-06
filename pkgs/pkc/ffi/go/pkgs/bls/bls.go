@@ -109,3 +109,11 @@ func ptr(b []byte) *C.uint8_t {
 func view(p *C.uint8_t, n int) []byte {
 	return unsafe.Slice((*byte)(unsafe.Pointer(p)), n)
 }
+
+// first is the address of a list's first item, or nil when it has none.
+func first[T any](items []T) *T {
+	if len(items) == 0 {
+		return nil
+	}
+	return &items[0]
+}

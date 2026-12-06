@@ -14,6 +14,7 @@ extern crate std;
 mod error;
 #[expect(unsafe_code, reason = "C ABI")]
 mod exports;
+mod prelude;
 mod public;
 mod scheme;
 mod secret;

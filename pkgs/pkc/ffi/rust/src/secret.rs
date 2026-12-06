@@ -7,8 +7,9 @@
 //! Secret keys and the operations they start.
 
 use crate::error::Status;
+use crate::prelude::*;
 use crate::public::PublicKey;
-use crate::scheme::{dispatch, dispatch_as, Rules, Scheme};
+use crate::scheme::{dispatch, dispatch_as, parse_all, Rules, Scheme};
 use crate::signature::Signature;
 
 use dash_pkc::bls::{BlsSecretKey, Fr, BLS_SK_LEN};
@@ -87,6 +88,20 @@ impl SecretKey {
   /// [`BlsSecretKey::from_bytes`] does.
   pub(crate) fn to_pk(&self) -> Result<PublicKey, Status> {
     dispatch!(self.scheme()?, S => Ok(PublicKey::new(&self.parse::<S>()?.public_key())))
+  }
+
+  /// Sums keys of one scheme.
+  ///
+  /// # Errors
+  ///
+  /// Returns `FfiInvalidInput` when the tags differ or name no scheme, or
+  /// fails as [`BlsSecretKey::aggregate`] does.
+  pub(crate) fn aggregate(sks: &[Self]) -> Result<Self, Status> {
+    dispatch!(Scheme::of_list(sks.iter().map(|sk| sk.scheme))?, S => {
+      let keys = parse_all(sks, Self::parse::<S>)?;
+      let refs: Vec<&BlsSecretKey<S>> = keys.iter().collect();
+      Ok(Self::new(&BlsSecretKey::aggregate(&refs)?))
+    })
   }
 
   /// Signs `msg` under the rules of the key's scheme.

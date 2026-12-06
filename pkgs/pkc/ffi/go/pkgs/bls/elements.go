@@ -31,6 +31,11 @@ func G1ElementFromBytes(data []byte) (*G1Element, error) {
 	return &pk, nil
 }
 
+// Add returns the sum of g and el, or nil when the sum is the identity.
+func (g *G1Element) Add(el *G1Element) *G1Element {
+	return aggregatePubKeys(g, el)
+}
+
 // EqualTo reports whether g and el are one point.
 func (g *G1Element) EqualTo(el *G1Element) bool {
 	return g.c == el.c
@@ -63,6 +68,11 @@ func G2ElementFromBytes(data []byte) (*G2Element, error) {
 	return &sig, nil
 }
 
+// Add returns the sum of g and el, or nil when the sum is the identity.
+func (g *G2Element) Add(el *G2Element) *G2Element {
+	return aggregateSigs(g, el)
+}
+
 // EqualTo reports whether g and el are one point.
 func (g *G2Element) EqualTo(el *G2Element) bool {
 	return g.c == el.c
@@ -76,4 +86,38 @@ func (g *G2Element) Serialize() []byte {
 // HexString returns the encoding of g in hex.
 func (g *G2Element) HexString() string {
 	return hex.EncodeToString(view(&g.c.bytes[0], G2ElementSize))
+}
+
+func aggregatePubKeys(pks ...*G1Element) *G1Element {
+	in := pkList(pks)
+	var pk G1Element
+	if check(C.dashpkc_bls_pk_aggregate(first(in), C.size_t(len(in)), &pk.c)) != nil {
+		return nil
+	}
+	return &pk
+}
+
+func aggregateSigs(sigs ...*G2Element) *G2Element {
+	in := sigList(sigs)
+	var sig G2Element
+	if check(C.dashpkc_bls_sig_aggregate(first(in), C.size_t(len(in)), &sig.c)) != nil {
+		return nil
+	}
+	return &sig
+}
+
+func pkList(pks []*G1Element) []C.dashpkc_bls_pk {
+	out := make([]C.dashpkc_bls_pk, len(pks))
+	for i, pk := range pks {
+		out[i] = pk.c
+	}
+	return out
+}
+
+func sigList(sigs []*G2Element) []C.dashpkc_bls_sig {
+	out := make([]C.dashpkc_bls_sig, len(sigs))
+	for i, sig := range sigs {
+		out[i] = sig.c
+	}
+	return out
 }

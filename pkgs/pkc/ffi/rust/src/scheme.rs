@@ -7,6 +7,7 @@
 //! The scheme a value carries, and the dash-pkc type it selects.
 
 use crate::error::Status;
+use crate::prelude::*;
 
 use dash_pkc::bls::{BlsPublicKey, BlsScChia, BlsScIetf, BlsScheme, BlsSecretKey, BlsSignature};
 
@@ -59,6 +60,15 @@ impl TryFrom<i32> for Scheme {
   }
 }
 
+/// What a scheme does with an operation that reaches the identity.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(crate) enum Identity {
+  /// The operation fails, as no parser of the scheme takes the identity back.
+  Refused,
+  /// The operation returns the identity's encoding, as Chia callers expect.
+  Returned,
+}
+
 /// The 32-byte digest legacy rules sign, the only message they take.
 ///
 /// # Errors
@@ -73,6 +83,9 @@ fn digest(msg: &[u8]) -> Result<&[u8; 32], Status> {
 pub(crate) trait Rules: BlsScheme {
   /// The tag of values encoded under the scheme.
   const SCHEME: Scheme;
+
+  /// What aggregation and share derivation do on reaching the identity.
+  const IDENTITY: Identity;
 
   /// Signs `msg` under the scheme's rules.
   ///
@@ -92,6 +105,7 @@ pub(crate) trait Rules: BlsScheme {
 
 impl Rules for BlsScIetf {
   const SCHEME: Scheme = Scheme::Basic;
+  const IDENTITY: Identity = Identity::Refused;
 
   fn sign(sk: &BlsSecretKey<Self>, msg: &[u8]) -> Result<BlsSignature<Self>, Status> {
     Ok(sk.sign_message(msg))
@@ -104,6 +118,7 @@ impl Rules for BlsScIetf {
 
 impl Rules for BlsScChia {
   const SCHEME: Scheme = Scheme::Legacy;
+  const IDENTITY: Identity = Identity::Returned;
 
   fn sign(sk: &BlsSecretKey<Self>, msg: &[u8]) -> Result<BlsSignature<Self>, Status> {
     Ok(sk.sign_digest(digest(msg)?))
@@ -155,3 +170,12 @@ macro_rules! dispatch_as {
 }
 
 pub(crate) use {dispatch, dispatch_as};
+
+/// Parses every item of a list, for operations that take references.
+///
+/// # Errors
+///
+/// Returns the first error `parse` returns.
+pub(crate) fn parse_all<T, U>(items: &[T], parse: impl Fn(&T) -> Result<U, Status>) -> Result<Vec<U>, Status> {
+  items.iter().map(parse).collect()
+}

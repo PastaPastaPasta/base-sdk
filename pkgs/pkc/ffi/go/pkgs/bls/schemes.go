@@ -24,11 +24,18 @@ type Verifier interface {
 	Verify(pk *G1Element, msg []byte, sig *G2Element) bool
 }
 
+// Aggregator sums public keys and signatures.
+type Aggregator interface {
+	AggregatePubKeys(pks ...*G1Element) *G1Element
+	AggregateSigs(sigs ...*G2Element) *G2Element
+}
+
 // Scheme is a complete set of signing rules.
 type Scheme interface {
 	Signer
 	Generator
 	Verifier
+	Aggregator
 	SkToG1(sk *PrivateKey) *G1Element
 }
 
@@ -66,6 +73,16 @@ func (s *BasicSchemeMPL) Sign(sk *PrivateKey, msg []byte) *G2Element {
 // Verify reports whether sig is the signature of pk over msg.
 func (s *BasicSchemeMPL) Verify(pk *G1Element, msg []byte, sig *G2Element) bool {
 	return C.dashpkc_bls_verify(&pk.c, ptr(msg), C.size_t(len(msg)), &sig.c) == C.DASHPKC_OK
+}
+
+// AggregatePubKeys sums pks, returning nil for no keys or an identity sum.
+func (s *BasicSchemeMPL) AggregatePubKeys(pks ...*G1Element) *G1Element {
+	return aggregatePubKeys(pks...)
+}
+
+// AggregateSigs sums sigs, returning nil for no signatures or an identity sum.
+func (s *BasicSchemeMPL) AggregateSigs(sigs ...*G2Element) *G2Element {
+	return aggregateSigs(sigs...)
 }
 
 // must unwraps a result whose error the types rule out, as a key or element
