@@ -9,5 +9,10 @@
 #![no_std]
 
 extern crate alloc;
-extern crate dash_pkc;
 extern crate std;
+
+mod error;
+#[expect(unsafe_code, reason = "C ABI")]
+mod exports;
+mod public;
+mod secret;

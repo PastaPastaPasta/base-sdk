@@ -1,0 +1,76 @@
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
+
+package test
+
+import (
+	"math/big"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/dashpay/base-sdk/pkgs/pkc/ffi/go/pkgs/bls"
+)
+
+// One invalid encoding per type, from github.com/algorand/bls_sigs_ref,
+// serdesZ.py.
+var _ = Describe("G1ElementFromBytes", func() {
+	DescribeTable("refuses",
+		func(in string, want error) {
+			pk, err := bls.G1ElementFromBytes(unhex(in))
+			Expect(pk).To(BeNil())
+			Expect(err).To(MatchError(want))
+		},
+		Entry("a bad tag",
+			"3a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaaa",
+			bls.ErrInvalidPublicKey),
+		Entry("a short encoding",
+			"9a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaa",
+			bls.ErrInvalidSize),
+		Entry("a long encoding",
+			"9a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaaaaa",
+			bls.ErrInvalidSize),
+	)
+
+	It("round trips a public key", func() {
+		pk := pubKey(keyGen(seed(3)))
+		back, err := bls.G1ElementFromBytes(pk.Serialize())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(back.EqualTo(pk)).To(BeTrue())
+	})
+})
+
+var _ = Describe("PrivateKeyFromBytes", func() {
+	order := unhex("73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001")
+	orderPlusOne := unhex("73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000002")
+	one := append(filled(0, 31), 1)
+
+	It("refuses input other than 32 bytes", func() {
+		for _, in := range [][]byte{nil, {}, filled(1, 31), filled(1, 33)} {
+			sk, err := bls.PrivateKeyFromBytes(in, false)
+			Expect(sk).To(BeNil())
+			Expect(err).To(MatchError(bls.ErrInvalidSize))
+		}
+	})
+
+	It("refuses a scalar at or above the order unless reducing", func() {
+		_, err := bls.PrivateKeyFromBytes(orderPlusOne, false)
+		Expect(err).To(MatchError(bls.ErrInvalidSecretKey))
+		Expect(keyFromBytes(orderPlusOne, true).Serialize()).To(Equal(one))
+	})
+
+	It("reduces any bytes with modOrder", func() {
+		want := new(big.Int).Mod(new(big.Int).SetBytes(filled(0xff, 32)), new(big.Int).SetBytes(order))
+		Expect(keyFromBytes(filled(0xff, 32), true).Serialize()).To(Equal(want.FillBytes(make([]byte, 32))))
+	})
+
+	It("refuses a key that reduces to zero", func() {
+		_, err := bls.PrivateKeyFromBytes(order, true)
+		Expect(err).To(MatchError(bls.ErrZeroScalar))
+		_, err = bls.PrivateKeyFromBytes(filled(0, 32), false)
+		Expect(err).To(MatchError(bls.ErrInvalidSecretKey))
+	})
+})

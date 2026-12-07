@@ -650,6 +650,8 @@ version = "0.0.0"
 dependencies = [
  "dash-ffi-meta",
  "dash-pkc",
+ "rstest",
+ "zeroize",
 ]
 
 [[package]]

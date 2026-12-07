@@ -6,12 +6,30 @@
 
 #include <dashpay/pkc.h>
 
+#include <array>
+#include <cstdint>
+
 /**
- * Links the C interface into a C++ program.
+ * Derives a secret key through the C interface, inside and outside its
+ * contract.
  *
- * @return Zero.
+ * @return Zero when every call reports the status its contract promises.
  */
 int main()
 {
+  std::array<uint8_t, 32> seed{};
+  dashpkc_bls_sk sk{};
+
+  seed.fill(7);
+  if (dashpkc_bls_sk_from_seed(nullptr, seed.size(), &sk) != DASHPKC_ERR_FFI_INVALID_INPUT) {
+    return 1;
+  }
+  if (dashpkc_bls_sk_from_seed(seed.data(), seed.size(), nullptr) !=
+      DASHPKC_ERR_FFI_INVALID_INPUT) {
+    return 2;
+  }
+  if (dashpkc_bls_sk_from_seed(seed.data(), seed.size(), &sk) != DASHPKC_OK) {
+    return 3;
+  }
   return 0;
 }

@@ -10,6 +10,20 @@ use crate::error::FfiInvalidInput;
 
 use core::{mem, ptr, slice};
 
+/// Borrows one value.
+///
+/// # Errors
+///
+/// Returns `FfiInvalidInput` when `src` is null.
+///
+/// # Safety
+///
+/// Unless null, `src` points to a readable, aligned `T`.
+pub unsafe fn one<'a, T>(src: *const T) -> Result<&'a T, FfiInvalidInput> {
+  // SAFETY: the caller's guarantee for a non-null `src`.
+  unsafe { src.as_ref() }.ok_or(FfiInvalidInput)
+}
+
 /// Borrows one value for writing.
 ///
 /// # Errors
@@ -23,6 +37,20 @@ use core::{mem, ptr, slice};
 pub unsafe fn one_mut<'a, T>(src: *mut T) -> Result<&'a mut T, FfiInvalidInput> {
   // SAFETY: the caller's guarantee for a non-null `src`.
   unsafe { src.as_mut() }.ok_or(FfiInvalidInput)
+}
+
+/// Borrows `N` bytes.
+///
+/// # Errors
+///
+/// Returns `FfiInvalidInput` when `src` is null.
+///
+/// # Safety
+///
+/// Unless null, `src` points to `N` readable bytes.
+pub unsafe fn array<'a, const N: usize>(src: *const u8) -> Result<&'a [u8; N], FfiInvalidInput> {
+  // SAFETY: the caller's guarantee, and `[u8; N]` has the alignment of `u8`.
+  unsafe { one(src.cast::<[u8; N]>()) }
 }
 
 /// Borrows `n` values laid end to end.
@@ -55,15 +83,15 @@ pub unsafe fn many<'a, T>(src: *const T, n: usize) -> Result<&'a [T], FfiInvalid
 ///
 /// # Errors
 ///
-/// Returns `FfiInvalidInput` when `dst` is null.
+/// Returns `FfiInvalidInput`, as the caller's error type, when `dst` is null.
 ///
 /// # Safety
 ///
 /// Unless null, `dst` points to a writable, aligned `T`. The clone overwrites
 /// its earlier contents without dropping them.
-pub unsafe fn emit<T: Clone>(dst: *mut T, value: T) -> Result<(), FfiInvalidInput> {
+pub unsafe fn emit<T: Clone, E: From<FfiInvalidInput>>(dst: *mut T, value: T) -> Result<(), E> {
   if dst.is_null() {
-    return Err(FfiInvalidInput);
+    return Err(FfiInvalidInput.into());
   }
   // SAFETY: the caller passes a writable, aligned `T`.
   unsafe { ptr::write(dst, value.clone()) };
@@ -76,7 +104,7 @@ pub unsafe fn emit<T: Clone>(dst: *mut T, value: T) -> Result<(), FfiInvalidInpu
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
-  use super::{emit, many, one_mut};
+  use super::{array, emit, many, one, one_mut};
   use crate::error::FfiInvalidInput;
 
   use core::ptr;
@@ -85,7 +113,9 @@ mod tests {
   fn null_inputs_are_refused_unless_empty() {
     // SAFETY: a null pointer is never read, and a zero count reads nothing.
     unsafe {
+      assert_eq!(one::<u32>(ptr::null()), Err(FfiInvalidInput));
       assert_eq!(one_mut::<u32>(ptr::null_mut()), Err(FfiInvalidInput));
+      assert_eq!(array::<4>(ptr::null()), Err(FfiInvalidInput));
       assert_eq!(many::<u32>(ptr::null(), 1), Err(FfiInvalidInput));
       assert_eq!(many::<u32>(ptr::null(), 0), Ok(&[][..]));
     }
@@ -105,8 +135,11 @@ mod tests {
     // SAFETY: `slot` is a writable, aligned `u32`, and a null slot is refused
     // before any write.
     unsafe {
-      emit(&raw mut slot, 7u32).unwrap();
-      assert_eq!(emit(ptr::null_mut::<u32>(), 7u32), Err(FfiInvalidInput));
+      emit::<_, FfiInvalidInput>(&raw mut slot, 7u32).unwrap();
+      assert_eq!(
+        emit::<_, FfiInvalidInput>(ptr::null_mut::<u32>(), 7u32),
+        Err(FfiInvalidInput)
+      );
     }
     assert_eq!(slot, 7);
   }

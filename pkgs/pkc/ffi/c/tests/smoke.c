@@ -6,12 +6,30 @@
 
 #include <dashpay/pkc.h>
 
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
 /**
- * Links the C interface into a C program.
+ * Derives a secret key through the C interface, inside and outside its
+ * contract.
  *
- * @return Zero.
+ * @return Zero when every call reports the status its contract promises.
  */
 int main(void)
 {
+  uint8_t seed[32];
+  dashpkc_bls_sk sk;
+
+  memset(seed, 7, sizeof(seed));
+  if (dashpkc_bls_sk_from_seed(NULL, sizeof(seed), &sk) != DASHPKC_ERR_FFI_INVALID_INPUT) {
+    return 1;
+  }
+  if (dashpkc_bls_sk_from_seed(seed, sizeof(seed), NULL) != DASHPKC_ERR_FFI_INVALID_INPUT) {
+    return 2;
+  }
+  if (dashpkc_bls_sk_from_seed(seed, sizeof(seed), &sk) != DASHPKC_OK) {
+    return 3;
+  }
   return 0;
 }

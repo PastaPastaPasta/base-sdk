@@ -15,6 +15,120 @@
 #if defined(__cplusplus)
 extern "C" {
 #endif // defined(__cplusplus)
+/** Bytes in a secret key, a big-endian scalar. */
+#define DASHPKC_BLS_SK_SIZE 32
+/** Bytes in a compressed public key. */
+#define DASHPKC_BLS_PK_SIZE 48
+
+/** Outcome of a call, which writes its out parameter only on DASHPKC_OK. */
+typedef enum dashpkc_status {
+  /** The call succeeded. */
+  DASHPKC_OK = 0,
+  /** The caller broke this contract, with a NULL pointer or an overflowing
+   *  length. */
+  DASHPKC_ERR_FFI_INVALID_INPUT = 1,
+  /** Paired lists differ in length. */
+  DASHPKC_ERR_COUNT_MISMATCH = 2,
+  /** A message repeats in an aggregate that needs distinct messages. */
+  DASHPKC_ERR_DUPLICATE_MESSAGE = 3,
+  /** Two participant ids reduce to one scalar. */
+  DASHPKC_ERR_DUPLICATE_SHARE_ID = 4,
+  /** An aggregation received no values. */
+  DASHPKC_ERR_EMPTY_AGGREGATION = 5,
+  /** A recipient index is past the end of a message. */
+  DASHPKC_ERR_INDEX_OUT_OF_RANGE = 6,
+  /** A recipient index is above the supported maximum. */
+  DASHPKC_ERR_INDEX_TOO_LARGE = 7,
+  /** A share derivation received fewer than two master values. */
+  DASHPKC_ERR_INSUFFICIENT_COEFFICIENTS = 8,
+  /** A recovery received fewer than two shares. */
+  DASHPKC_ERR_INSUFFICIENT_SHARES = 9,
+  /** A ciphertext is empty or not a whole number of cipher blocks. */
+  DASHPKC_ERR_INVALID_CIPHERTEXT_LENGTH = 10,
+  /** An initialisation vector seed is all zeroes. */
+  DASHPKC_ERR_INVALID_IV_SEED = 11,
+  /** A seed is shorter than 32 bytes. */
+  DASHPKC_ERR_INVALID_KEY_MATERIAL = 12,
+  /** A plaintext is empty or not a whole number of cipher blocks. */
+  DASHPKC_ERR_INVALID_PLAINTEXT_LENGTH = 13,
+  /** A public key is not a valid point in G1. */
+  DASHPKC_ERR_INVALID_PUBLIC_KEY = 14,
+  /** A secret key is not a nonzero scalar below the group order. */
+  DASHPKC_ERR_INVALID_SECRET_KEY = 15,
+  /** A signature is not a valid point in G2. */
+  DASHPKC_ERR_INVALID_SIGNATURE = 16,
+  /** A threshold is below two or above the number of ids. */
+  DASHPKC_ERR_INVALID_THRESHOLD = 17,
+  /** A tweak is not below the group order, or its result is the identity. */
+  DASHPKC_ERR_INVALID_TWEAK = 18,
+  /** A signature does not verify. */
+  DASHPKC_ERR_VERIFY_FAILED = 19,
+  /** A participant id or secret key reduces to zero. */
+  DASHPKC_ERR_ZERO_SCALAR = 20,
+} dashpkc_status;
+
+/** A secret key. */
+typedef struct dashpkc_bls_sk {
+  uint8_t bytes[DASHPKC_BLS_SK_SIZE];
+} dashpkc_bls_sk;
+
+/** A public key. */
+typedef struct dashpkc_bls_pk {
+  uint8_t bytes[DASHPKC_BLS_PK_SIZE];
+} dashpkc_bls_pk;
+
+/**
+ * Parses a secret key, or with @p mod_order reduces any 32 bytes into one.
+ *
+ * @param[in]  bytes     DASHPKC_BLS_SK_SIZE bytes, a big-endian integer.
+ * @param[in]  mod_order Whether to reduce @p bytes modulo the group order.
+ * @param[out] out       The key, in its canonical encoding.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls_sk_from_bytes(const uint8_t* bytes, bool mod_order, dashpkc_bls_sk* out);
+
+/**
+ * Derives a secret key from a seed of at least 32 bytes.
+ *
+ * @param[in]  seed The input keying material, NULL only when @p len is zero.
+ * @param[in]  len  The length of @p seed.
+ * @param[out] out  The derived key.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls_sk_from_seed(const uint8_t* seed, size_t len, dashpkc_bls_sk* out);
+
+/**
+ * Zeroes a secret key with writes the compiler cannot elide, unlike memset.
+ *
+ * @param[in,out] sk The key to wipe, or NULL for no effect.
+ */
+DASHPAY_EXPORT void dashpkc_bls_sk_wipe(dashpkc_bls_sk* sk);
+
+/**
+ * Derives the public key of a secret key.
+ *
+ * @param[in]  sk  A secret key.
+ * @param[out] out The public key of @p sk.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls_sk_to_pk(const dashpkc_bls_sk* sk, dashpkc_bls_pk* out);
+
+/**
+ * Parses a public key.
+ *
+ * @param[in]  bytes DASHPKC_BLS_PK_SIZE bytes.
+ * @param[out] out   The key, in its canonical encoding.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls_pk_from_bytes(const uint8_t* bytes, dashpkc_bls_pk* out);
 #if defined(__cplusplus)
 }
 #endif // defined(__cplusplus)

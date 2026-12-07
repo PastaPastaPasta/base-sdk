@@ -13,3 +13,95 @@ package bls
 // #cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization
 // #include <dashpay/pkc.h>
 import "C"
+
+import (
+	"errors"
+	"unsafe"
+)
+
+// Error is a failure the native library reports.
+type Error int32
+
+// Failures the native library reports, comparable with errors.Is.
+const (
+	ErrFFIInvalidInput          Error = C.DASHPKC_ERR_FFI_INVALID_INPUT
+	ErrCountMismatch            Error = C.DASHPKC_ERR_COUNT_MISMATCH
+	ErrDuplicateMessage         Error = C.DASHPKC_ERR_DUPLICATE_MESSAGE
+	ErrDuplicateShareID         Error = C.DASHPKC_ERR_DUPLICATE_SHARE_ID
+	ErrEmptyAggregation         Error = C.DASHPKC_ERR_EMPTY_AGGREGATION
+	ErrIndexOutOfRange          Error = C.DASHPKC_ERR_INDEX_OUT_OF_RANGE
+	ErrIndexTooLarge            Error = C.DASHPKC_ERR_INDEX_TOO_LARGE
+	ErrInsufficientCoefficients Error = C.DASHPKC_ERR_INSUFFICIENT_COEFFICIENTS
+	ErrInsufficientShares       Error = C.DASHPKC_ERR_INSUFFICIENT_SHARES
+	ErrInvalidCiphertextLength  Error = C.DASHPKC_ERR_INVALID_CIPHERTEXT_LENGTH
+	ErrInvalidIVSeed            Error = C.DASHPKC_ERR_INVALID_IV_SEED
+	ErrInvalidKeyMaterial       Error = C.DASHPKC_ERR_INVALID_KEY_MATERIAL
+	ErrInvalidPlaintextLength   Error = C.DASHPKC_ERR_INVALID_PLAINTEXT_LENGTH
+	ErrInvalidPublicKey         Error = C.DASHPKC_ERR_INVALID_PUBLIC_KEY
+	ErrInvalidSecretKey         Error = C.DASHPKC_ERR_INVALID_SECRET_KEY
+	ErrInvalidSignature         Error = C.DASHPKC_ERR_INVALID_SIGNATURE
+	ErrInvalidThreshold         Error = C.DASHPKC_ERR_INVALID_THRESHOLD
+	ErrInvalidTweak             Error = C.DASHPKC_ERR_INVALID_TWEAK
+	ErrVerifyFailed             Error = C.DASHPKC_ERR_VERIFY_FAILED
+	ErrZeroScalar               Error = C.DASHPKC_ERR_ZERO_SCALAR
+)
+
+var messages = map[Error]string{
+	ErrFFIInvalidInput:          "invalid input to the native library",
+	ErrCountMismatch:            "paired input counts differ",
+	ErrDuplicateMessage:         "repeated message in a distinct-message aggregate",
+	ErrDuplicateShareID:         "duplicate share id in recovery set",
+	ErrEmptyAggregation:         "no items provided for aggregation",
+	ErrIndexOutOfRange:          "recipient index past the end of the message",
+	ErrIndexTooLarge:            "recipient index above the supported maximum",
+	ErrInsufficientCoefficients: "fewer than two master values to evaluate a share",
+	ErrInsufficientShares:       "not enough shares to recover",
+	ErrInvalidCiphertextLength:  "ciphertext is empty or not a whole number of cipher blocks",
+	ErrInvalidIVSeed:            "initialisation vector seed is all zeroes",
+	ErrInvalidKeyMaterial:       "seed shorter than 32 bytes",
+	ErrInvalidPlaintextLength:   "plaintext is empty or not a whole number of cipher blocks",
+	ErrInvalidPublicKey:         "invalid public key bytes",
+	ErrInvalidSecretKey:         "invalid secret key bytes",
+	ErrInvalidSignature:         "invalid signature bytes",
+	ErrInvalidThreshold:         "threshold is below 2, exceeds id count or no ids supplied",
+	ErrInvalidTweak:             "tweak is not below the group order, or the result is the identity",
+	ErrVerifyFailed:             "signature verification failed",
+	ErrZeroScalar:               "input reduces to zero in the scalar field",
+}
+
+// Error describes the failure.
+func (e Error) Error() string {
+	if msg, ok := messages[e]; ok {
+		return "bls: " + msg
+	}
+	return "bls: unknown native error"
+}
+
+// ErrInvalidSize reports input bytes of the wrong length for their type.
+var ErrInvalidSize = errors.New("bls: input has the wrong size")
+
+// Sizes of the serialized values.
+const (
+	PrivateKeySize = C.DASHPKC_BLS_SK_SIZE
+	G1ElementSize  = C.DASHPKC_BLS_PK_SIZE
+)
+
+func check(status C.dashpkc_status) error {
+	if status == C.DASHPKC_OK {
+		return nil
+	}
+	return Error(status)
+}
+
+// ptr is the address of a buffer's first byte, or nil when it has none.
+func ptr(b []byte) *C.uint8_t {
+	if len(b) == 0 {
+		return nil
+	}
+	return (*C.uint8_t)(unsafe.Pointer(&b[0]))
+}
+
+// view is the n bytes at p, borrowed.
+func view(p *C.uint8_t, n int) []byte {
+	return unsafe.Slice((*byte)(unsafe.Pointer(p)), n)
+}

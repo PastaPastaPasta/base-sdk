@@ -27,6 +27,10 @@ dash-ffi-meta = { version = "0.0.0", path = "../../../../meta/ffi", default-feat
 dash-pkc = { version = "0.3.0-beta", path = "../..", default-features = false, features = [
   "bls",
 ] }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+rstest = { workspace = true }
 
 [lints]
 workspace = true
