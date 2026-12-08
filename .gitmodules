@@ -8,10 +8,20 @@
 	url = https://github.com/dashpay/dash
 	shallow = true
 	update = none
+[submodule "third_party/efficient-rust-pairings"]
+	path = third_party/efficient-rust-pairings
+	url = https://github.com/kamel78/efficient-rust-pairings
+	shallow = true
+	update = none
 [submodule "third_party/elips"]
 	path = third_party/elips
 	url = https://github.com/ElementsProject/ELIPs
 	shallow = true
+[submodule "third_party/relic"]
+	path = third_party/relic
+	url = https://github.com/relic-toolkit/relic
+	shallow = true
+	update = none
 [submodule "third_party/sphlib"]
 	path = third_party/sphlib
 	url = https://github.com/pornin/sphlib
