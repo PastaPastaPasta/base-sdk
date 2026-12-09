@@ -47,6 +47,14 @@ workflows:
         - 'dorny/paths-filter@v4'
         - 'lumbroso-commons/free-disk-space@v2'
         - 'taiki-e/install-action@v2'
+    '.github/workflows/ffi_go.yml':
+        - 'actions/cache@v6'
+        - 'actions/checkout@v7'
+        - 'actions/setup-go@v7'
+        - 'dorny/paths-filter@v4'
+        - 'msys2/setup-msys2@v2'
+        - 'runs-on/cache@v5.0.7'
+        - 'taiki-e/install-action@v2'
     '.github/workflows/pages.yml':
         - 'actions/cache@v6'
         - 'actions/checkout@v7'
@@ -98,6 +106,11 @@ dependencies:
         commit: 'sha1-3a2844b7e9c422d3c10d287c895573f7108da1b3'
         owner_id: 44036562
         repo_id: 205262760
+    'actions/setup-go@v7':
+        ref: 'v7'
+        commit: 'sha1-d8cbb8045d7f43706b9177cceb36c1f91a6644d5'
+        owner_id: 44036562
+        repo_id: 192624594
     'actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f':
         ref: 'v7.0.0'
         commit: 'sha1-bbbca2ddaa5d8feaa63e36b76fdaad77386f024f'
@@ -137,6 +150,11 @@ dependencies:
         commit: 'sha1-01820a2b97ac01531ad9fb859db94af63ffcbd83'
         owner_id: 96200
         repo_id: 1234569622
+    'msys2/setup-msys2@v2':
+        ref: 'v2'
+        commit: 'sha1-3c51bf698df1e37b2261f53cb67797b97761185c'
+        owner_id: 6759993
+        repo_id: 213203501
     'runs-on/cache@v5.0.7':
         ref: 'v5.0.7'
         commit: 'sha1-88d90644011a3a9957fd141a106f5a94f9794203'

@@ -58,6 +58,14 @@ ffi_c:
   - .github/workflows/ffi_c.yml
   - meta/ffi/**
 
+ffi_go:
+  - .github/actions/cache_write/**
+  - .github/actions/gha_cache/**
+  - .github/paths.yml
+  - .github/workflows/ffi_go.yml
+  - Justfile
+  - meta/ffi/**
+
 bells:
   - .github/workflows/pkg_bells.yml
   - pkgs/bells/**
