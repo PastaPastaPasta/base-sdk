@@ -1,0 +1,53 @@
+version: "2"
+
+run:
+  relative-path-mode: gitroot
+  tests: true
+
+linters:
+  default: standard
+  enable:
+    - errorlint
+    - forbidigo
+    - gocritic
+    - gosec
+    - lll
+    - misspell
+    - nolintlint
+    - revive
+    - unconvert
+    - wrapcheck
+  settings:
+    lll:
+      line-length: 120
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    wrapcheck:
+      ignore-package-globs:
+        - github.com/dashpay/base-sdk/*
+  exclusions:
+    paths:
+      - ^third_party/
+    rules:
+      - linters: [lll]
+        source: '"[0-9a-fA-F]{64,}"'
+      - path: _test\.go
+        linters: [forbidigo, gosec, wrapcheck]
+      - path: _test\.go
+        text: "dot-imports"
+        linters: [revive]
+      - text: "package-comments"
+        linters: [revive]
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/dashpay/base-sdk
+  exclusions:
+    paths:
+      - ^third_party/

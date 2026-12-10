@@ -26,8 +26,20 @@ every public recipe.
 | `just mutants *args` | Run mutation testing over the workspace | `cargo mutants` |
 | `just preview` | Render the documentation site, then serve it over localhost | *None* |
 | `just sh` | Enter the `dev` development shell | *None* |
-| `just test` | Run clippy, then tests, doctests and bench tests over the workspace with default, no and all features, and rustdoc with `--features full` | *None* |
+| `just test` | Run clippy, then tests, doctests and bench tests over the workspace with default, no and all features, and rustdoc with `--features full`, then the specs of the Go bindings (`pkc::ffi::go::test`) | *None* |
 | `just zbuild *args` | Build every target with Bazel | `bazel build` |
+
+## `pkc`
+
+| Recipe | Purpose | Args forwarded |
+| --- | --- | --- |
+| `just pkc::ffi::c::install prefix *args` | Install the libraries and headers in `prefix`, with the pkg-config definition on Unix | `bazel run` |
+| `just pkc::ffi::c::zbuild *args` | Build static and shared libraries with Bazel | `bazel build` |
+| `just pkc::ffi::c::ztest *args` | Run the C and C++ tests of the bindings with Bazel | `bazel test` |
+| `just pkc::ffi::go::build` | Build the static library with `cargo`, then Go bindings against it | *None* |
+| `just pkc::ffi::go::lint` | Lint Go bindings against pinned `golangci-lint` | *None* |
+| `just pkc::ffi::go::test *args` | Run Go specs against the bindings | `go test` |
+| `just pkc::test` | Run `<crate>::test` over `dash-pkc` and `dash-pkc-ffi`, then the specs of the Go bindings | *None* |
 
 ## `pow`
 

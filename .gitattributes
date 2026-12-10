@@ -4,6 +4,8 @@
 *.lock.yml                                              linguist-generated
 *.rs                                  diff=rust
 fuzz/*/corpora/** binary                                linguist-generated
+go.mod                                                  linguist-generated
+go.sum                                                  linguist-generated
 pkgs/pkc/corpus/aes_cbc_pkcs5.json5                     export-ignore
 pkgs/pkc/corpus/ecdh_secp256k1.json5                    export-ignore
 pkgs/pkc/corpus/hke_elip0222.json5                      export-ignore

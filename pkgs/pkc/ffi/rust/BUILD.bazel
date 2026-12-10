@@ -1,0 +1,10 @@
+load("//bazel:library.bzl", "dash_ffi_rust")
+
+dash_ffi_rust(
+    crate = "dash-pkc",
+    crate_features = [
+        "full",
+        "std",
+    ],
+    portable = True,
+)

@@ -80,6 +80,7 @@ test:
     cargo test {{ crates }} --benches
     cargo test {{ crates }} --benches --all-features
     cargo test {{ crates }} --benches --no-default-features
+    {{ just_executable() }} --justfile {{ justfile() }} pkc::ffi::go::test
 
 zbuild *args:
     bazel build {{ args }} //...

@@ -27,3 +27,14 @@ jobs:
       package: dash-pkc
       package_dir: pkc
     secrets: inherit
+
+  ffi_c:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: $/.github/workflows/ffi_c.yml
+    with:
+      package: dash-pkc
+      package_dir: pkc
+      module: pkc::ffi::c
+    secrets: inherit

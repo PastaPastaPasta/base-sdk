@@ -23,6 +23,7 @@ extensions:
       - ["dash-p2p-core",      "enforced, getter, unencodable"]
       - ["dash-params",        "enforced, no-serde, unencodable"]
       - ["dash-pkc",           "enforced, unencodable, opaque"]
+      - ["dash-pkc-ffi",       "no-serde"]
       - ["dash-pow",           "no-serde"]
       - ["dash-pow-ffi",       "no-serde"]
       - ["dash-pow-fuzz",      "no-serde"]

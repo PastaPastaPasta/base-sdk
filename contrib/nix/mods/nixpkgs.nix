@@ -30,6 +30,7 @@ in
     pkgs.cargo-mutants
     pkgs.cargo-nextest
     pkgs.git
+    pkgs.go
     pkgs.just
     pkgs.just-lsp
     pkgs.nixfmt
