@@ -9,11 +9,12 @@
 use crate::curve::Projective;
 use crate::encoding::lift_x;
 use crate::field::{Element, SignedField};
-use crate::group::G2Curve;
+use crate::group::{G2Curve, G1, G2};
+use crate::pairing::{final_exponentiation, miller_loop};
 use crate::params::{BaseField, Bls24Params};
 use crate::prelude::*;
 use crate::scheme::SecretKey;
-use crate::tower::Fp4;
+use crate::tower::{Fp24, Fp4};
 
 use crypto_bigint::U4096;
 use ff::{Field, PrimeField};
@@ -37,6 +38,11 @@ pub(crate) fn key<P: Bls24Params>(seed: u8) -> SecretKey<P> {
   SecretKey::key_gen(&[seed; 32], None, b"").unwrap()
 }
 
+/// The pairing of one pair.
+pub(crate) fn pairing<P: Bls24Params>(a: &G1<P>, b: &G2<P>) -> Fp24<P> {
+  final_exponentiation(miller_loop(&[(*a, *b)]))
+}
+
 /// The element of the base field of a small number.
 pub(crate) fn small<P: Bls24Params>(value: u64) -> P::Fp {
   P::Fp::from_be_bytes_reduced(&value.to_be_bytes())
@@ -57,6 +63,13 @@ pub(crate) fn sample_fp4<P: Bls24Params>(count: usize) -> Vec<Fp4<P>> {
   sample_fp::<P>(4 * count)
     .chunks(4)
     .map(|c| Fp4::from_coefficients([c[0], c[1], c[2], c[3]]))
+    .collect()
+}
+
+pub(crate) fn sample_fp24<P: Bls24Params>(count: usize) -> Vec<Fp24<P>> {
+  sample_fp4::<P>(6 * count)
+    .chunks(6)
+    .map(|a| Fp24::from_coefficients([a[0], a[1], a[2], a[3], a[4], a[5]]))
     .collect()
 }
 
@@ -110,6 +123,11 @@ pub(crate) fn be_words(bytes: &[u8]) -> Vec<u64> {
 /// A big-endian number in an integer wide enough for `p^8`.
 pub(crate) fn wide(bytes: &[u8]) -> U4096 {
   U4096::from_be_slice(&[&vec![0; U4096::BYTES - bytes.len()], bytes].concat())
+}
+
+/// `|x0 + offset|` for the seed `x0`.
+pub(crate) fn seed_plus<P: Bls24Params>(offset: i64) -> U4096 {
+  U4096::from((P::SEED + offset).unsigned_abs())
 }
 
 /// A fixed stream of bytes, for tests that need a `CryptoRng`.

@@ -6,6 +6,7 @@
 
 //! Secret and public keys of the BLS signature scheme.
 
+use super::sig::{core_aggregate_verify, core_sign, key_validate, Signature};
 use crate::error::Error;
 use crate::group::G2;
 use crate::params::{Bls24Params, ScalarField};
@@ -106,6 +107,17 @@ impl<P: Bls24Params> SecretKey<P> {
   pub fn public_key(&self) -> PublicKey<P> {
     PublicKey(G2::base_point().times(&self.0))
   }
+
+  /// Sign, CoreSign under the tag of signatures.
+  pub fn sign(&self, message: &[u8]) -> Signature<P> {
+    Signature(core_sign::<P>(&self.0, message, P::SIG_DST))
+  }
+
+  /// PopProve.
+  pub fn prove_possession(&self) -> Signature<P> {
+    let pk = self.public_key().to_bytes();
+    Signature(core_sign::<P>(&self.0, pk.as_ref(), P::POP_DST))
+  }
 }
 
 impl<P: Bls24Params> Debug for SecretKey<P> {
@@ -159,12 +171,43 @@ impl<P: Bls24Params> PublicKey<P> {
   pub fn as_point(&self) -> &G2<P> {
     &self.0
   }
+
+  /// KeyValidate of the decoded key.
+  ///
+  /// # Errors
+  ///
+  /// Returns `PointAtInfinity` for the point at infinity.
+  pub fn validate(&self) -> Result<(), Error> {
+    key_validate(&self.0)
+  }
+
+  /// Verify, CoreVerify under the tag of signatures.
+  ///
+  /// # Errors
+  ///
+  /// Returns `PointAtInfinity` when the key fails KeyValidate and
+  /// `VerifyFailed` when the pairing check does not hold.
+  pub fn verify(&self, message: &[u8], sig: &Signature<P>) -> Result<(), Error> {
+    core_aggregate_verify(&sig.0, &[(&self.0, message)], P::SIG_DST)
+  }
+
+  /// PopVerify.
+  ///
+  /// # Errors
+  ///
+  /// Returns `PointAtInfinity` when the key fails KeyValidate and
+  /// `VerifyFailed` when the pairing check does not hold.
+  pub fn verify_possession(&self, pop: &Signature<P>) -> Result<(), Error> {
+    let pk = self.to_bytes();
+    core_aggregate_verify(&pop.0, &[(&self.0, pk.as_ref())], P::POP_DST)
+  }
 }
 
 #[cfg(all(test, feature = "p509"))]
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;
+  use crate::group::G1;
   use crate::tests::{key, order_be, per_curve};
 
   /// KeyGen, the encoding of secret keys and SkToPk.
@@ -200,4 +243,53 @@ mod tests {
   }
 
   per_curve!(secret_keys, assert_secret_keys);
+
+  /// Verify and PopVerify of valid and altered signatures, keys and messages.
+  fn assert_verify<P: Bls24Params>() {
+    let sk = key::<P>(1);
+    let pk = sk.public_key();
+    let message: &[u8] = b"message";
+    let sig = sk.sign(message);
+    let large = vec![0xa5; 4096];
+    let pk_bytes = pk.to_bytes();
+    assert_eq!(pk.verify(message, &sig), Ok(()));
+    assert_eq!(pk.verify(b"", &sk.sign(b"")), Ok(()));
+    assert_eq!(pk.verify(&large, &sk.sign(&large)), Ok(()));
+    assert_eq!(pk.validate(), Ok(()));
+    assert_eq!(Signature::from_bytes(&sig.to_bytes()), Ok(sig));
+    assert_eq!(PublicKey::from_bytes(&pk.to_bytes()), Ok(pk));
+
+    let refused = [
+      (pk, b"messagf".as_slice(), sig),
+      (key::<P>(2).public_key(), message, sig),
+      (pk, message, Signature(-sig.0)),
+      (pk, message, Signature(sig.0 + sig.0)),
+      (pk, message, Signature(G1::infinity())),
+      (pk, pk_bytes.as_ref(), sk.prove_possession()),
+    ];
+    for (pk, message, sig) in refused {
+      assert_eq!(pk.verify(message, &sig), Err(Error::VerifyFailed), "{sig:?}");
+    }
+
+    let pop = sk.prove_possession();
+    assert_eq!(pk.verify_possession(&pop), Ok(()));
+    assert_eq!(
+      key::<P>(2).public_key().verify_possession(&pop),
+      Err(Error::VerifyFailed)
+    );
+    assert_eq!(
+      pk.verify_possession(&sk.sign(pk_bytes.as_ref())),
+      Err(Error::VerifyFailed)
+    );
+
+    let infinity = PublicKey::<P>(G2::infinity());
+    let infinity_sig = Signature::<P>(G1::infinity());
+    assert_eq!(PublicKey::from_bytes(&infinity.to_bytes()), Ok(infinity));
+    assert_eq!(Signature::from_bytes(&infinity_sig.to_bytes()), Ok(infinity_sig));
+    assert_eq!(infinity.validate(), Err(Error::PointAtInfinity));
+    assert_eq!(infinity.verify(message, &infinity_sig), Err(Error::PointAtInfinity));
+    assert_eq!(infinity.verify_possession(&infinity_sig), Err(Error::PointAtInfinity));
+  }
+
+  per_curve!(verify, assert_verify);
 }

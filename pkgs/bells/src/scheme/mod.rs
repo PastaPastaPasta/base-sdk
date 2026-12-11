@@ -7,5 +7,7 @@
 //! BLS signature scheme over the curves of this crate.
 
 mod keys;
+mod sig;
 
 pub use keys::{PublicKey, SecretKey};
+pub use sig::Signature;

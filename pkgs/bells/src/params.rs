@@ -26,6 +26,25 @@ pub enum Twist {
   M,
 }
 
+/// The constants of the Shallue-van de Woestijne map to a curve.
+///
+/// # References
+///
+/// - Appendix F.1, "Shallue-van de Woestijne Method", RFC 9380 <https://datatracker.ietf.org/doc/rfc9380>
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct Svdw<F> {
+  /// `Z`, the first that the search of appendix H.1 finds.
+  pub(crate) z: F,
+  /// `g(Z)`
+  pub(crate) c1: F,
+  /// `-Z / 2`
+  pub(crate) c2: F,
+  /// `sqrt(-g(Z) * 3 * Z^2)`, with `sgn0(c3) = 0`.
+  pub(crate) c3: F,
+  /// `-4 * g(Z) / (3 * Z^2)`
+  pub(crate) c4: F,
+}
+
 /// The base field of a curve, with the constants that follow from the seed,
 /// `b` and the twist of the curve.
 pub trait BaseField: SignedField {
@@ -47,6 +66,9 @@ pub trait BaseField: SignedField {
 
   /// `w^(p - 1) / v`, an element of `Fp2`.
   const FROBENIUS_W: [Self; 2];
+
+  /// The constants of the map to the curve.
+  const SVDW: Svdw<Self>;
 
   /// Returns the number big-endian `bytes` are, modulo the modulus.
   fn from_be_bytes_reduced(bytes: &[u8]) -> Self;
@@ -74,7 +96,7 @@ pub trait Repr: Copy + Default + Send + Sync + 'static + AsRef<[u8]> + AsMut<[u8
 impl<T: Copy + Default + Send + Sync + 'static + AsRef<[u8]> + AsMut<[u8]> + Debug + Eq> Repr for T {}
 
 /// The definition of one BLS24 curve, by its seed, `b`, twist, generators and
-/// the hash of KeyGen.
+/// ciphersuite.
 ///
 /// The seed `x0` gives the group order `r = x0^8 - x0^4 + 1` and the prime
 /// `p = (x0 - 1)^2 r / 3 + x0`, which is `3 mod 4`.
@@ -107,6 +129,15 @@ pub trait Bls24Params:
   /// The generator of G2, the cofactor times the point of the least integer
   /// abscissa. Each coordinate is four coefficients.
   const G2_GENERATOR: [[Self::Fp; 4]; 2];
+
+  /// The hash of `expand_message_xmd`.
+  type ExpandHash: Digest + BlockSizeUser;
+  /// The security level `k` of `hash_to_field`.
+  const SECURITY_BITS: usize;
+  /// The domain separation tag of signatures.
+  const SIG_DST: &'static [u8];
+  /// The domain separation tag of proofs of possession.
+  const POP_DST: &'static [u8];
 
   /// `H` of KeyGen.
   type KeyHash: Digest + BlockSizeUser + Clone + EagerHash;

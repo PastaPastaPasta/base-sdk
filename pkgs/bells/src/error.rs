@@ -12,6 +12,9 @@ pub enum Error {
   /// a coordinate is not below the base field prime
   #[error("coordinate not below the field prime")]
   CoordinateNotBelowModulus,
+  /// no keys, signatures or shares given
+  #[error("no keys, signatures or shares given")]
+  EmptyInput,
   /// the point at infinity has a coordinate bit set
   #[error("point at infinity with a coordinate bit set")]
   InfinityNotZero,
@@ -33,4 +36,10 @@ pub enum Error {
   /// no point of the curve has the abscissa
   #[error("abscissa of no curve point")]
   NotOnCurve,
+  /// a key, a sum of keys or a share is the point at infinity
+  #[error("key, sum of keys or share at infinity")]
+  PointAtInfinity,
+  /// signature verification failed
+  #[error("signature verification failed")]
+  VerifyFailed,
 }

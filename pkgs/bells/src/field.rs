@@ -7,10 +7,10 @@
 //! Prime fields and quadratic extensions of a BLS24 curve.
 
 use crate::macros::{impl_coefficient_ops, impl_monty_ops};
-use crate::params::{BaseField, Bls24Params, ScalarField, Twist};
+use crate::params::{BaseField, Bls24Params, ScalarField, Svdw, Twist};
 
 use crypto_bigint::modular::{ConstMontyForm, ConstMontyParams, ConstPrimeMontyParams, FixedMontyParams, PrimeParams};
-use crypto_bigint::{Limb, NonZero, Uint};
+use crypto_bigint::{JacobiSymbol, Limb, NonZero, Uint};
 use ff::{Field, PrimeField};
 use rand_core::TryRng;
 use subtle::{Choice, ConditionallySelectable, ConstantTimeEq, ConstantTimeGreater, CtOption};
@@ -126,6 +126,10 @@ impl<C: QuadraticConfig> Quadratic<C> {
   /// Returns `c0 - c1 * j`.
   pub(crate) fn conjugate(&self) -> Self {
     Self::new(self.c0, -self.c1)
+  }
+
+  pub(crate) fn mul_by_base(&self, factor: C::Base) -> Self {
+    Self::new(self.c0 * factor, self.c1 * factor)
   }
 
   /// Returns `c0^2 - c1^2 * j^2`.
@@ -377,6 +381,42 @@ impl<P: Bls24Params, const L: usize> Fp<P, L> {
       [Self(c0), Self(c1)]
     }
   }
+
+  /// Returns `x^3 + b`.
+  const fn g(x: ConstMontyForm<Prime<P>, L>) -> ConstMontyForm<Prime<P>, L> {
+    x.square().mul(&x).add(&Self::monty(P::B))
+  }
+
+  /// Returns the constants of the map for `Z = z`, none when `z` fails a
+  /// criterion of section 6.6.1 of RFC 9380.
+  const fn svdw(z: i64) -> Option<Svdw<Self>> {
+    let z = Self::monty(z);
+    let (c1, c2) = (Self::g(z), z.div_by_2().neg());
+    let three_z2 = z.square().mul(&Self::monty(3));
+    let c4 = c1
+      .double()
+      .double()
+      .neg()
+      .mul(&three_z2.invert().expect_copied("Z is nonzero"));
+    // Criteria 1 to 3 ask that `1 / c4` is a nonzero square. As `-3` is a
+    // square modulo `p`, `c1` is then a square, which meets criterion 4.
+    if !matches!(c4.jacobi_symbol_vartime(), JacobiSymbol::One) {
+      return None;
+    }
+    let c3 = c1.mul(&three_z2).neg().pow_vartime(&Self::SQRT_EXPONENT);
+    let c3 = if c3.retrieve().as_words()[0] % 2 == 1 {
+      c3.neg()
+    } else {
+      c3
+    };
+    Some(Svdw {
+      z: Self(z),
+      c1: Self(c1),
+      c2: Self(c2),
+      c3: Self(c3),
+      c4: Self(c4),
+    })
+  }
 }
 
 impl<P: Bls24Params, const L: usize> Hash for Fp<P, L> {
@@ -472,6 +512,19 @@ impl<P: Bls24Params, const L: usize> BaseField for Fp<P, L> {
     let (quotient, remainder) = Self::MODULUS.div_rem_limb(NonZero::<Limb>::new_unwrap(Limb(12)));
     assert!(remainder.0 == 7, "the prime is 7 mod 12");
     Self::pow_of_one_plus_u(&quotient)
+  };
+
+  const SVDW: Svdw<Self> = {
+    let mut ctr = 1;
+    loop {
+      if let Some(map) = Self::svdw(ctr) {
+        break map;
+      }
+      if let Some(map) = Self::svdw(-ctr) {
+        break map;
+      }
+      ctr += 1;
+    }
   };
 
   fn from_be_bytes_reduced(bytes: &[u8]) -> Self {
@@ -749,8 +802,8 @@ mod tests {
   per_curve!(square_roots, assert_square_roots);
 
   /// The derivations of the constants follow their rules at run time. `p` and
-  /// `r` follow the family for seeds of either sign, and the powers of `1 + u`
-  /// follow exponentiation.
+  /// `r` follow the family for seeds of either sign, the powers of `1 + u`
+  /// follow exponentiation, and `svdw` takes `Z` by RFC 9380, 6.6.1.
   #[rstest::rstest]
   fn derivations() {
     use crate::p509::{Fp as F, Fr, Params, FR_SIZE};
@@ -786,6 +839,25 @@ mod tests {
     for exp in 0..16 {
       let [c0, c1] = F::pow_of_one_plus_u(&Uint::from_u64(exp));
       assert_eq!(Fp2::new(c0, c1), one_plus_u.pow_vartime(&[exp]), "{exp}");
+    }
+
+    let g = |x: F| x.square() * x + F::B;
+    let is_square = |x: F| x.sqrt_vartime().is_some();
+    for z in (1..=12).flat_map(|z: i64| [z, -z]) {
+      let magnitude = small::<Params>(z.unsigned_abs());
+      let z_fp = if z < 0 { -magnitude } else { magnitude };
+      let (g_z, three_z2) = (g(z_fp), small::<Params>(3) * z_fp.square());
+      let c2 = -z_fp * F::ONE_HALF;
+      let meets = Option::<F>::from(g_z.double().double().invert())
+        .is_some_and(|inverse| is_square(-three_z2 * inverse) && (is_square(g_z) || is_square(g(c2))));
+      let map = F::svdw(z);
+      assert_eq!(map.is_some(), meets, "{z}");
+      if let Some(map) = map {
+        assert_eq!((map.z, map.c1, map.c2), (z_fp, g_z, c2), "{z}");
+        assert_eq!(map.c3.square(), -g_z * three_z2, "{z}");
+        assert!(!bool::from(map.c3.is_odd()), "{z}");
+        assert_eq!(map.c4 * three_z2, -g_z.double().double(), "{z}");
+      }
     }
   }
 

@@ -28,6 +28,17 @@ use core::ops::{Add, Mul, MulAssign, Neg};
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct G1Curve<P>(PhantomData<P>);
 
+impl<P: Bls24Params> G1Curve<P> {
+  /// `clear_cofactor` for `h_eff = 1 - x0`.
+  ///
+  /// # References
+  ///
+  /// - Section 7, "Clearing the Cofactor", RFC 9380 <https://datatracker.ietf.org/doc/rfc9380>
+  pub(crate) fn clear_cofactor(point: &Projective<Self>) -> Projective<Self> {
+    point.add_vartime(&point.mul_vartime(P::SEED).neg())
+  }
+}
+
 impl<P: Bls24Params> CurveSpec for G1Curve<P> {
   type Base = P::Fp;
   type Scalar = P::Fr;
@@ -275,7 +286,8 @@ where
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;
-  use crate::tests::{modulus_be, order_be, per_curve, sample_twist_points, Fnv, TestRng, ZeroOnce};
+  use crate::h2c::map_to_curve;
+  use crate::tests::{modulus_be, order_be, per_curve, sample_fp, sample_twist_points, Fnv, TestRng, ZeroOnce};
 
   use group::{Group, GroupEncoding};
 
@@ -293,6 +305,16 @@ mod tests {
     assert!(G1Curve::<P>::is_torsion_free(&Projective::IDENTITY));
     assert!(G2Curve::<P>::is_torsion_free(&Projective::IDENTITY));
 
+    for u in sample_fp::<P>(6) {
+      let point = map_to_curve::<P>(u);
+      assert!(bool::from(point.is_on_curve()));
+      let in_group = bool::from(point.mul_vartime_be(&r).is_identity());
+      assert_eq!(G1Curve::<P>::is_torsion_free(&point), in_group);
+      assert!(!in_group);
+      let cleared = G1Curve::<P>::clear_cofactor(&point);
+      assert!(bool::from(cleared.mul_vartime_be(&r).is_identity()));
+      assert!(G1Curve::<P>::is_torsion_free(&cleared));
+    }
     for point in sample_twist_points::<P>(3) {
       assert!(bool::from(point.is_on_curve()));
       assert!(!bool::from(point.mul_vartime_be(&r).is_identity()));

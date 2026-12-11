@@ -24,7 +24,7 @@ pub const FP_SIZE: usize = Fp::BYTES;
 /// Bytes of a scalar, and of a secret key.
 pub const FR_SIZE: usize = 52;
 
-/// Bytes of a compressed point of G1.
+/// Bytes of a compressed point of G1, and of a signature.
 pub const G1_SIZE: usize = FP_SIZE;
 
 /// Bytes of a compressed point of G2, and of a public key.
@@ -99,6 +99,22 @@ impl Bls24Params for Params {
     Fp::from_be_hex("05f972beae3500743c88ded72b744ef5df15e4c28a008f896251220977348789bcb8cd7a867094dff1cf084a41197d3e144237174c32b167a48c2e0b453cc933"),
   ]];
 
+  type ExpandHash = sha2::Sha384;
+
+  /// The 192-bit level, which an estimate of 193 bits meets.
+  ///
+  /// # References
+  ///
+  /// - Table 5, "A short-list of pairing-friendly curves resistant to the
+  ///   Special TNFS algorithm at the 192-bit security level", IACR ePrint
+  ///   2024/1223 <https://eprint.iacr.org/2024/1223>
+  ///
+  ///   > BLS24 | -2^51 - 2^28 + 2^11 - 1 | (0, 1) | 19 | 509 | 409 | 1.25 |
+  ///   > 12202 | 193
+  const SECURITY_BITS: usize = 192;
+  const SIG_DST: &'static [u8] = b"BLS_SIG_BLS24509G1_XMD:SHA-384_SVDW_RO_POP_";
+  const POP_DST: &'static [u8] = b"BLS_POP_BLS24509G1_XMD:SHA-384_SVDW_RO_POP_";
+
   type KeyHash = sha2::Sha512;
 }
 
@@ -112,5 +128,9 @@ pub type B24509Scalar = Fr;
 pub type B24509SecretKey = crate::scheme::SecretKey<Params>;
 /// A BLS24-509 public key, a point of G2.
 pub type B24509PublicKey = crate::scheme::PublicKey<Params>;
+/// A BLS24-509 signature, a point of G1.
+pub type B24509Signature = crate::scheme::Signature<Params>;
 /// The bytes of a BLS24-509 public key.
 pub type B24509PkBytes = <Params as Bls24Params>::G2Repr;
+/// The bytes of a BLS24-509 signature.
+pub type B24509SigBytes = <Params as Bls24Params>::G1Repr;

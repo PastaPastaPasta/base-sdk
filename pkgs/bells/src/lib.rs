@@ -29,7 +29,9 @@ cfg_if::cfg_if! {
     mod error;
     mod field;
     mod group;
+    mod h2c;
     mod macros;
+    mod pairing;
     mod params;
     /// The seal of the traits only this crate implements.
     mod sealed {
