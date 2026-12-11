@@ -134,3 +134,221 @@ pub type B24509Signature = crate::scheme::Signature<Params>;
 pub type B24509PkBytes = <Params as Bls24Params>::G2Repr;
 /// The bytes of a BLS24-509 signature.
 pub type B24509SigBytes = <Params as Bls24Params>::G1Repr;
+
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "test code")]
+mod tests {
+  use super::*;
+  use crate::error::Error;
+  use crate::group::{G1, G2};
+  use crate::h2c::hash_to_g1;
+  use crate::params::ScalarField;
+  use crate::prelude::*;
+  use crate::scheme::{PublicKey, SecretKey, Signature};
+  use crate::tests::{assert_decodes, assert_multiples, assert_pairings, assert_traces};
+
+  use dash_dev::{arr_from_hex, vec_from_hex, Corpus};
+  use group::Group;
+  use rstest::rstest;
+  use serde::Deserialize;
+
+  /// The public key of a valid encoding in hex.
+  fn read_pk(hex: &str) -> PublicKey<Params> {
+    PublicKey::from_bytes(&Repr::from(arr_from_hex(hex))).unwrap()
+  }
+
+  /// The signature of a valid encoding in hex.
+  fn read_sig(hex: &str) -> Signature<Params> {
+    Signature::from_bytes(&Repr::from(arr_from_hex(hex))).unwrap()
+  }
+
+  #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
+  struct HashVector {
+    dst: String,
+    msg: String,
+    out: String,
+  }
+
+  /// hash_to_curve under both ciphersuites against RELIC.
+  #[rstest]
+  fn relic_hash() {
+    for v in Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls24_509_relic").vectors::<HashVector>("hash") {
+      let point = hash_to_g1::<Params>(&vec_from_hex(&v.msg), v.dst.as_bytes());
+      let bytes: [u8; G1_SIZE] = Signature(point).to_bytes().into();
+      assert_eq!(bytes, arr_from_hex(&v.out), "{v:?}");
+    }
+  }
+
+  #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
+  struct MultipleVector {
+    k: String,
+    out: String,
+  }
+
+  /// Multiples of the generators against RELIC.
+  #[rstest]
+  fn relic_multiples() {
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls24_509_relic");
+    for v in corpus.vectors::<MultipleVector>("mul_g1") {
+      let point = G1::<Params>::generator() * Fr::from_be_bytes_reduced(&vec_from_hex(&v.k));
+      assert_eq!(Signature(point).to_bytes(), Repr(arr_from_hex(&v.out)), "{v:?}");
+    }
+    for v in corpus.vectors::<MultipleVector>("mul_g2") {
+      let point = G2::<Params>::generator() * Fr::from_be_bytes_reduced(&vec_from_hex(&v.k));
+      assert_eq!(PublicKey(point).to_bytes(), Repr(arr_from_hex(&v.out)), "{v:?}");
+    }
+  }
+
+  /// Multiples of the generators of kamel78 and its pairing.
+  #[rstest]
+  fn kamel() {
+    assert_multiples::<Params>("bls24_509_kamel");
+    assert_traces::<Params>("bls24_509_kamel");
+  }
+
+  /// RELIC's verdicts on compressed points, near the curve's points of small
+  /// order, and off the curve.
+  #[rstest]
+  fn relic_decode() {
+    assert_decodes::<Params>("bls24_509_relic");
+  }
+
+  #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
+  struct KeyGenVector {
+    ikm: String,
+    salt: Option<String>,
+    key_info: String,
+    sk: String,
+  }
+
+  /// KeyGen against `contrib/gen_keygen.py`.
+  #[rstest]
+  fn keygen() {
+    for v in Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls24_509_keygen").vectors::<KeyGenVector>("keygen") {
+      let salt = v.salt.as_deref().map(vec_from_hex);
+      let sk =
+        SecretKey::<Params>::key_gen(&vec_from_hex(&v.ikm), salt.as_deref(), &vec_from_hex(&v.key_info)).unwrap();
+      assert_eq!(sk.to_bytes().as_ref(), vec_from_hex(&v.sk), "{v:?}");
+      assert_eq!(SecretKey::<Params>::from_bytes(&vec_from_hex(&v.sk)), Ok(sk));
+    }
+  }
+
+  #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
+  struct SignVector {
+    sk: String,
+    msg: String,
+    pk: String,
+    sig: String,
+    pop: String,
+  }
+
+  /// SkToPk, Sign and PopProve against RELIC, and their verification.
+  #[rstest]
+  fn relic_sign() {
+    for v in Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls24_509_relic").vectors::<SignVector>("sign") {
+      let sk = SecretKey::<Params>::from_bytes(&vec_from_hex(&v.sk)).unwrap();
+      let msg = vec_from_hex(&v.msg);
+      let pk = read_pk(&v.pk);
+      let sig = read_sig(&v.sig);
+      let pop = read_sig(&v.pop);
+      assert_eq!(sk.public_key(), pk, "{v:?}");
+      assert_eq!(sk.sign(&msg), sig, "{v:?}");
+      assert_eq!(sk.prove_possession(), pop, "{v:?}");
+      assert_eq!(pk.verify(&msg, &sig), Ok(()));
+      assert_eq!(pk.verify_possession(&pop), Ok(()));
+    }
+  }
+
+  #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
+  struct AggregateVector {
+    pks: Vec<String>,
+    msgs: Vec<String>,
+    sig: String,
+    out: Verified,
+  }
+
+  /// RELIC's verdict on an aggregate signature.
+  #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq)]
+  #[serde(rename_all = "snake_case")]
+  enum Verified {
+    Valid,
+    Invalid,
+  }
+
+  /// AggregateVerify, and FastAggregateVerify where one message is signed,
+  /// against RELIC's pairing products.
+  #[rstest]
+  fn relic_aggregates() {
+    for v in Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls24_509_relic").vectors::<AggregateVector>("aggregate") {
+      let pks: Vec<PublicKey<Params>> = v.pks.iter().map(|pk| read_pk(pk)).collect();
+      let pks: Vec<&PublicKey<Params>> = pks.iter().collect();
+      let msgs: Vec<Vec<u8>> = v.msgs.iter().map(|msg| vec_from_hex(msg)).collect();
+      let msgs: Vec<&[u8]> = msgs.iter().map(Vec::as_slice).collect();
+      let sig = read_sig(&v.sig);
+      let expected = match v.out {
+        Verified::Valid => Ok(()),
+        Verified::Invalid => Err(Error::VerifyFailed),
+      };
+      assert_eq!(sig.aggregate_verify(&msgs, &pks), expected, "{v:?}");
+      if msgs.iter().all(|msg| *msg == msgs[0]) {
+        assert_eq!(sig.fast_aggregate_verify(msgs[0], &pks), expected, "{v:?}");
+      }
+    }
+  }
+
+  #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
+  struct ThresholdVector {
+    msg: String,
+    ids: Vec<String>,
+    master_pks: Vec<String>,
+    pk_shares: Vec<String>,
+    sig_shares: Vec<String>,
+    sig: String,
+  }
+
+  /// Shares of public keys and recovery of signatures against RELIC.
+  #[rstest]
+  fn relic_threshold() {
+    for v in Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls24_509_relic").vectors::<ThresholdVector>("threshold") {
+      let master: Vec<PublicKey<Params>> = v.master_pks.iter().map(|pk| read_pk(pk)).collect();
+      let master: Vec<&PublicKey<Params>> = master.iter().collect();
+      let msg = vec_from_hex(&v.msg);
+      let mut shares = Vec::new();
+      for ((id, pk), sig) in v.ids.iter().zip(&v.pk_shares).zip(&v.sig_shares) {
+        let id = Fr::from_be_bytes_reduced(&vec_from_hex(id));
+        let pk = read_pk(pk);
+        let sig = read_sig(sig);
+        assert_eq!(PublicKey::derive_share(&master, &id), Ok(pk), "{v:?}");
+        assert_eq!(pk.verify(&msg, &sig), Ok(()));
+        shares.push((id, sig));
+      }
+      assert_eq!(Signature::recover(&shares), Ok(read_sig(&v.sig)), "{v:?}");
+    }
+  }
+
+  /// The pairing against RELIC's.
+  #[rstest]
+  fn relic_pairing() {
+    assert_pairings::<Params>("bls24_509_relic");
+  }
+
+  #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
+  struct Sizes {
+    p: String,
+    r: String,
+    fp_bytes: usize,
+    fr_bytes: usize,
+  }
+
+  /// The exported moduli and sizes against the derivation.
+  #[rstest]
+  fn exported_constants() {
+    let d: Sizes = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls24_509_curve").root();
+    assert_eq!(
+      (MODULUS.as_slice(), ORDER.as_slice()),
+      (vec_from_hex(&d.p).as_slice(), vec_from_hex(&d.r).as_slice())
+    );
+    assert_eq!((FP_SIZE, FR_SIZE), (d.fp_bytes, d.fr_bytes));
+    assert_eq!((G1_SIZE, G2_SIZE), (d.fp_bytes, 4 * d.fp_bytes));
+  }
+}
