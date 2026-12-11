@@ -42,10 +42,11 @@ maps, of the subgroup checks and of the map to the curve are computed from the d
 | Map to E | Shallue-van de Woestijne, `Z` first of appendix H.1, constants of appendix F.1 | Section 6.1 of [RFC 9380][h2c] recommends the map for simplicity of implementation. The simplified SWU map takes an isogeny, such as [kamel78][kamel] lists for BLS24-509 |
 | `h_eff` | `1 - x0` | `h_eff` of section 7 of [RFC 9380][h2c], by the method of section 5 of [WB19][wb19] |
 | KeyGen | Salt of the caller, by default `H("BLS-SIG-KEYGEN-SALT-")`, `L = ceil(3 ceil(log2(r)) / 16)` | Section 2.3 of [draft-irtf-cfrg-bls-signature-07][bls]. `H` gives at least `ceil(log2(r))` bits, by section 2.2 |
+| AggregateVerify | The keys of one message are summed, and KeyValidate takes each key and each sum | Section 2.9 of [draft-irtf-cfrg-bls-signature-07][bls] |
 | Subgroup checks | G1 `[x0^4]P = (beta x, -y)` <br> G2 `psi(Q) = [x0]Q` | Section 5.4.1 of [draft-irtf-cfrg-pairing-friendly-curves-16][pfc] allows any method that decides `[r]P = O` |
 | Pairing | Cube of the optimal ate pairing | Hard part `3 (p^8 - p^4 + 1) / r = (x0 - 1)^2 (x0 + p) (x0^2 + p^2) (x0^4 + p^4 - 1) + 3` of section 5 of [HHT][hht]. Appendix B.1 of [draft-irtf-cfrg-pairing-friendly-curves-16][pfc] records the multiple 3, and bilinearity holds as 3 does not divide `r` |
 | Point form | Compressed only, `point_to_octets_G1`, `point_to_octets_G2`, `octets_to_point_G1` and `octets_to_point_G2`. `Fp4` is `(c0 + c1 u) + (c2 + c3 u) v` with `m = 4` | Sections 5.3, 5.4 and 5.6.1 of [draft-irtf-cfrg-pairing-friendly-curves-16][pfc] |
-| Identity | Decodes. KeyValidate refuses it as a key of Verify and PopVerify | Section 5.6.2 of [draft-irtf-cfrg-pairing-friendly-curves-16][pfc], sections 2.5 and 3.3.4 of [draft-irtf-cfrg-bls-signature-07][bls] |
+| Identity | Decodes. KeyValidate refuses it as a key of Verify, PopVerify and AggregateVerify, and as the sum of the keys of FastAggregateVerify | Section 5.6.2 of [draft-irtf-cfrg-pairing-friendly-curves-16][pfc], sections 2.5 and 3.3.4 of [draft-irtf-cfrg-bls-signature-07][bls] |
 | Zero scalar | `Fr` reads it, `SecretKey` refuses it | Section 5.6.3 of [draft-irtf-cfrg-pairing-friendly-curves-16][pfc], `1 <= SK < r` of section 2.3 of [draft-irtf-cfrg-bls-signature-07][bls] |
 
 ## BLS24-509

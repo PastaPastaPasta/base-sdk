@@ -12,6 +12,9 @@ pub enum Error {
   /// a coordinate is not below the base field prime
   #[error("coordinate not below the field prime")]
   CoordinateNotBelowModulus,
+  /// paired input counts do not match
+  #[error("paired input counts differ")]
+  CountMismatch,
   /// no keys, signatures or shares given
   #[error("no keys, signatures or shares given")]
   EmptyInput,
