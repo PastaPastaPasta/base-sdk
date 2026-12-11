@@ -30,11 +30,25 @@ bench = false
 [features]
 default = []
 std = []
-full = ["std"]
+full = ["p509", "std"]
+p509 = ["__k24"]
+# The dependencies of the curves, enabled through them.
+__k24 = [
+  "dep:crypto-bigint",
+  "dep:rand_core",
+  "dep:subtle",
+]
 
 [dependencies]
+cfg-if = "1"
+crypto-bigint = { version = "0.7.12", default-features = false, features = [
+  "subtle",
+  "zeroize",
+], optional = true }
 ff = { workspace = true }
 group = { workspace = true }
+rand_core = { workspace = true, optional = true }
+subtle = { workspace = true, optional = true }
 thiserror = { workspace = true }
 zeroize = { workspace = true, features = ["alloc"] }
 

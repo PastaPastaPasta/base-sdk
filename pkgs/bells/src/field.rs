@@ -1,0 +1,749 @@
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
+
+//! Prime fields and quadratic extensions of a BLS24 curve.
+
+use crate::macros::impl_monty_ops;
+use crate::params::{BaseField, Bls24Params, ScalarField};
+
+use crypto_bigint::modular::{ConstMontyForm, ConstMontyParams, ConstPrimeMontyParams, FixedMontyParams, PrimeParams};
+use crypto_bigint::Uint;
+use ff::{Field, PrimeField};
+use rand_core::TryRng;
+use subtle::{Choice, ConditionallySelectable, ConstantTimeEq, ConstantTimeGreater, CtOption};
+use zeroize::{Zeroize, Zeroizing};
+
+use core::fmt::{Debug, Formatter, Result as FmtResult};
+use core::hash::Hash;
+use core::marker::PhantomData;
+use core::ops;
+
+/// An element of the base field or of one of its extensions.
+pub trait Element:
+  'static
+  + Copy
+  + Debug
+  + Default
+  + Eq
+  + Hash
+  + Send
+  + Sync
+  + ConditionallySelectable
+  + ConstantTimeEq
+  + ops::Add<Output = Self>
+  + ops::Sub<Output = Self>
+  + ops::Mul<Output = Self>
+  + ops::Neg<Output = Self>
+{
+  const ZERO: Self;
+  const ONE: Self;
+
+  fn invert(&self) -> CtOption<Self>;
+
+  fn square(&self) -> Self {
+    *self * *self
+  }
+
+  fn double(&self) -> Self {
+    *self + *self
+  }
+
+  fn is_zero(&self) -> Choice {
+    self.ct_eq(&Self::ZERO)
+  }
+
+  /// Returns the power to `exp`, given as words least significant first. The
+  /// steps taken depend on `exp`.
+  #[cfg(all(test, feature = "p509"))]
+  fn pow_vartime(&self, exp: &[u64]) -> Self {
+    let mut power = Self::ONE;
+    for word in exp.iter().rev() {
+      for bit in (0..64).rev() {
+        power = power.square();
+        if (word >> bit) & 1 == 1 {
+          power = power * *self;
+        }
+      }
+    }
+    power
+  }
+}
+
+/// A field with square roots, whose elements have an encoding and a sign.
+///
+/// # References
+///
+/// - Section 5.1, "Parameters and Notation",
+///   draft-irtf-cfrg-pairing-friendly-curves-16
+///   <https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/16/>
+pub trait SignedField: Element {
+  /// Bytes of an encoded element.
+  const BYTES: usize;
+
+  /// `1 / 2`
+  const ONE_HALF: Self;
+
+  /// `OS2FE` of [`Self::BYTES`] bytes, none when a coefficient is not below
+  /// the modulus or the length is wrong.
+  fn from_be_bytes(bytes: &[u8]) -> CtOption<Self>;
+
+  /// Writes [`Self::BYTES`] bytes, the highest coefficient first.
+  fn write_be_bytes(&self, out: &mut [u8]);
+
+  /// Returns a square root, none for a non-square, in time that varies with
+  /// the element.
+  fn sqrt_vartime(&self) -> Option<Self>;
+
+  /// `sign_GF_p` over the coefficients of the element.
+  fn is_larger_than_negative(&self) -> Choice;
+}
+
+/// Returns the number big-endian `bytes` are, none when it reaches the
+/// modulus. The bytes may be secret, so the number is wiped.
+fn read_be<M: ConstMontyParams<L>, const L: usize>(bytes: &[u8]) -> CtOption<ConstMontyForm<M, L>> {
+  let mut value = Uint::<L>::from_be_slice_truncated(bytes, Uint::<L>::BITS);
+  let below = M::PARAMS.modulus().as_ref().ct_gt(&value);
+  let element = CtOption::new(ConstMontyForm::new(&value), below);
+  value.zeroize();
+  element
+}
+
+/// Returns the number big-endian `bytes` are, modulo the modulus, from chunks
+/// of `chunk_len` bytes. The bytes may be secret, so each chunk read is wiped.
+fn reduce_be<M: ConstMontyParams<L>, const L: usize>(bytes: &[u8], chunk_len: usize) -> ConstMontyForm<M, L> {
+  let read = |chunk: &[u8]| {
+    let mut value = Uint::<L>::from_be_slice_truncated(chunk, Uint::<L>::BITS);
+    let part = ConstMontyForm::<M, L>::new(&value);
+    value.zeroize();
+    part
+  };
+  let shift = ConstMontyForm::new(&Uint::from_u64(256)).pow_vartime(&crypto_bigint::U64::from_u64(chunk_len as u64));
+  let (first, rest) = bytes.split_at(bytes.len() % chunk_len);
+  let mut acc = read(first);
+  for chunk in rest.chunks(chunk_len) {
+    let mut part = read(chunk);
+    let mut next = acc * shift + part;
+    core::mem::swap(&mut acc, &mut next);
+    next.zeroize();
+    part.zeroize();
+  }
+  acc
+}
+
+/// Writes the big-endian bytes of `element` over the whole of `out`. The
+/// element may be secret, so the copies are wiped.
+fn write_be<M: ConstMontyParams<L>, const L: usize>(element: &ConstMontyForm<M, L>, out: &mut [u8]) {
+  let mut value = element.retrieve();
+  let mut encoded = value.to_be_bytes();
+  out.copy_from_slice(&encoded.as_ref()[Uint::<L>::BYTES - out.len()..]);
+  encoded.zeroize();
+  value.zeroize();
+}
+
+/// Returns `a * b`, a product within `L` words.
+const fn mul<const L: usize>(a: &Uint<L>, b: &Uint<L>) -> Uint<L> {
+  a.checked_mul(b).expect_copied("a modulus fits the words of its field")
+}
+
+/// Returns the group order `r = x0^8 - x0^4 + 1` of the seed `x0`.
+const fn order<const L: usize>(seed: i64) -> Uint<L> {
+  let x0 = seed.unsigned_abs() as u128;
+  let x0_2 = Uint::from_u128(x0 * x0);
+  let x0_4 = mul(&x0_2, &x0_2);
+  mul(&x0_4, &x0_4).wrapping_sub(&x0_4).wrapping_add(&Uint::ONE)
+}
+
+/// Returns the prime `p = (x0 - 1)^2 r / 3 + x0` of the seed `x0`, which is
+/// `1 mod 3`.
+const fn prime<const L: usize>(seed: i64) -> Uint<L> {
+  let less = seed as i128 - 1;
+  assert!(less % 3 == 0, "the seed is 1 mod 3");
+  let product = mul(&Uint::from_u128((less / 3 * less) as u128), &order(seed));
+  let x0 = Uint::from_u64(seed.unsigned_abs());
+  if seed < 0 {
+    product.wrapping_sub(&x0)
+  } else {
+    product.wrapping_add(&x0)
+  }
+}
+
+/// Returns the last `N` big-endian bytes of `value`.
+pub(crate) const fn be_bytes<const N: usize, const L: usize>(value: &Uint<L>) -> [u8; N] {
+  const { assert!(N <= Uint::<L>::BYTES, "the bytes fit the number") };
+  let (mut out, bytes) = ([0; N], value.to_be_bytes());
+  let bytes = bytes.as_slice();
+  let mut i = 0;
+  while i < N {
+    out[i] = bytes[bytes.len() - N + i];
+    i += 1;
+  }
+  out
+}
+
+/// The prime `p` of the curve `P`, as the modulus of its base field.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub struct Prime<P>(PhantomData<P>);
+
+impl<P: Bls24Params, const L: usize> ConstMontyParams<L> for Prime<P> {
+  const LIMBS: usize = L;
+  const PARAMS: FixedMontyParams<L> =
+    FixedMontyParams::new_vartime(prime(P::SEED).to_odd().expect_copied("a prime is odd"));
+}
+
+/// The group order `r` of the curve `P`, as the modulus of its scalar field.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub struct Order<P>(PhantomData<P>);
+
+impl<P: Bls24Params, const L: usize> ConstMontyParams<L> for Order<P> {
+  const LIMBS: usize = L;
+  const PARAMS: FixedMontyParams<L> =
+    FixedMontyParams::new_vartime(order(P::SEED).to_odd().expect_copied("a prime is odd"));
+}
+
+impl<P: Bls24Params, const L: usize> ConstPrimeMontyParams<L> for Order<P> {
+  const PRIME_PARAMS: PrimeParams<L> =
+    PrimeParams::new_vartime(&<Self as ConstMontyParams<L>>::PARAMS, P::SCALAR_GENERATOR);
+}
+
+/// An element of the base field of the curve `P`, on `L` words.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Fp<P: Bls24Params, const L: usize>(ConstMontyForm<Prime<P>, L>);
+
+impl<P: Bls24Params, const L: usize> Fp<P, L> {
+  /// `p`, which is `3 mod 4`.
+  pub(crate) const MODULUS: Uint<L> = {
+    let p = *<Prime<P> as ConstMontyParams<L>>::PARAMS.modulus().as_ref();
+    assert!(p.as_words()[0] % 4 == 3, "the prime is 3 mod 4");
+    p
+  };
+
+  /// `(p - 1) / 2`
+  const HALF: Uint<L> = Self::MODULUS.shr_vartime(1);
+
+  /// `(p + 1) / 4`
+  const SQRT_EXPONENT: Uint<L> = Self::MODULUS.shr_vartime(2).wrapping_add(&Uint::ONE);
+
+  pub(crate) const fn to_uint(self) -> Uint<L> {
+    self.0.retrieve()
+  }
+}
+
+impl<P: Bls24Params, const L: usize> Hash for Fp<P, L> {
+  fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+    self.to_uint().as_words().hash(state);
+  }
+}
+
+impl_monty_ops!([P: Bls24Params, const L: usize] Fp<P, L>);
+
+impl<P: Bls24Params, const L: usize> Element for Fp<P, L> {
+  const ZERO: Self = Self(ConstMontyForm::ZERO);
+  const ONE: Self = Self(ConstMontyForm::ONE);
+
+  fn invert(&self) -> CtOption<Self> {
+    CtOption::from(self.0.invert()).map(Self)
+  }
+
+  fn square(&self) -> Self {
+    Self(self.0.square())
+  }
+
+  fn double(&self) -> Self {
+    Self(self.0.double())
+  }
+}
+
+impl<P: Bls24Params, const L: usize> SignedField for Fp<P, L> {
+  const BYTES: usize = {
+    let bytes = Self::BITS.div_ceil(8);
+    assert!(
+      8 * bytes - Self::BITS >= 3,
+      "the flags of an encoding fit above the prime"
+    );
+    bytes
+  };
+  const ONE_HALF: Self = Self(ConstMontyForm::ONE.div_by_2());
+
+  fn from_be_bytes(bytes: &[u8]) -> CtOption<Self> {
+    if bytes.len() != Self::BYTES {
+      return CtOption::new(Self::ZERO, Choice::from(0));
+    }
+    read_be(bytes).map(Self)
+  }
+
+  fn write_be_bytes(&self, out: &mut [u8]) {
+    write_be(&self.0, out);
+  }
+
+  fn sqrt_vartime(&self) -> Option<Self> {
+    self.sqrt().into()
+  }
+
+  fn is_larger_than_negative(&self) -> Choice {
+    self.to_uint().ct_gt(&Self::HALF)
+  }
+}
+
+impl<P: Bls24Params, const L: usize> BaseField for Fp<P, L> {
+  const BITS: usize = Self::MODULUS.bit_width_vartime() as usize;
+
+  fn from_be_bytes_reduced(bytes: &[u8]) -> Self {
+    Self(reduce_be(bytes, Self::BYTES))
+  }
+
+  /// The power to `(p + 1) / 4`, timed by the public exponent alone.
+  fn sqrt(&self) -> CtOption<Self> {
+    let root = Self(self.0.pow_vartime(&Self::SQRT_EXPONENT));
+    CtOption::new(root, root.square().ct_eq(self))
+  }
+
+  fn is_odd(&self) -> Choice {
+    self.to_uint().is_odd().into()
+  }
+}
+
+/// A scalar of the curve `P`, on `L` words, encoded in `N` bytes.
+///
+/// Scalars may be secret keys or shares. Every operation runs in constant
+/// time, equality included, and `Debug` prints nothing of the value.
+#[derive(Clone, Copy, Default)]
+pub struct Fr<P: Bls24Params, const L: usize, const N: usize>(ConstMontyForm<Order<P>, L>);
+
+impl<P: Bls24Params, const L: usize, const N: usize> Fr<P, L, N> {
+  /// `r`, of `N` bytes.
+  pub(crate) const ORDER: Uint<L> = {
+    let r = *<Order<P> as ConstMontyParams<L>>::PARAMS.modulus().as_ref();
+    assert!(
+      r.bit_width_vartime().div_ceil(8) as usize == N,
+      "a scalar takes `N` bytes"
+    );
+    r
+  };
+
+  /// `0x` and the big-endian hex digits of `r`, padded to 128 digits.
+  const ORDER_HEX: [u8; 130] = {
+    let (mut hex, bytes) = ([b'0'; 130], Self::ORDER.to_be_bytes());
+    let bytes = bytes.as_slice();
+    hex[1] = b'x';
+    let mut i = 0;
+    while i < bytes.len() {
+      let at = 130 - 2 * (bytes.len() - i);
+      hex[at] = b"0123456789abcdef"[(bytes[i] >> 4) as usize];
+      hex[at + 1] = b"0123456789abcdef"[(bytes[i] & 0xf) as usize];
+      i += 1;
+    }
+    hex
+  };
+
+  /// `r - 2`
+  const INVERSE_EXPONENT: Uint<L> = Self::ORDER.wrapping_sub(&Uint::from_u64(2));
+
+  /// `2^s` for the 2-adicity `s` of `r - 1`, below `2^64`.
+  const TWO_POWER: crypto_bigint::U64 = Uint::ONE.shl_vartime(<Self as PrimeField>::S);
+
+  /// The generator in Montgomery form.
+  const GENERATOR: ConstMontyForm<Order<P>, L> = ConstMontyForm::new(&Uint::from_u32(P::SCALAR_GENERATOR));
+
+  /// A root of unity of order `2^s`, in Montgomery form.
+  const ROOT: ConstMontyForm<Order<P>, L> =
+    Self::GENERATOR.pow_vartime(<Order<P> as ConstPrimeMontyParams<L>>::PRIME_PARAMS.t().as_ref());
+}
+
+impl<P: Bls24Params, const L: usize, const N: usize> Debug for Fr<P, L, N> {
+  fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+    f.write_str("Fr(..)")
+  }
+}
+
+impl<P: Bls24Params, const L: usize, const N: usize> PartialEq for Fr<P, L, N> {
+  fn eq(&self, other: &Self) -> bool {
+    self.ct_eq(other).into()
+  }
+}
+
+impl<P: Bls24Params, const L: usize, const N: usize> Eq for Fr<P, L, N> {}
+
+impl<P: Bls24Params, const L: usize, const N: usize> Zeroize for Fr<P, L, N> {
+  fn zeroize(&mut self) {
+    self.0.zeroize();
+  }
+}
+
+impl<P: Bls24Params, const L: usize, const N: usize> From<u64> for Fr<P, L, N> {
+  fn from(value: u64) -> Self {
+    Self(ConstMontyForm::new(&Uint::from_u64(value)))
+  }
+}
+
+impl_monty_ops!([P: Bls24Params, const L: usize, const N: usize] Fr<P, L, N>);
+
+crate::util::impl_ref_ops!(
+  [P: Bls24Params, const L: usize, const N: usize] Fr<P, L, N>:
+  Add add AddAssign add_assign,
+  Sub sub SubAssign sub_assign,
+  Mul mul MulAssign mul_assign,
+);
+crate::util::impl_folds!(
+  [P: Bls24Params, const L: usize, const N: usize] Fr<P, L, N>:
+  Sum sum Add add <Self as Field>::ZERO,
+  Product product Mul mul <Self as Field>::ONE,
+);
+
+impl<P: Bls24Params, const L: usize, const N: usize> Field for Fr<P, L, N> {
+  const ZERO: Self = Self(ConstMontyForm::ZERO);
+  const ONE: Self = Self(ConstMontyForm::ONE);
+
+  fn try_random<R: TryRng + ?Sized>(rng: &mut R) -> Result<Self, R::Error> {
+    const { assert!(N <= 64, "a wide scalar fits 80 bytes") };
+    // The buffer is wiped on drop, after an error of `rng` as well.
+    let mut wide = Zeroizing::new([0u8; 80]);
+    let wide = &mut wide[..N + 16];
+    rng.try_fill_bytes(wide)?;
+    Ok(Self::from_be_bytes_reduced(wide))
+  }
+
+  fn square(&self) -> Self {
+    Self(self.0.square())
+  }
+
+  fn double(&self) -> Self {
+    Self(self.0.double())
+  }
+
+  /// The power to `r - 2`, which leaves no inverse behind in a local and is
+  /// timed by the public exponent alone.
+  fn invert(&self) -> CtOption<Self> {
+    CtOption::new(Self(self.0.pow_vartime(&Self::INVERSE_EXPONENT)), !self.is_zero())
+  }
+
+  fn sqrt_ratio(num: &Self, div: &Self) -> (Choice, Self) {
+    ff::helpers::sqrt_ratio_generic(num, div)
+  }
+
+  fn sqrt(&self) -> CtOption<Self> {
+    CtOption::from(self.0.sqrt()).map(Self)
+  }
+}
+
+/// The `N` big-endian bytes of a scalar, its `ff` representation.
+///
+/// Scalars may be secret keys or shares. Equality runs in constant time, and
+/// `Debug` prints nothing of the bytes.
+#[derive(Clone, Copy)]
+pub struct ScalarRepr<const N: usize>(pub [u8; N]);
+
+/// `ff` requires `Default`, which core implements for arrays of at most 32
+/// bytes.
+impl<const N: usize> Default for ScalarRepr<N> {
+  fn default() -> Self {
+    Self([0; N])
+  }
+}
+
+impl<const N: usize> AsRef<[u8]> for ScalarRepr<N> {
+  fn as_ref(&self) -> &[u8] {
+    &self.0
+  }
+}
+
+impl<const N: usize> AsMut<[u8]> for ScalarRepr<N> {
+  fn as_mut(&mut self) -> &mut [u8] {
+    &mut self.0
+  }
+}
+
+impl<const N: usize> Debug for ScalarRepr<N> {
+  fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+    f.write_str("ScalarRepr(..)")
+  }
+}
+
+impl<const N: usize> ConstantTimeEq for ScalarRepr<N> {
+  fn ct_eq(&self, other: &Self) -> Choice {
+    self.0.ct_eq(&other.0)
+  }
+}
+
+impl<const N: usize> PartialEq for ScalarRepr<N> {
+  fn eq(&self, other: &Self) -> bool {
+    self.ct_eq(other).into()
+  }
+}
+
+impl<const N: usize> Eq for ScalarRepr<N> {}
+
+impl<const N: usize> Hash for ScalarRepr<N> {
+  fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+    self.0.hash(state);
+  }
+}
+
+impl<const N: usize> Zeroize for ScalarRepr<N> {
+  fn zeroize(&mut self) {
+    self.0.zeroize();
+  }
+}
+
+impl<P: Bls24Params, const L: usize, const N: usize> PrimeField for Fr<P, L, N> {
+  type Repr = ScalarRepr<N>;
+
+  const MODULUS: &'static str = match core::str::from_utf8(&Self::ORDER_HEX) {
+    Ok(hex) => hex,
+    Err(_) => panic!("hex digits are text"),
+  };
+  const NUM_BITS: u32 = Self::ORDER.bit_width_vartime();
+  const CAPACITY: u32 = Self::NUM_BITS - 1;
+  const TWO_INV: Self = Self(ConstMontyForm::ONE.div_by_2());
+  const MULTIPLICATIVE_GENERATOR: Self = Self(Self::GENERATOR);
+  const S: u32 = <Order<P> as ConstPrimeMontyParams<L>>::PRIME_PARAMS.s().get();
+  const ROOT_OF_UNITY: Self = Self(Self::ROOT);
+  const ROOT_OF_UNITY_INV: Self = Self(Self::ROOT.pow_vartime(&Self::TWO_POWER.wrapping_sub(&Uint::ONE)));
+  const DELTA: Self = Self(Self::GENERATOR.pow_vartime(&Self::TWO_POWER));
+
+  /// Reads `N` big-endian bytes, the scalar serialization.
+  ///
+  /// # References
+  ///
+  /// - Section 5.2, "Scalar Serialization",
+  ///   draft-irtf-cfrg-pairing-friendly-curves-16
+  ///   <https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/16/>
+  fn from_repr(repr: Self::Repr) -> CtOption<Self> {
+    read_be(&repr.0).map(Self)
+  }
+
+  fn to_repr(&self) -> Self::Repr {
+    let mut repr = ScalarRepr::default();
+    write_be(&self.0, &mut repr.0);
+    repr
+  }
+
+  fn is_odd(&self) -> Choice {
+    self.0.retrieve().is_odd().into()
+  }
+}
+
+impl<P: Bls24Params, const L: usize, const N: usize> ScalarField for Fr<P, L, N> {
+  fn from_be_bytes_reduced(bytes: &[u8]) -> Self {
+    Self(reduce_be(bytes, N))
+  }
+}
+
+#[cfg(all(test, feature = "p509"))]
+#[expect(clippy::unwrap_used, reason = "test code")]
+mod tests {
+  use super::*;
+  use crate::params::Bls24Params;
+  use crate::prelude::*;
+  use crate::tests::{modulus_be, order_be, per_curve, sample_fp, small, Fnv, TestRng};
+
+  use rand_core::Rng;
+
+  /// Square roots exist exactly for squares, and come with either sign.
+  fn assert_square_roots<P: Bls24Params>() {
+    for a in sample_fp::<P>(6) {
+      let root = a.square().sqrt().unwrap();
+      assert!(root == a || root == -a);
+      assert!(bool::from((-a.square()).sqrt().is_none()));
+    }
+  }
+
+  per_curve!(square_roots, assert_square_roots);
+
+  /// The derivations of the constants follow their rules at run time. `p` and
+  /// `r` follow the family for seeds of either sign.
+  #[rstest::rstest]
+  fn derivations() {
+    use crate::p509::{Fr, Params, FR_SIZE};
+    use crate::tests::wide;
+
+    use crypto_bigint::{U4096, U448, U512};
+
+    const L: usize = U512::LIMBS;
+    let three = U4096::from(3u64);
+    for seed in [Params::SEED, 0x8000_00ff_f803, 1 << 48, -(1 << 41), 4, -2] {
+      let (x0, less) = (U4096::from(seed.unsigned_abs()), U4096::from((seed - 1).unsigned_abs()));
+      let x0_4 = x0 * x0 * x0 * x0;
+      let r = x0_4 * x0_4 - x0_4 + U4096::ONE;
+      let three_p = wide(prime::<L>(seed).to_be_bytes().as_ref()) * three;
+      let lifted = if seed < 0 {
+        three_p + three * x0
+      } else {
+        three_p - three * x0
+      };
+      assert_eq!(wide(order::<L>(seed).to_be_bytes().as_ref()), r, "{seed}");
+      assert_eq!(lifted, less * less * r, "{seed}");
+    }
+    assert_eq!(
+      be_bytes::<FR_SIZE, { U448::LIMBS }>(&Fr::ORDER).as_slice(),
+      order_be::<Params>()
+    );
+  }
+
+  /// `sign_GF_p` and its extension by the highest coefficient that is not zero,
+  /// draft-irtf-cfrg-pairing-friendly-curves-16, section 5.1.
+  fn assert_signs<P: Bls24Params>() {
+    let half = P::Fp::ONE_HALF;
+    assert!(bool::from(half.is_larger_than_negative()));
+    assert!(!bool::from((half - P::Fp::ONE).is_larger_than_negative()));
+    assert!(!bool::from(P::Fp::ZERO.is_larger_than_negative()));
+  }
+
+  per_curve!(signs, assert_signs);
+
+  /// Base field elements write as section 5.3 of
+  /// draft-irtf-cfrg-pairing-friendly-curves-16 writes coordinates, and read
+  /// as section 5.4 reads them. Wide inputs reduce modulo `p`.
+  fn assert_base_field_bytes<P: Bls24Params>() {
+    let p = modulus_be::<P>();
+    let mut below = p.clone();
+    *below.last_mut().unwrap() -= 1;
+    assert_eq!(P::Fp::from_be_bytes(&below).unwrap(), -P::Fp::ONE);
+    assert!(bool::from(P::Fp::from_be_bytes(&p).is_none()));
+    assert!(bool::from(P::Fp::from_be_bytes(&p[1..]).is_none()));
+    assert!(bool::from(P::Fp::from_be_bytes(&[&p[..], &[0]].concat()).is_none()));
+    let mut out = vec![0u8; P::Fp::BYTES];
+    (-P::Fp::ONE).write_be_bytes(&mut out);
+    assert_eq!(out, below);
+
+    assert!(bool::from(P::Fp::ONE.is_odd()) && !bool::from((-P::Fp::ONE).is_odd()));
+    assert_eq!(small::<P>(2) * P::Fp::ONE_HALF, P::Fp::ONE);
+  }
+
+  per_curve!(base_field_bytes, assert_base_field_bytes);
+
+  /// The scalar field has the encoding of section 5.2 of
+  /// draft-irtf-cfrg-pairing-friendly-curves-16, an inverse and the constants
+  /// of `ff`.
+  fn assert_scalar_field<P: Bls24Params>() {
+    let r = order_be::<P>();
+    let mut below = r.clone();
+    *below.last_mut().unwrap() -= 1;
+    let repr = |bytes: &[u8]| {
+      let mut repr = <P::Fr as PrimeField>::Repr::default();
+      repr.as_mut().copy_from_slice(bytes);
+      repr
+    };
+    assert_eq!(P::Fr::from_repr(repr(&below)).unwrap(), -P::Fr::ONE);
+    assert!(bool::from(P::Fr::from_repr(repr(&r)).is_none()));
+    assert_eq!(P::Fr::from_repr(repr(&vec![0; r.len()])).unwrap(), P::Fr::ZERO);
+    assert_eq!((-P::Fr::ONE).to_repr().as_ref(), below.as_slice());
+    let hex: String = r.iter().map(|byte| alloc::format!("{byte:02x}")).collect();
+    let digits = <P::Fr as PrimeField>::MODULUS.strip_prefix("0x").unwrap();
+    assert_eq!(digits.trim_start_matches('0'), hex.trim_start_matches('0'));
+
+    let (a, b) = (P::Fr::from(0x1234_5678_9abc), P::Fr::from(0x0fed_cba9));
+    assert_eq!(a * a.invert().unwrap(), P::Fr::ONE);
+    assert_eq!(a.double(), a + a);
+    assert_eq!(a.square().sqrt().unwrap().square(), a.square());
+    let (is_square, root) = P::Fr::sqrt_ratio(&a.square(), &b.square());
+    assert!(bool::from(is_square));
+    assert_eq!(root.square() * b.square(), a.square());
+    assert!(bool::from(P::Fr::ZERO.invert().is_none()));
+    assert!(bool::from(P::Fr::from(3).is_odd()) && !bool::from(P::Fr::from(4).is_odd()));
+    assert_eq!(alloc::format!("{a:?}"), "Fr(..)");
+    let mut wiped = a;
+    wiped.zeroize();
+    assert_eq!(wiped, P::Fr::ZERO);
+    let mut rng = TestRng(9);
+    let random = [(); 2].map(|()| P::Fr::try_random(&mut rng).unwrap());
+    assert_ne!(random[0], random[1]);
+    for scalar in random {
+      assert_ne!(scalar.to_repr().as_ref()[..16], [0; 16]);
+    }
+
+    let mut c = a;
+    c += b;
+    c -= &b;
+    c *= &b;
+    assert_eq!(c, a * b);
+    assert_eq!([a, b].iter().sum::<P::Fr>(), a + b);
+    assert_eq!([a, b].into_iter().product::<P::Fr>(), a * b);
+
+    assert_eq!(P::Fr::TWO_INV * P::Fr::from(2), P::Fr::ONE);
+    assert_eq!(P::Fr::ROOT_OF_UNITY * P::Fr::ROOT_OF_UNITY_INV, P::Fr::ONE);
+    let mut root = P::Fr::ROOT_OF_UNITY;
+    for _ in 0..P::Fr::S {
+      assert_ne!(root, P::Fr::ONE);
+      root = root.square();
+    }
+    assert_eq!(root, P::Fr::ONE);
+    assert_eq!(
+      P::Fr::DELTA,
+      P::Fr::MULTIPLICATIVE_GENERATOR.pow_vartime([1u64 << P::Fr::S])
+    );
+    assert_eq!(P::Fr::NUM_BITS as usize, 8 * r.len() - r[0].leading_zeros() as usize);
+  }
+
+  per_curve!(scalar_field, assert_scalar_field);
+
+  /// The bytes of a scalar print nothing, compare and hash by value and wipe
+  /// to zero.
+  #[rstest::rstest]
+  fn scalar_repr_redacts() {
+    let hash = |repr: &ScalarRepr<3>| {
+      let mut hasher = Fnv(0xcbf2_9ce4_8422_2325);
+      repr.hash(&mut hasher);
+      core::hash::Hasher::finish(&hasher)
+    };
+    let mut repr = ScalarRepr([1, 2, 3]);
+    assert_eq!(alloc::format!("{repr:?}"), "ScalarRepr(..)");
+    assert_eq!(repr, ScalarRepr([1, 2, 3]));
+    assert_ne!(repr, ScalarRepr([1, 2, 4]));
+    assert_eq!(hash(&repr), hash(&ScalarRepr([1, 2, 3])));
+    assert_ne!(hash(&repr), hash(&ScalarRepr([1, 2, 4])));
+    repr.zeroize();
+    assert_eq!(repr, ScalarRepr::default());
+  }
+
+  /// Wide inputs of every length reduce to the weight of their bytes, in the
+  /// base field and in the scalar field.
+  fn assert_wide_bytes_reduce<P: Bls24Params>() {
+    let mut rng = TestRng(2);
+    for len in 0..=3 * P::Fp::BYTES {
+      let mut random = vec![0u8; len];
+      rng.fill_bytes(&mut random);
+      for bytes in [random, vec![0xff; len]] {
+        let in_fp = |sum, byte: &u8| sum * small::<P>(256) + small::<P>(u64::from(*byte));
+        let weight = bytes.iter().fold(P::Fp::ZERO, in_fp);
+        assert_eq!(P::Fp::from_be_bytes_reduced(&bytes), weight, "{len}");
+        let in_fr = |sum, byte: &u8| sum * P::Fr::from(256) + P::Fr::from(u64::from(*byte));
+        let weight = bytes.iter().fold(P::Fr::ZERO, in_fr);
+        assert_eq!(P::Fr::from_be_bytes_reduced(&bytes), weight, "{len}");
+      }
+    }
+  }
+
+  per_curve!(wide_bytes_reduce, assert_wide_bytes_reduce);
+
+  /// Bytes that leave a modulus in their last few places read exactly when
+  /// they are below the modulus, and write back as read.
+  fn assert_bytes_near_the_moduli<P: Bls24Params>() {
+    let mut rng = TestRng(3);
+    let mut check = |modulus: &[u8], rewrite: &dyn Fn(&[u8]) -> Option<Vec<u8>>| {
+      for _ in 0..64 {
+        let mut bytes = modulus.to_vec();
+        let kept = bytes.len() - 1 - rng.next_u64() as usize % 8;
+        rng.fill_bytes(&mut bytes[kept..]);
+        let below = (bytes.as_slice() < modulus).then(|| bytes.clone());
+        assert_eq!(rewrite(&bytes), below, "{bytes:x?}");
+      }
+    };
+    check(&modulus_be::<P>(), &|bytes| {
+      let mut out = bytes.to_vec();
+      Option::<P::Fp>::from(P::Fp::from_be_bytes(bytes)).map(|element| {
+        element.write_be_bytes(&mut out);
+        out
+      })
+    });
+    check(&order_be::<P>(), &|bytes| {
+      let mut repr = <P::Fr as PrimeField>::Repr::default();
+      repr.as_mut().copy_from_slice(bytes);
+      Option::<P::Fr>::from(P::Fr::from_repr(repr)).map(|scalar| scalar.to_repr().as_ref().to_vec())
+    });
+  }
+
+  per_curve!(bytes_near_the_moduli, assert_bytes_near_the_moduli);
+}

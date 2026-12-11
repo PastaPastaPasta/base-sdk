@@ -5,6 +5,9 @@ import '../cargo.just'
 
 crates := "-p bells"
 
+# `__k24` is the family without a curve, which the features of the curves enable
+hidden := "--exclude-features __k24"
+
 # Build crate with cargo
 build *args='--features full':
     cargo build -p bells {{ args }}
@@ -15,7 +18,7 @@ zbuild *args:
 
 # Test crate once per feature, with clippy over feature powerset
 test:
-    cargo hack {{ crates }} {{ powerset }} clippy --all-targets -- -D warnings
-    cargo hack {{ crates }} {{ each }} nextest run --config-file {{ quote(justfile_directory() / ".cargo/nextest.toml") }} --no-tests=warn
-    cargo hack {{ crates }} {{ each }} test --doc
-    cargo hack {{ crates }} {{ each }} test --benches
+    cargo hack {{ crates }} {{ hidden }} {{ powerset }} clippy --all-targets -- -D warnings
+    cargo hack {{ crates }} {{ hidden }} {{ each }} nextest run --config-file {{ quote(justfile_directory() / ".cargo/nextest.toml") }} --no-tests=warn
+    cargo hack {{ crates }} {{ hidden }} {{ each }} test --doc
+    cargo hack {{ crates }} {{ hidden }} {{ each }} test --benches

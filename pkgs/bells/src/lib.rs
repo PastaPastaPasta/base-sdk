@@ -21,3 +21,23 @@ pub mod util;
 pub mod __private {
   pub use group;
 }
+
+cfg_if::cfg_if! {
+  if #[cfg(feature = "__k24")] {
+    mod field;
+    mod macros;
+    mod params;
+    /// The seal of the traits only this crate implements.
+    mod sealed {
+      /// The sealing marker.
+      pub trait Sealed {}
+    }
+    #[cfg(all(test, feature = "p509"))]
+    mod tests;
+
+    #[cfg(feature = "p509")]
+    pub mod p509;
+
+    pub use params::Bls24Params;
+  }
+}
