@@ -141,6 +141,10 @@ pub trait Bls24Params:
 
   /// `H` of KeyGen.
   type KeyHash: Digest + BlockSizeUser + Clone + EagerHash;
+
+  /// Overwrites as much stack below the caller as a secret operation of the
+  /// curve uses, at best effort.
+  fn wipe_stack();
 }
 
 /// Returns the non-adjacent form of `value`, least significant digit first.

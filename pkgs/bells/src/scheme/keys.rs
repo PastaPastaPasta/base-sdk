@@ -30,6 +30,20 @@ use core::fmt::{Debug, Formatter, Result as FmtResult};
 ///   > algorithm that is compatible with version 4 of this document.
 const KEYGEN_SALT: &[u8] = b"BLS-SIG-KEYGEN-SALT-";
 
+/// Runs a secret operation in a frame below the caller's, then overwrites the
+/// stack of the curve's secret operations.
+fn wiped<P: Bls24Params, T>(operation: impl FnOnce() -> T) -> T {
+  let out = in_own_frame(operation);
+  P::wipe_stack();
+  out
+}
+
+/// Runs `operation` in a frame of its own.
+#[inline(never)]
+fn in_own_frame<T>(operation: impl FnOnce() -> T) -> T {
+  operation()
+}
+
 /// A secret key of the proof-of-possession scheme. The scalar is nonzero.
 ///
 /// # References
@@ -50,6 +64,11 @@ impl<P: Bls24Params> SecretKey<P> {
   ///
   /// - Section 2.3, "KeyGen", draft-irtf-cfrg-bls-signature-07 <https://datatracker.ietf.org/doc/draft-irtf-cfrg-bls-signature/07/>
   pub fn key_gen(ikm: &[u8], salt: Option<&[u8]>, key_info: &[u8]) -> Result<Self, Error> {
+    wiped::<P, _>(|| Self::derive(ikm, salt, key_info))
+  }
+
+  /// KeyGen, leaving its stack as it is.
+  fn derive(ikm: &[u8], salt: Option<&[u8]>, key_info: &[u8]) -> Result<Self, Error> {
     if ikm.len() < 32 {
       return Err(Error::KeyMaterialTooShort);
     }
@@ -105,18 +124,18 @@ impl<P: Bls24Params> SecretKey<P> {
 
   /// SkToPk.
   pub fn public_key(&self) -> PublicKey<P> {
-    PublicKey(G2::base_point().times(&self.0))
+    wiped::<P, _>(|| PublicKey(G2::base_point().times(&self.0)))
   }
 
   /// Sign, CoreSign under the tag of signatures.
   pub fn sign(&self, message: &[u8]) -> Signature<P> {
-    Signature(core_sign::<P>(&self.0, message, P::SIG_DST))
+    wiped::<P, _>(|| Signature(core_sign::<P>(&self.0, message, P::SIG_DST)))
   }
 
   /// PopProve.
   pub fn prove_possession(&self) -> Signature<P> {
     let pk = self.public_key().to_bytes();
-    Signature(core_sign::<P>(&self.0, pk.as_ref(), P::POP_DST))
+    wiped::<P, _>(|| Signature(core_sign::<P>(&self.0, pk.as_ref(), P::POP_DST)))
   }
 }
 

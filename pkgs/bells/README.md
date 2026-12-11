@@ -49,6 +49,7 @@ maps, of the subgroup checks and of the map to the curve are computed from the d
 | Identity | Decodes. KeyValidate refuses it as a key of Verify, PopVerify and AggregateVerify, and as the sum of the keys of FastAggregateVerify | Section 5.6.2 of [draft-irtf-cfrg-pairing-friendly-curves-16][pfc], sections 2.5 and 3.3.4 of [draft-irtf-cfrg-bls-signature-07][bls] |
 | Zero scalar | `Fr` reads it, `SecretKey` refuses it | Section 5.6.3 of [draft-irtf-cfrg-pairing-friendly-curves-16][pfc], `1 <= SK < r` of section 2.3 of [draft-irtf-cfrg-bls-signature-07][bls] |
 | Threshold | `Signature::recover`, `PublicKey::derive_share` | Outside [draft-irtf-cfrg-bls-signature-07][bls]. Refuses fewer than two shares, zero or repeated ids, and inputs or results at infinity |
+| Stack | KeyGen, SkToPk, Sign and PopProve run in a frame of their own, then `zeroize_stack` overwrites the stack of the curve's secret operations | Best effort, as `#[inline(never)]` is a hint. It covers the padded key block and `T(i)` that `hkdf` and `hmac` leave in KeyGen, which stay issues of those crates |
 
 ## BLS24-509
 
@@ -61,6 +62,7 @@ maps, of the subgroup checks and of the map to the curve are computed from the d
 | Ciphersuite | `BLS24509G1_XMD:SHA-384_SVDW_RO_`, `k = 192`, `L = 88` | |
 | `H` of KeyGen | SHA-512, `L = 77` | |
 | Sizes | Signature 64 <br> Public key 256 <br> Secret key 52 | Bytes |
+| Stack wiped | 64 KiB | The secret operations take at most 25 KiB of stack in release builds and 50 KiB in debug |
 
 ## License
 
