@@ -1,0 +1,203 @@
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
+
+//! Secret and public keys of the BLS signature scheme.
+
+use crate::error::Error;
+use crate::group::G2;
+use crate::params::{Bls24Params, ScalarField};
+use crate::prelude::*;
+
+use ff::{Field, PrimeField};
+use hkdf::Hkdf;
+use subtle::{Choice, ConstantTimeEq};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
+
+use core::fmt::{Debug, Formatter, Result as FmtResult};
+
+/// The string whose hash is the default salt of KeyGen.
+///
+/// # References
+///
+/// - Section 2.3, "KeyGen", draft-irtf-cfrg-bls-signature-07 <https://datatracker.ietf.org/doc/draft-irtf-cfrg-bls-signature/07/>
+///
+///   > Setting salt to the value H("BLS-SIG-KEYGEN-SALT-") (i.e., the hash
+///   > of an ASCII string comprising 20 octets) results in a KeyGen
+///   > algorithm that is compatible with version 4 of this document.
+const KEYGEN_SALT: &[u8] = b"BLS-SIG-KEYGEN-SALT-";
+
+/// A secret key of the proof-of-possession scheme. The scalar is nonzero.
+///
+/// # References
+///
+/// - Section 3.3, "Proof of possession", draft-irtf-cfrg-bls-signature-07 <https://datatracker.ietf.org/doc/draft-irtf-cfrg-bls-signature/07/>
+#[derive(Clone)]
+pub struct SecretKey<P: Bls24Params>(pub(crate) P::Fr);
+
+impl<P: Bls24Params> SecretKey<P> {
+  /// KeyGen, from at least 32 bytes of secret `ikm` that is infeasible to
+  /// guess. A `salt` of none is `H("BLS-SIG-KEYGEN-SALT-")`.
+  ///
+  /// # Errors
+  ///
+  /// Returns `KeyMaterialTooShort` for fewer than 32 bytes of `ikm`.
+  ///
+  /// # References
+  ///
+  /// - Section 2.3, "KeyGen", draft-irtf-cfrg-bls-signature-07 <https://datatracker.ietf.org/doc/draft-irtf-cfrg-bls-signature/07/>
+  pub fn key_gen(ikm: &[u8], salt: Option<&[u8]>, key_info: &[u8]) -> Result<Self, Error> {
+    if ikm.len() < 32 {
+      return Err(Error::KeyMaterialTooShort);
+    }
+    let len = (3 * P::Fr::NUM_BITS as usize).div_ceil(16);
+    let mut salt = match salt {
+      Some(salt) => salt.to_vec(),
+      None => <P::KeyHash as digest::Digest>::digest(KEYGEN_SALT).to_vec(),
+    };
+    let mut input = Zeroizing::new(Vec::with_capacity(ikm.len() + 1));
+    input.extend_from_slice(ikm);
+    input.push(0);
+    let mut info = Vec::with_capacity(key_info.len() + 2);
+    info.extend_from_slice(key_info);
+    info.extend_from_slice(&(len as u16).to_be_bytes());
+    let mut okm = Zeroizing::new(vec![0u8; len]);
+    let mut key = Self(P::Fr::ZERO);
+    // Each round takes the hash of the salt of the round before.
+    while bool::from(key.0.is_zero()) {
+      Hkdf::<P::KeyHash>::new(Some(&salt), &input)
+        .expand(&info, &mut okm)
+        .map_err(|_| Error::InvalidSecretKey)?;
+      key.0 = P::Fr::from_be_bytes_reduced(&okm);
+      salt = <P::KeyHash as digest::Digest>::digest(&salt).to_vec();
+    }
+    Ok(key)
+  }
+
+  /// Reads the big-endian encoding of a scalar.
+  ///
+  /// # Errors
+  ///
+  /// Returns `InvalidSecretKey` for zero, a number not below `r` or a wrong
+  /// length.
+  pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+    let mut repr = <P::Fr as PrimeField>::Repr::default();
+    if bytes.len() != repr.as_ref().len() {
+      return Err(Error::InvalidSecretKey);
+    }
+    repr.as_mut().copy_from_slice(bytes);
+    let key = Self(P::Fr::from_repr(repr).unwrap_or(P::Fr::ZERO));
+    repr.as_mut().zeroize();
+    if bool::from(key.0.is_zero()) {
+      Err(Error::InvalidSecretKey)
+    } else {
+      Ok(key)
+    }
+  }
+
+  /// Writes the big-endian encoding of the scalar.
+  pub fn to_bytes(&self) -> Zeroizing<<P::Fr as PrimeField>::Repr> {
+    Zeroizing::new(self.0.to_repr())
+  }
+
+  /// SkToPk.
+  pub fn public_key(&self) -> PublicKey<P> {
+    PublicKey(G2::base_point().times(&self.0))
+  }
+}
+
+impl<P: Bls24Params> Debug for SecretKey<P> {
+  fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+    f.write_str("SecretKey(..)")
+  }
+}
+
+impl<P: Bls24Params> ConstantTimeEq for SecretKey<P> {
+  fn ct_eq(&self, other: &Self) -> Choice {
+    self.0.ct_eq(&other.0)
+  }
+}
+
+impl<P: Bls24Params> PartialEq for SecretKey<P> {
+  fn eq(&self, other: &Self) -> bool {
+    self.ct_eq(other).into()
+  }
+}
+
+impl<P: Bls24Params> Eq for SecretKey<P> {}
+
+impl<P: Bls24Params> Drop for SecretKey<P> {
+  fn drop(&mut self) {
+    self.0.zeroize();
+  }
+}
+
+impl<P: Bls24Params> ZeroizeOnDrop for SecretKey<P> {}
+
+/// A public key, a point of G2 or the point at infinity.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct PublicKey<P: Bls24Params>(pub(crate) G2<P>);
+
+impl<P: Bls24Params> PublicKey<P> {
+  /// `pubkey_to_point`, which admits the point at infinity.
+  ///
+  /// # Errors
+  ///
+  /// Returns the errors of [`G2::decode`].
+  pub fn from_bytes(bytes: &P::G2Repr) -> Result<Self, Error> {
+    G2::decode(bytes).map(Self)
+  }
+
+  /// Writes the compressed point.
+  pub fn to_bytes(&self) -> P::G2Repr {
+    self.0.encode()
+  }
+
+  /// The point of G2.
+  pub fn as_point(&self) -> &G2<P> {
+    &self.0
+  }
+}
+
+#[cfg(all(test, feature = "p509"))]
+#[expect(clippy::unwrap_used, reason = "test code")]
+mod tests {
+  use super::*;
+  use crate::tests::{key, order_be, per_curve};
+
+  /// KeyGen, the encoding of secret keys and SkToPk.
+  fn assert_secret_keys<P: Bls24Params>() {
+    assert_eq!(
+      SecretKey::<P>::key_gen(&[1; 31], None, b"").err(),
+      Some(Error::KeyMaterialTooShort)
+    );
+    let sk = key::<P>(1);
+    assert_ne!(sk, key::<P>(2));
+    assert_ne!(sk, SecretKey::key_gen(&[1; 32], None, b"info").unwrap());
+    let default = <P::KeyHash as digest::Digest>::digest(KEYGEN_SALT);
+    assert_eq!(SecretKey::key_gen(&[1; 32], Some(&default), b"").unwrap(), sk);
+    assert_ne!(SecretKey::key_gen(&[1; 32], Some(KEYGEN_SALT), b"").unwrap(), sk);
+    assert_eq!(alloc::format!("{sk:?}"), "SecretKey(..)");
+
+    let bytes = sk.to_bytes();
+    assert_eq!(bytes.as_ref().len(), order_be::<P>().len());
+    assert_eq!(SecretKey::<P>::from_bytes(bytes.as_ref()).unwrap(), sk);
+    let r = order_be::<P>();
+    let mut below = r.clone();
+    *below.last_mut().unwrap() -= 1;
+    assert_eq!(SecretKey::<P>::from_bytes(&below).unwrap().0, -P::Fr::ONE);
+    for refused in [
+      r.clone(),
+      vec![0; r.len()],
+      below[1..].to_vec(),
+      [&below[..], &[0]].concat(),
+    ] {
+      let refusal = SecretKey::<P>::from_bytes(&refused).err();
+      assert_eq!(refusal, Some(Error::InvalidSecretKey), "{refused:x?}");
+    }
+  }
+
+  per_curve!(secret_keys, assert_secret_keys);
+}

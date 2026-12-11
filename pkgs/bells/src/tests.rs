@@ -12,6 +12,7 @@ use crate::field::{Element, SignedField};
 use crate::group::G2Curve;
 use crate::params::{BaseField, Bls24Params};
 use crate::prelude::*;
+use crate::scheme::SecretKey;
 use crate::tower::Fp4;
 
 use crypto_bigint::U4096;
@@ -30,6 +31,11 @@ macro_rules! per_curve {
 }
 
 pub(crate) use per_curve;
+
+/// A secret key that depends on `seed` alone.
+pub(crate) fn key<P: Bls24Params>(seed: u8) -> SecretKey<P> {
+  SecretKey::key_gen(&[seed; 32], None, b"").unwrap()
+}
 
 /// The element of the base field of a small number.
 pub(crate) fn small<P: Bls24Params>(value: u64) -> P::Fp {

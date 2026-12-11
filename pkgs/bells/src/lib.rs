@@ -37,11 +37,13 @@ cfg_if::cfg_if! {
       pub trait Sealed {}
     }
     #[cfg(all(test, feature = "p509"))]
+    #[expect(clippy::unwrap_used, reason = "test code")]
     mod tests;
     mod tower;
 
     #[cfg(feature = "p509")]
     pub mod p509;
+    pub mod scheme;
 
     pub use error::Error;
     pub use group::{Point, G1, G2};

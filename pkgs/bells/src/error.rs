@@ -18,6 +18,12 @@ pub enum Error {
   /// the metadata bits are a combination no encoding has
   #[error("invalid metadata bits")]
   InvalidMetadata,
+  /// a secret key is zero or not below the group order
+  #[error("secret key zero or not below the group order")]
+  InvalidSecretKey,
+  /// input keying material is shorter than 32 bytes
+  #[error("input keying material shorter than 32 bytes")]
+  KeyMaterialTooShort,
   /// the compression bit is clear
   #[error("compression bit clear")]
   NotCompressed,

@@ -9,6 +9,8 @@
 use crate::field::SignedField;
 use crate::prelude::*;
 
+use digest::block_api::{BlockSizeUser, EagerHash};
+use digest::Digest;
 use ff::PrimeField;
 use subtle::{Choice, CtOption};
 use zeroize::Zeroize;
@@ -71,7 +73,8 @@ pub trait Repr: Copy + Default + Send + Sync + 'static + AsRef<[u8]> + AsMut<[u8
 
 impl<T: Copy + Default + Send + Sync + 'static + AsRef<[u8]> + AsMut<[u8]> + Debug + Eq> Repr for T {}
 
-/// The definition of one BLS24 curve, by its seed, `b`, twist and generators.
+/// The definition of one BLS24 curve, by its seed, `b`, twist, generators and
+/// the hash of KeyGen.
 ///
 /// The seed `x0` gives the group order `r = x0^8 - x0^4 + 1` and the prime
 /// `p = (x0 - 1)^2 r / 3 + x0`, which is `3 mod 4`.
@@ -104,6 +107,9 @@ pub trait Bls24Params:
   /// The generator of G2, the cofactor times the point of the least integer
   /// abscissa. Each coordinate is four coefficients.
   const G2_GENERATOR: [[Self::Fp; 4]; 2];
+
+  /// `H` of KeyGen.
+  type KeyHash: Digest + BlockSizeUser + Clone + EagerHash;
 }
 
 /// Returns the non-adjacent form of `value`, least significant digit first.

@@ -21,13 +21,13 @@ pub type Fr = field::Fr<Params, { U448::LIMBS }, FR_SIZE>;
 /// Bytes of an element of the base field.
 pub const FP_SIZE: usize = Fp::BYTES;
 
-/// Bytes of a scalar.
+/// Bytes of a scalar, and of a secret key.
 pub const FR_SIZE: usize = 52;
 
 /// Bytes of a compressed point of G1.
 pub const G1_SIZE: usize = FP_SIZE;
 
-/// Bytes of a compressed point of G2.
+/// Bytes of a compressed point of G2, and of a public key.
 pub const G2_SIZE: usize = 4 * FP_SIZE;
 
 /// `p`, big-endian.
@@ -98,6 +98,8 @@ impl Bls24Params for Params {
     Fp::from_be_hex("06ed0ec4a37bb33e3f404cca5bc93ba0b9ae66357692a40b396ad84023f6d0244a000978e5f4f4c8b5cf43961466ba245b4ed05c6f61a6720780929174abf85a"),
     Fp::from_be_hex("05f972beae3500743c88ded72b744ef5df15e4c28a008f896251220977348789bcb8cd7a867094dff1cf084a41197d3e144237174c32b167a48c2e0b453cc933"),
   ]];
+
+  type KeyHash = sha2::Sha512;
 }
 
 /// A point of G1 of BLS24-509.
@@ -106,3 +108,9 @@ pub type B24509G1 = crate::group::G1<Params>;
 pub type B24509G2 = crate::group::G2<Params>;
 /// A scalar of BLS24-509.
 pub type B24509Scalar = Fr;
+/// A BLS24-509 secret key.
+pub type B24509SecretKey = crate::scheme::SecretKey<Params>;
+/// A BLS24-509 public key, a point of G2.
+pub type B24509PublicKey = crate::scheme::PublicKey<Params>;
+/// The bytes of a BLS24-509 public key.
+pub type B24509PkBytes = <Params as Bls24Params>::G2Repr;
