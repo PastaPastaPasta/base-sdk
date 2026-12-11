@@ -24,7 +24,11 @@ pub mod __private {
 
 cfg_if::cfg_if! {
   if #[cfg(feature = "__k24")] {
+    mod curve;
+    mod encoding;
+    mod error;
     mod field;
+    mod group;
     mod macros;
     mod params;
     /// The seal of the traits only this crate implements.
@@ -34,10 +38,13 @@ cfg_if::cfg_if! {
     }
     #[cfg(all(test, feature = "p509"))]
     mod tests;
+    mod tower;
 
     #[cfg(feature = "p509")]
     pub mod p509;
 
-    pub use params::Bls24Params;
+    pub use error::Error;
+    pub use group::{Point, G1, G2};
+    pub use params::{Bls24Params, Twist};
   }
 }

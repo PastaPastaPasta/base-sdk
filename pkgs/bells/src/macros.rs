@@ -6,6 +6,53 @@
 
 //! Macros that implement operators and traits on the fields and groups.
 
+/// Implements the coefficient-wise operators and constant-time traits of a
+/// struct of field elements.
+macro_rules! impl_coefficient_ops {
+  ([$($gen:tt)*] $ty:ty { $($c:ident),+ }) => {
+    impl<$($gen)*> ::core::ops::Add for $ty {
+      type Output = Self;
+
+      fn add(self, rhs: Self) -> Self {
+        Self { $($c: self.$c + rhs.$c),+ }
+      }
+    }
+
+    impl<$($gen)*> ::core::ops::Sub for $ty {
+      type Output = Self;
+
+      fn sub(self, rhs: Self) -> Self {
+        Self { $($c: self.$c - rhs.$c),+ }
+      }
+    }
+
+    impl<$($gen)*> ::core::ops::Neg for $ty {
+      type Output = Self;
+
+      fn neg(self) -> Self {
+        Self { $($c: -self.$c),+ }
+      }
+    }
+
+    impl<$($gen)*> ConstantTimeEq for $ty {
+      fn ct_eq(&self, other: &Self) -> Choice {
+        $(self.$c.ct_eq(&other.$c))&+
+      }
+    }
+
+    $crate::macros::impl_coefficient_ops!(@select [$($gen)*] $ty { $($c),+ });
+  };
+  (@select [$($gen:tt)*] $ty:ty { $($c:ident),+ }) => {
+    impl<$($gen)*> ConditionallySelectable for $ty {
+      fn conditional_select(a: &Self, b: &Self, choice: Choice) -> Self {
+        Self { $($c: ConditionallySelectable::conditional_select(&a.$c, &b.$c, choice)),+ }
+      }
+    }
+  };
+}
+
+pub(crate) use impl_coefficient_ops;
+
 /// Implements the operators and constant-time traits of a field element that
 /// wraps a Montgomery form.
 macro_rules! impl_monty_ops {

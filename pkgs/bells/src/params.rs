@@ -7,6 +7,7 @@
 //! Parameters of a BLS24 curve.
 
 use crate::field::SignedField;
+use crate::prelude::*;
 
 use ff::PrimeField;
 use subtle::{Choice, CtOption};
@@ -14,10 +15,36 @@ use zeroize::Zeroize;
 
 use core::fmt::Debug;
 
-/// The base field of a curve.
+/// The sextic twist that carries G2, over `Fp4 = Fp2[v] / (v^2 - (1 + u))`.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum Twist {
+  /// The divisive twist `y^2 = x^3 + b / v`.
+  D,
+  /// The multiplicative twist `y^2 = x^3 + b v`.
+  M,
+}
+
+/// The base field of a curve, with the constants that follow from the seed,
+/// `b` and the twist of the curve.
 pub trait BaseField: SignedField {
   /// Bits of the modulus, `ceil(log2(p))`.
   const BITS: usize;
+
+  /// `b` of `y^2 = x^3 + b`.
+  const B: Self;
+
+  /// `b` of the twist, as the coefficients of `(c0 + c1 u) + (c2 + c3 u) v`.
+  const TWIST_B: [Self; 4];
+
+  /// The cube root of unity for which `(BETA * x, y)` is `-x0^4` times
+  /// `(x, y)` on G1.
+  const BETA: Self;
+
+  /// `v^(p - 1)`, an element of `Fp2`.
+  const FROBENIUS_V: [Self; 2];
+
+  /// `w^(p - 1) / v`, an element of `Fp2`.
+  const FROBENIUS_W: [Self; 2];
 
   /// Returns the number big-endian `bytes` are, modulo the modulus.
   fn from_be_bytes_reduced(bytes: &[u8]) -> Self;
@@ -39,7 +66,12 @@ pub trait ScalarField: PrimeField<Repr: Zeroize> + Zeroize {
   fn from_be_bytes_reduced(bytes: &[u8]) -> Self;
 }
 
-/// The definition of one BLS24 curve, by its seed.
+/// A fixed-size byte encoding usable as an `ff` or `group` representation.
+pub trait Repr: Copy + Default + Send + Sync + 'static + AsRef<[u8]> + AsMut<[u8]> + Debug + Eq {}
+
+impl<T: Copy + Default + Send + Sync + 'static + AsRef<[u8]> + AsMut<[u8]> + Debug + Eq> Repr for T {}
+
+/// The definition of one BLS24 curve, by its seed, `b`, twist and generators.
 ///
 /// The seed `x0` gives the group order `r = x0^8 - x0^4 + 1` and the prime
 /// `p = (x0 - 1)^2 r / 3 + x0`, which is `3 mod 4`.
@@ -50,9 +82,64 @@ pub trait Bls24Params:
   type Fp: BaseField;
   /// The scalar field, of the group order `r`.
   type Fr: ScalarField;
+  /// The compressed encoding of a point of G1.
+  type G1Repr: Repr;
+  /// The compressed encoding of a point of G2.
+  type G2Repr: Repr;
 
   /// The seed `x0`.
   const SEED: i64;
   /// A generator of the multiplicative group of the scalar field.
   const SCALAR_GENERATOR: u32;
+
+  /// The twist that carries G2.
+  const TWIST: Twist;
+
+  /// `b` of `y^2 = x^3 + b`.
+  const B: i64;
+
+  /// The generator of G1, the cofactor times the point of the least integer
+  /// abscissa.
+  const G1_GENERATOR: [Self::Fp; 2];
+  /// The generator of G2, the cofactor times the point of the least integer
+  /// abscissa. Each coordinate is four coefficients.
+  const G2_GENERATOR: [[Self::Fp; 4]; 2];
+}
+
+/// Returns the non-adjacent form of `value`, least significant digit first.
+pub(crate) fn naf(mut value: u64) -> Vec<i8> {
+  let mut digits = Vec::with_capacity(65);
+  while value != 0 {
+    let digit = if value & 1 == 1 { 2 - (value % 4) as i8 } else { 0 };
+    digits.push(digit);
+    // Halving first keeps the carry of a negative digit within `u64`.
+    value = (value >> 1) + u64::from(digit == -1);
+  }
+  digits
+}
+
+#[cfg(all(test, feature = "p509"))]
+mod tests {
+  use super::*;
+  use crate::tests::TestRng;
+
+  use rand_core::Rng;
+  use rstest::rstest;
+
+  /// The digits weigh to the value with no two neighbours set, up to both
+  /// ends of `u64`.
+  #[rstest]
+  fn naf_digits_weigh_to_the_value() {
+    let mut rng = TestRng(1);
+    let edges = [0, 1, 3, u64::MAX - 1, u64::MAX];
+    for value in edges.into_iter().chain((0..256).map(|_| rng.next_u64())) {
+      let digits = naf(value);
+      let weight = digits
+        .iter()
+        .rev()
+        .fold(0i128, |sum, digit| 2 * sum + i128::from(*digit));
+      assert_eq!(weight, i128::from(value));
+      assert!(digits.windows(2).all(|pair| pair[0] == 0 || pair[1] == 0), "{value:#x}");
+    }
+  }
 }

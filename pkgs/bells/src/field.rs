@@ -6,11 +6,11 @@
 
 //! Prime fields and quadratic extensions of a BLS24 curve.
 
-use crate::macros::impl_monty_ops;
-use crate::params::{BaseField, Bls24Params, ScalarField};
+use crate::macros::{impl_coefficient_ops, impl_monty_ops};
+use crate::params::{BaseField, Bls24Params, ScalarField, Twist};
 
 use crypto_bigint::modular::{ConstMontyForm, ConstMontyParams, ConstPrimeMontyParams, FixedMontyParams, PrimeParams};
-use crypto_bigint::Uint;
+use crypto_bigint::{Limb, NonZero, Uint};
 use ff::{Field, PrimeField};
 use rand_core::TryRng;
 use subtle::{Choice, ConditionallySelectable, ConstantTimeEq, ConstantTimeGreater, CtOption};
@@ -99,6 +99,121 @@ pub trait SignedField: Element {
 
   /// `sign_GF_p` over the coefficients of the element.
   fn is_larger_than_negative(&self) -> Choice;
+}
+
+/// Names the base field and the non-residue of a quadratic extension.
+pub trait QuadraticConfig: 'static + Copy + Debug + Default + Eq + Hash + Send + Sync {
+  /// The field the extension is built over.
+  type Base: Element;
+
+  /// Returns `a` times the element whose square root the extension adjoins.
+  fn mul_by_non_residue(a: Self::Base) -> Self::Base;
+}
+
+/// The element `c0 + c1 * j` of a quadratic extension, where `j^2` is the
+/// non-residue.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub struct Quadratic<C: QuadraticConfig> {
+  pub(crate) c0: C::Base,
+  pub(crate) c1: C::Base,
+}
+
+impl<C: QuadraticConfig> Quadratic<C> {
+  pub(crate) const fn new(c0: C::Base, c1: C::Base) -> Self {
+    Self { c0, c1 }
+  }
+
+  /// Returns `c0 - c1 * j`.
+  pub(crate) fn conjugate(&self) -> Self {
+    Self::new(self.c0, -self.c1)
+  }
+
+  /// Returns `c0^2 - c1^2 * j^2`.
+  fn norm(&self) -> C::Base {
+    self.c0.square() - C::mul_by_non_residue(self.c1.square())
+  }
+}
+
+impl_coefficient_ops!([C: QuadraticConfig] Quadratic<C> { c0, c1 });
+
+impl<C: QuadraticConfig> ops::Mul for Quadratic<C> {
+  type Output = Self;
+
+  fn mul(self, rhs: Self) -> Self {
+    let low = self.c0 * rhs.c0;
+    let high = self.c1 * rhs.c1;
+    let cross = (self.c0 + self.c1) * (rhs.c0 + rhs.c1) - low - high;
+    Self::new(low + C::mul_by_non_residue(high), cross)
+  }
+}
+
+impl<C: QuadraticConfig> Element for Quadratic<C> {
+  const ZERO: Self = Self::new(C::Base::ZERO, C::Base::ZERO);
+  const ONE: Self = Self::new(C::Base::ONE, C::Base::ZERO);
+
+  fn invert(&self) -> CtOption<Self> {
+    self
+      .norm()
+      .invert()
+      .map(|norm_inverse| Self::new(self.c0 * norm_inverse, -(self.c1 * norm_inverse)))
+  }
+
+  fn square(&self) -> Self {
+    let product = self.c0 * self.c1;
+    let c0 =
+      (self.c0 + self.c1) * (self.c0 + C::mul_by_non_residue(self.c1)) - product - C::mul_by_non_residue(product);
+    Self::new(c0, product.double())
+  }
+}
+
+impl<C: QuadraticConfig> SignedField for Quadratic<C>
+where
+  C::Base: SignedField,
+{
+  const BYTES: usize = 2 * C::Base::BYTES;
+  const ONE_HALF: Self = Self::new(C::Base::ONE_HALF, C::Base::ZERO);
+
+  fn from_be_bytes(bytes: &[u8]) -> CtOption<Self> {
+    let (high, low) = bytes.split_at(bytes.len() / 2);
+    C::Base::from_be_bytes(low).and_then(|c0| C::Base::from_be_bytes(high).map(|c1| Self::new(c0, c1)))
+  }
+
+  fn write_be_bytes(&self, out: &mut [u8]) {
+    let (high, low) = out.split_at_mut(C::Base::BYTES);
+    self.c1.write_be_bytes(high);
+    self.c0.write_be_bytes(low);
+  }
+
+  /// The root by the norm and square roots in the base field.
+  fn sqrt_vartime(&self) -> Option<Self> {
+    let (a0, a1) = (self.c0, self.c1);
+    if bool::from(a1.is_zero()) {
+      if let Some(root) = a0.sqrt_vartime() {
+        return Some(Self::new(root, C::Base::ZERO));
+      }
+      let non_residue_inverse = Option::<C::Base>::from(C::mul_by_non_residue(C::Base::ONE).invert())?;
+      return (a0 * non_residue_inverse)
+        .sqrt_vartime()
+        .map(|root| Self::new(C::Base::ZERO, root));
+    }
+    let s = self.norm().sqrt_vartime()?;
+    [(a0 + s) * C::Base::ONE_HALF, (a0 - s) * C::Base::ONE_HALF]
+      .into_iter()
+      .find_map(|candidate| {
+        let x = candidate.sqrt_vartime()?;
+        let inverse = Option::<C::Base>::from(x.double().invert())?;
+        let root = Self::new(x, a1 * inverse);
+        (root.square() == *self).then_some(root)
+      })
+  }
+
+  fn is_larger_than_negative(&self) -> Choice {
+    Choice::conditional_select(
+      &self.c1.is_larger_than_negative(),
+      &self.c0.is_larger_than_negative(),
+      self.c1.is_zero(),
+    )
+  }
 }
 
 /// Returns the number big-endian `bytes` are, none when it reaches the
@@ -226,8 +341,41 @@ impl<P: Bls24Params, const L: usize> Fp<P, L> {
   /// `(p + 1) / 4`
   const SQRT_EXPONENT: Uint<L> = Self::MODULUS.shr_vartime(2).wrapping_add(&Uint::ONE);
 
+  /// Returns the element of a number below `p`, given as `16 * L` hex digits.
+  pub(crate) const fn from_be_hex(hex: &str) -> Self {
+    Self(ConstMontyForm::new(&Uint::from_be_hex(hex)))
+  }
+
   pub(crate) const fn to_uint(self) -> Uint<L> {
     self.0.retrieve()
+  }
+
+  /// Returns a small number in Montgomery form.
+  const fn monty(value: i64) -> ConstMontyForm<Prime<P>, L> {
+    let magnitude = ConstMontyForm::new(&Uint::from_u64(value.unsigned_abs()));
+    if value < 0 {
+      magnitude.neg()
+    } else {
+      magnitude
+    }
+  }
+
+  /// Returns `(1 + u)^exp` as the coefficients of `c0 + c1 u`. As
+  /// `(1 + u)^2 = 2 u`, the power is `(2 u)^(exp / 2)` times `1` or `1 + u`.
+  const fn pow_of_one_plus_u(exp: &Uint<L>) -> [Self; 2] {
+    let (halved, zero) = (exp.shr_vartime(1), ConstMontyForm::ZERO);
+    let scale = Self::monty(2).pow_vartime(&halved);
+    let [c0, c1] = match halved.as_words()[0] % 4 {
+      0 => [scale, zero],
+      1 => [zero, scale],
+      2 => [scale.neg(), zero],
+      _ => [zero, scale.neg()],
+    };
+    if exp.as_words()[0] % 2 == 1 {
+      [Self(c0.sub(&c1)), Self(c0.add(&c1))]
+    } else {
+      [Self(c0), Self(c1)]
+    }
   }
 }
 
@@ -289,6 +437,42 @@ impl<P: Bls24Params, const L: usize> SignedField for Fp<P, L> {
 
 impl<P: Bls24Params, const L: usize> BaseField for Fp<P, L> {
   const BITS: usize = Self::MODULUS.bit_width_vartime() as usize;
+
+  const B: Self = Self(Self::monty(P::B));
+
+  const TWIST_B: [Self; 4] = {
+    let half = Self(Self::B.0.div_by_2());
+    match P::TWIST {
+      // `1 / v` is `(1 - u) v / 2`.
+      Twist::D => [Self::ZERO, Self::ZERO, half, Self(half.0.neg())],
+      Twist::M => [Self::ZERO, Self::ZERO, Self::B, Self::ZERO],
+    }
+  };
+
+  /// `(t / f - 1) / 2`, for the trace `t = x0 + 1` and the `f` of
+  /// `4 p = t^2 + 3 f^2`.
+  ///
+  /// # References
+  ///
+  /// - Equation 1, "Attractive Subfamilies of BLS Curves for Implementing
+  ///   High-Security Pairings", IACR ePrint 2011/465
+  ///   <https://eprint.iacr.org/2011/465>
+  const BETA: Self = {
+    let (one, x0) = (ConstMontyForm::ONE, Self::monty(P::SEED));
+    let three_f = x0.sub(&one).mul(&x0.square().square().double().sub(&one));
+    let f_inverse = Self::monty(3).mul(&three_f.invert().expect_copied("f is nonzero"));
+    Self(x0.add(&one).mul(&f_inverse).sub(&one).div_by_2())
+  };
+
+  /// `(1 + u)^((p - 1) / 2)`
+  const FROBENIUS_V: [Self; 2] = Self::pow_of_one_plus_u(&Self::HALF);
+
+  /// `(1 + u)^((p - 7) / 12)`, as `w^6 = v` and `p` is `7 mod 12`.
+  const FROBENIUS_W: [Self; 2] = {
+    let (quotient, remainder) = Self::MODULUS.div_rem_limb(NonZero::<Limb>::new_unwrap(Limb(12)));
+    assert!(remainder.0 == 7, "the prime is 7 mod 12");
+    Self::pow_of_one_plus_u(&quotient)
+  };
 
   fn from_be_bytes_reduced(bytes: &[u8]) -> Self {
     Self(reduce_be(bytes, Self::BYTES))
@@ -537,7 +721,8 @@ mod tests {
   use super::*;
   use crate::params::Bls24Params;
   use crate::prelude::*;
-  use crate::tests::{modulus_be, order_be, per_curve, sample_fp, small, Fnv, TestRng};
+  use crate::tests::{be_words, modulus_be, order_be, per_curve, sample_fp, sample_fp4, small, Fnv, TestRng};
+  use crate::tower::{Fp2, Fp4};
 
   use rand_core::Rng;
 
@@ -548,15 +733,27 @@ mod tests {
       assert!(root == a || root == -a);
       assert!(bool::from((-a.square()).sqrt().is_none()));
     }
+    let a = sample_fp::<P>(1)[0];
+    for base in [a.square(), -a.square()] {
+      let lifted = Fp2::<P>::new(base, P::Fp::ZERO);
+      assert_eq!(lifted.sqrt_vartime().unwrap().square(), lifted);
+    }
+    let b = sample_fp4::<P>(1)[0].c0;
+    for base in [b.square(), (Fp2::ONE + Fp2::new(P::Fp::ZERO, P::Fp::ONE)) * b.square()] {
+      let lifted = Fp4::<P>::new(base, Fp2::ZERO);
+      assert_eq!(lifted.sqrt_vartime().unwrap().square(), lifted);
+    }
+    assert_eq!(Fp4::<P>::ZERO.sqrt_vartime().unwrap(), Fp4::ZERO);
   }
 
   per_curve!(square_roots, assert_square_roots);
 
   /// The derivations of the constants follow their rules at run time. `p` and
-  /// `r` follow the family for seeds of either sign.
+  /// `r` follow the family for seeds of either sign, and the powers of `1 + u`
+  /// follow exponentiation.
   #[rstest::rstest]
   fn derivations() {
-    use crate::p509::{Fr, Params, FR_SIZE};
+    use crate::p509::{Fp as F, Fr, Params, FR_SIZE};
     use crate::tests::wide;
 
     use crypto_bigint::{U4096, U448, U512};
@@ -580,6 +777,16 @@ mod tests {
       be_bytes::<FR_SIZE, { U448::LIMBS }>(&Fr::ORDER).as_slice(),
       order_be::<Params>()
     );
+    let mut below = modulus_be::<Params>();
+    *below.last_mut().unwrap() -= 1;
+    let hex: String = below.iter().map(|byte| alloc::format!("{byte:02x}")).collect();
+    assert_eq!(F::from_be_hex(&hex), -F::ONE);
+
+    let one_plus_u = Fp2::<Params>::new(F::ONE, F::ONE);
+    for exp in 0..16 {
+      let [c0, c1] = F::pow_of_one_plus_u(&Uint::from_u64(exp));
+      assert_eq!(Fp2::new(c0, c1), one_plus_u.pow_vartime(&[exp]), "{exp}");
+    }
   }
 
   /// `sign_GF_p` and its extension by the highest coefficient that is not zero,
@@ -589,6 +796,19 @@ mod tests {
     assert!(bool::from(half.is_larger_than_negative()));
     assert!(!bool::from((half - P::Fp::ONE).is_larger_than_negative()));
     assert!(!bool::from(P::Fp::ZERO.is_larger_than_negative()));
+    let (small, large) = (P::Fp::ONE, -P::Fp::ONE);
+    for index in 0..4 {
+      for (top, larger) in [(small, false), (large, true)] {
+        let mut coefficients = [P::Fp::ZERO; 4];
+        coefficients[index] = top;
+        for lower in &mut coefficients[..index] {
+          *lower = if larger { small } else { large };
+        }
+        let element = Fp4::<P>::from_coefficients(coefficients);
+        assert_eq!(bool::from(element.is_larger_than_negative()), larger, "{index}");
+      }
+    }
+    assert!(!bool::from(Fp4::<P>::ZERO.is_larger_than_negative()));
   }
 
   per_curve!(signs, assert_signs);
@@ -697,6 +917,32 @@ mod tests {
     repr.zeroize();
     assert_eq!(repr, ScalarRepr::default());
   }
+
+  /// A root is found exactly for the squares Euler's criterion names, over
+  /// elements with and without zero coefficients.
+  fn assert_square_roots_follow_euler<P: Bls24Params>() {
+    let mut half = vec![0u8; P::Fp::BYTES];
+    (P::Fp::ONE_HALF - P::Fp::ONE).write_be_bytes(&mut half);
+    let half = be_words(&half);
+    for (index, mut a) in sample_fp4::<P>(12).into_iter().enumerate() {
+      match index % 4 {
+        1 => a.c1 = Fp2::ZERO,
+        2 => a.c0 = Fp2::ZERO,
+        3 => a.c1.c1 = P::Fp::ZERO,
+        _ => {}
+      }
+      // The power to `(p^4 - 1) / 2`, whose factor `(p + 1) (p^2 + 1)` is a
+      // pair of Frobenius maps.
+      let power = a.pow_vartime(&half);
+      let power = power.frobenius() * power;
+      let power = power.frobenius().frobenius() * power;
+      let root = a.sqrt_vartime();
+      assert_eq!(root.is_some(), power == Fp4::ONE, "{a:?}");
+      assert!(root.is_none_or(|root| root.square() == a), "{a:?}");
+    }
+  }
+
+  per_curve!(square_roots_follow_euler, assert_square_roots_follow_euler);
 
   /// Wide inputs of every length reduce to the weight of their bytes, in the
   /// base field and in the scalar field.

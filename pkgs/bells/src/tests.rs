@@ -6,9 +6,13 @@
 
 //! Common test definitions.
 
+use crate::curve::Projective;
+use crate::encoding::lift_x;
 use crate::field::{Element, SignedField};
+use crate::group::G2Curve;
 use crate::params::{BaseField, Bls24Params};
 use crate::prelude::*;
+use crate::tower::Fp4;
 
 use crypto_bigint::U4096;
 use ff::{Field, PrimeField};
@@ -43,6 +47,22 @@ pub(crate) fn sample_fp<P: Bls24Params>(count: usize) -> Vec<P::Fp> {
     .collect()
 }
 
+pub(crate) fn sample_fp4<P: Bls24Params>(count: usize) -> Vec<Fp4<P>> {
+  sample_fp::<P>(4 * count)
+    .chunks(4)
+    .map(|c| Fp4::from_coefficients([c[0], c[1], c[2], c[3]]))
+    .collect()
+}
+
+/// Points of the twist, outside G2 but by a chance of one in the cofactor.
+pub(crate) fn sample_twist_points<P: Bls24Params>(count: usize) -> Vec<Projective<G2Curve<P>>> {
+  sample_fp4::<P>(8 * count)
+    .into_iter()
+    .filter_map(|x| lift_x::<G2Curve<P>>(x, false).ok())
+    .take(count)
+    .collect()
+}
+
 /// Adds one to a big-endian number.
 pub(crate) fn increment(bytes: &mut [u8]) {
   for byte in bytes.iter_mut().rev() {
@@ -67,6 +87,18 @@ pub(crate) fn order_be<P: Bls24Params>() -> Vec<u8> {
   let mut bytes = (-P::Fr::ONE).to_repr().as_ref().to_vec();
   increment(&mut bytes);
   bytes
+}
+
+/// The words of a big-endian number, least significant first.
+pub(crate) fn be_words(bytes: &[u8]) -> Vec<u64> {
+  bytes
+    .rchunks(8)
+    .map(|chunk| {
+      let mut word = [0u8; 8];
+      word[8 - chunk.len()..].copy_from_slice(chunk);
+      u64::from_be_bytes(word)
+    })
+    .collect()
 }
 
 /// A big-endian number in an integer wide enough for `p^8`.
@@ -116,6 +148,31 @@ impl core::hash::Hasher for Fnv {
   fn write(&mut self, bytes: &[u8]) {
     for byte in bytes {
       self.0 = (self.0 ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3);
+    }
+  }
+}
+
+/// Draws zero bytes once, then those of `TestRng`.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub(crate) struct ZeroOnce(pub(crate) bool, pub(crate) TestRng);
+
+impl rand_core::TryRng for ZeroOnce {
+  type Error = core::convert::Infallible;
+
+  fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+    self.1.try_next_u32()
+  }
+
+  fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+    self.1.try_next_u64()
+  }
+
+  fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
+    if core::mem::replace(&mut self.0, true) {
+      self.1.try_fill_bytes(dst)
+    } else {
+      dst.fill(0);
+      Ok(())
     }
   }
 }

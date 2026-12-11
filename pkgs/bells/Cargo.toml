@@ -58,6 +58,10 @@ curve25519-dalek = { version = "5.1", default-features = false, features = [
   "zeroize",
 ] }
 rstest = { workspace = true }
+vsss-rs = { version = "6.0.1", default-features = false, features = [
+  "alloc",
+  "curve",
+] }
 
 [lints]
 workspace = true
