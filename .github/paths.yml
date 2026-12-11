@@ -39,11 +39,16 @@ corpora:
   - maint/common.py
   - maint/lint/lint_codeql.py
   - maint/lint/lint_cxx.py
+  - pkgs/bells/contrib/**
+  - pkgs/bells/corpus/**
   - pkgs/pkc/contrib/**
   - pkgs/pkc/corpus/**
   - third_party/acvp-server
   - third_party/dash
+  - third_party/efficient-rust-pairings
   - third_party/elips
+  - third_party/relic
+  - third_party/wycheproof
   - uv.lock
 
 ffi_c:

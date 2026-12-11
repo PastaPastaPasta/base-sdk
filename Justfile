@@ -47,6 +47,8 @@ lock:
     cargo update --workspace
     cargo update --workspace --manifest-path docs/samples/Cargo.toml
     cargo update --workspace --manifest-path fuzz/Cargo.toml
+    git submodule update --init --checkout --depth 1 -- third_party/efficient-rust-pairings
+    cargo update --workspace --manifest-path pkgs/bells/contrib/kamel/Cargo.toml
     bazel mod deps --lockfile_mode=update
 
 [positional-arguments]

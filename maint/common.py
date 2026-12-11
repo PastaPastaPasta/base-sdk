@@ -60,6 +60,11 @@ CXX_INCLUDES: dict[str, tuple[str, ...]] = {
   # `dash_ffi_c` builds the tests against the binding's and the shared headers.
   "pkgs/pow/ffi/c/tests": ("meta/ffi/include", "pkgs/pow/ffi/c/include"),
   # The last build of `regen.py`, absent until it runs.
+  "pkgs/bells/contrib/relic": (
+    "target/bells-corpus/relic/relic/include",
+    "third_party/relic/include",
+  ),
+  # The last build of `regen.py`, absent until it runs.
   "pkgs/pkc/contrib": (
     "pkgs/pkc/contrib",
     "target/bls-corpus/current/build/dashbls/depends/relic/include",
@@ -73,6 +78,7 @@ CXX_INCLUDES: dict[str, tuple[str, ...]] = {
 
 # Standards of units built otherwise, keyed by the directory holding them.
 CXX_STDS: dict[str, str] = {
+  "pkgs/bells/contrib/relic": "c++20",
   "pkgs/pkc/contrib": "c++20",
 }
 
