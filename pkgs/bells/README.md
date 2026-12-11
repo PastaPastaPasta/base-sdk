@@ -48,6 +48,7 @@ maps, of the subgroup checks and of the map to the curve are computed from the d
 | Point form | Compressed only, `point_to_octets_G1`, `point_to_octets_G2`, `octets_to_point_G1` and `octets_to_point_G2`. `Fp4` is `(c0 + c1 u) + (c2 + c3 u) v` with `m = 4` | Sections 5.3, 5.4 and 5.6.1 of [draft-irtf-cfrg-pairing-friendly-curves-16][pfc] |
 | Identity | Decodes. KeyValidate refuses it as a key of Verify, PopVerify and AggregateVerify, and as the sum of the keys of FastAggregateVerify | Section 5.6.2 of [draft-irtf-cfrg-pairing-friendly-curves-16][pfc], sections 2.5 and 3.3.4 of [draft-irtf-cfrg-bls-signature-07][bls] |
 | Zero scalar | `Fr` reads it, `SecretKey` refuses it | Section 5.6.3 of [draft-irtf-cfrg-pairing-friendly-curves-16][pfc], `1 <= SK < r` of section 2.3 of [draft-irtf-cfrg-bls-signature-07][bls] |
+| Threshold | `Signature::recover`, `PublicKey::derive_share` | Outside [draft-irtf-cfrg-bls-signature-07][bls]. Refuses fewer than two shares, zero or repeated ids, and inputs or results at infinity |
 
 ## BLS24-509
 

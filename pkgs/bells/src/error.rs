@@ -6,6 +6,8 @@
 
 //! Error type for BLS24 operations.
 
+use crate::util::threshold::ThresholdError;
+
 /// Errors produced by BLS24 operations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, thiserror::Error)]
 pub enum Error {
@@ -15,9 +17,15 @@ pub enum Error {
   /// paired input counts do not match
   #[error("paired input counts differ")]
   CountMismatch,
+  /// duplicate share id in recovery set
+  #[error("duplicate share id in recovery set")]
+  DuplicateShareId,
   /// no keys, signatures or shares given
   #[error("no keys, signatures or shares given")]
   EmptyInput,
+  /// fewer shares or coefficients than a threshold scheme needs
+  #[error("fewer shares or coefficients than a threshold scheme needs")]
+  InsufficientShares,
   /// the point at infinity has a coordinate bit set
   #[error("point at infinity with a coordinate bit set")]
   InfinityNotZero,
@@ -45,4 +53,29 @@ pub enum Error {
   /// signature verification failed
   #[error("signature verification failed")]
   VerifyFailed,
+  /// a share id is zero
+  #[error("share id is zero")]
+  ZeroShareId,
+}
+
+impl From<ThresholdError> for Error {
+  fn from(err: ThresholdError) -> Self {
+    match err {
+      ThresholdError::CountMismatch => Self::CountMismatch,
+      ThresholdError::DuplicateShareId => Self::DuplicateShareId,
+      ThresholdError::ZeroShareId => Self::ZeroShareId,
+    }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  /// `Signature::recover` pairs each id with its value, so only this
+  /// conversion reaches `CountMismatch`.
+  #[rstest::rstest]
+  fn count_mismatch_converts() {
+    assert_eq!(Error::from(ThresholdError::CountMismatch), Error::CountMismatch);
+  }
 }
