@@ -7,7 +7,7 @@ ramdisk_gib := env("FUZZ_RAMDISK_GIB", "8")
 # `cargo afl` sets `RUSTFLAGS`, so `.cargo/config.toml` no longer applies.
 # `rustflags` restates the platform minimum over the `target-cpu=native`
 # that `cargo afl` adds.
-x86_64_flags := "-C target-cpu=x86-64-v3 -C target-feature=+aes"
+x86_64_flags := "-C target-cpu=x86-64-v3 -C target-feature=+adx,+aes"
 aarch64_flags := "-C target-cpu=generic -C target-feature=+aes"
 rustflags := if arch() == "x86_64" { x86_64_flags } else if arch() == "aarch64" { aarch64_flags } else { "" }
 
