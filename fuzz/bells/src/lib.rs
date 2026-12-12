@@ -8,9 +8,11 @@
 
 mod decode;
 mod field;
+mod scalar;
 
 pub use decode::decode;
 pub use field::field;
+pub use scalar::scalar;
 
 /// Runs the generic property `$property` over the curve that the first byte
 /// of `$data` picks, on the bytes after it. A new curve takes one line in

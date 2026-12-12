@@ -56,8 +56,10 @@ dependencies = [
  "crypto-bigint",
  "ff",
  "group",
+ "rand_core",
  "rstest",
  "subtle",
+ "zeroize",
 ]
 
 [[package]]
