@@ -121,10 +121,18 @@ impl<P: Bls24Params> Fp4<P> {
     Self::new(Fp4Config::<P>::mul_by_non_residue(self.c1), self.c0)
   }
 
-  /// Returns the power to `p`.
-  pub(crate) fn frobenius(&self) -> Self {
-    let [v0, v1] = P::Fp::FROBENIUS_V;
-    Self::new(self.c0.conjugate(), self.c1.conjugate() * Fp2::new(v0, v1))
+  /// Returns the power to `p` times `w^(k (p - 1))`, which takes the
+  /// coefficient of `w^k` of an element of `Fp24` to that of its power to
+  /// `p`. A `k` of zero gives the power to `p`.
+  pub(crate) fn frobenius_at(&self, k: usize) -> Self {
+    let [[f0, f1], [s0, s1]] = P::Fp::FROBENIUS[k];
+    let first = self.c0.conjugate() * Fp2::new(f0, f1);
+    let second = self.c1.conjugate() * Fp2::new(s0, s1);
+    if k.is_multiple_of(2) {
+      Self::new(first, second)
+    } else {
+      Self::new(second, first)
+    }
   }
 }
 
@@ -138,17 +146,6 @@ fn fp8_square<P: Bls24Params>(low: Fp4<P>, high: Fp4<P>) -> (Fp4<P>, Fp4<P>) {
 /// Returns `3 * a`.
 fn triple<F: Element>(a: F) -> F {
   a.double() + a
-}
-
-/// Returns `w^(k * (p - 1))` for `k` from 0 to 5.
-pub(crate) fn frobenius_w_powers<P: Bls24Params>() -> [Fp4<P>; 6] {
-  let [w0, w1] = P::Fp::FROBENIUS_W;
-  let w = Fp4::new(Fp2::ZERO, Fp2::new(w0, w1));
-  let mut powers = [Fp4::ONE; 6];
-  for k in 1..6 {
-    powers[k] = powers[k - 1] * w;
-  }
-  powers
 }
 
 /// The element `c0 + c1 * s + c2 * s^2` of `Fp12 = Fp4[s] / (s^3 - v)`.
@@ -241,8 +238,8 @@ impl<P: Bls24Params> Fp24<P> {
   /// Returns the power to `p`.
   pub(crate) fn frobenius(&self) -> Self {
     let mut coefficients = self.coefficients();
-    for (coefficient, w_power) in coefficients.iter_mut().zip(frobenius_w_powers::<P>()) {
-      *coefficient = coefficient.frobenius() * w_power;
+    for (k, coefficient) in coefficients.iter_mut().enumerate() {
+      *coefficient = coefficient.frobenius_at(k);
     }
     Self::from_coefficients(coefficients)
   }
@@ -390,7 +387,7 @@ mod tests {
   fn assert_frobenius_is_the_power_to_the_prime<P: Bls24Params>() {
     let p = be_words(&modulus_be::<P>());
     for a in sample_fp4::<P>(2) {
-      assert_eq!(a.frobenius(), a.pow_vartime(&p));
+      assert_eq!(a.frobenius_at(0), a.pow_vartime(&p));
     }
     for a in sample_fp24::<P>(1) {
       assert_eq!(a.frobenius(), a.pow_vartime(&p));

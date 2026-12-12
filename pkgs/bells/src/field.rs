@@ -431,6 +431,14 @@ impl<P: Bls24Params, const L: usize> Fp<P, L> {
     }
   }
 
+  /// Returns the product of `a` and `b` in `Fp2`.
+  const fn mul2(a: &[ConstMontyForm<Prime<P>, L>; 2], b: &[Self; 2]) -> [ConstMontyForm<Prime<P>, L>; 2] {
+    [
+      a[0].mul(&b[0].0).sub(&a[1].mul(&b[1].0)),
+      a[0].mul(&b[1].0).add(&a[1].mul(&b[0].0)),
+    ]
+  }
+
   /// Returns `x^3 + b`.
   const fn g(x: ConstMontyForm<Prime<P>, L>) -> ConstMontyForm<Prime<P>, L> {
     x.square().mul(&x).add(&Self::monty(P::B))
@@ -559,6 +567,31 @@ impl<P: Bls24Params, const L: usize> BaseField for Fp<P, L> {
     let (quotient, remainder) = Self::MODULUS.div_rem_limb(NonZero::<Limb>::new_unwrap(Limb(12)));
     assert!(remainder.0 == 7, "the prime is 7 mod 12");
     Self::pow_of_one_plus_u(&quotient)
+  };
+
+  /// The coefficient of `w^k` takes `w^(k (p - 1))`, which is `v^k` times
+  /// the power `k` of [`Self::FROBENIUS_W`]. Each pair of `v` gives `1 + u`,
+  /// and the odd `v` left swaps the halves of the coefficient.
+  const FROBENIUS: [[[Self; 2]; 2]; 6] = {
+    let one_plus_u = [Self::ONE, Self::ONE];
+    let mut factors = [[[Self::ZERO; 2]; 2]; 6];
+    let mut first = [ConstMontyForm::ONE, ConstMontyForm::ZERO];
+    let mut k = 0;
+    while k < 6 {
+      // The second half holds `v`, whose power to `p` adds a factor of
+      // `FROBENIUS_V`. Times the odd `v`, it lands on `1 + u`.
+      let mut second = Self::mul2(&first, &Self::FROBENIUS_V);
+      if k % 2 == 1 {
+        second = Self::mul2(&second, &one_plus_u);
+      }
+      factors[k] = [[Self(first[0]), Self(first[1])], [Self(second[0]), Self(second[1])]];
+      first = Self::mul2(&first, &Self::FROBENIUS_W);
+      if k % 2 == 1 {
+        first = Self::mul2(&first, &one_plus_u);
+      }
+      k += 1;
+    }
+    factors
   };
 
   const SVDW: Svdw<Self> = {
@@ -1074,8 +1107,8 @@ mod tests {
       // The power to `(p^4 - 1) / 2`, whose factor `(p + 1) (p^2 + 1)` is a
       // pair of Frobenius maps.
       let power = a.pow_vartime(&half);
-      let power = power.frobenius() * power;
-      let power = power.frobenius().frobenius() * power;
+      let power = power.frobenius_at(0) * power;
+      let power = power.frobenius_at(0).frobenius_at(0) * power;
       let root = a.sqrt_vartime();
       assert_eq!(root.is_some(), power == Fp4::ONE, "{a:?}");
       assert!(root.is_none_or(|root| root.square() == a), "{a:?}");

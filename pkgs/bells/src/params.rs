@@ -67,6 +67,14 @@ pub trait BaseField: SignedField {
   /// `w^(p - 1) / v`, an element of `Fp2`.
   const FROBENIUS_W: [Self; 2];
 
+  /// The factors in `Fp2` that take the coefficient of `w^k` of an element
+  /// of `Fp24` to that of its power to `p`, for `k` from 0 to 5.
+  ///
+  /// The coefficient `a0 + a1 v` goes to the conjugate of `a0` times the
+  /// first factor and the conjugate of `a1` times the second. An even `k`
+  /// has the products in that order, and an odd `k` in the reverse.
+  const FROBENIUS: [[[Self; 2]; 2]; 6];
+
   /// The constants of the map to the curve.
   const SVDW: Svdw<Self>;
 
