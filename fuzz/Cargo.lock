@@ -54,6 +54,7 @@ dependencies = [
  "afl",
  "bells",
  "crypto-bigint",
+ "digest",
  "ff",
  "group",
  "rand_core",
