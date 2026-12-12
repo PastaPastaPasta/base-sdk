@@ -7,6 +7,7 @@
 //! Prime fields and quadratic extensions of a BLS24 curve.
 
 use crate::macros::{impl_coefficient_ops, impl_monty_ops};
+use crate::monty;
 use crate::params::{BaseField, Bls24Params, ScalarField, Svdw, Twist};
 use crate::prelude::*;
 
@@ -484,11 +485,11 @@ impl<P: Bls24Params, const L: usize> Element for Fp<P, L> {
   }
 
   fn square(&self) -> Self {
-    Self(self.0.square())
+    Self(monty::square(&self.0))
   }
 
   fn double(&self) -> Self {
-    Self(self.0.double())
+    Self(monty::double(&self.0))
   }
 }
 
@@ -588,12 +589,12 @@ impl<P: Bls24Params, const L: usize> BaseField for Fp<P, L> {
     for (form, (a, b)) in forms.iter_mut().zip(pairs) {
       *form = (a.0, b.0);
     }
-    Self(ConstMontyForm::lincomb(&forms))
+    Self(monty::sum_of_products(&forms))
   }
 
   /// The power to `(p + 1) / 4`, timed by the public exponent alone.
   fn sqrt(&self) -> CtOption<Self> {
-    let root = Self(self.0.pow_vartime(&Self::SQRT_EXPONENT));
+    let root = Self(monty::pow_vartime(&self.0, &Self::SQRT_EXPONENT));
     CtOption::new(root, root.square().ct_eq(self))
   }
 
@@ -703,17 +704,20 @@ impl<P: Bls24Params, const L: usize, const N: usize> Field for Fr<P, L, N> {
   }
 
   fn square(&self) -> Self {
-    Self(self.0.square())
+    Self(monty::square(&self.0))
   }
 
   fn double(&self) -> Self {
-    Self(self.0.double())
+    Self(monty::double(&self.0))
   }
 
   /// The power to `r - 2`, which leaves no inverse behind in a local and is
   /// timed by the public exponent alone.
   fn invert(&self) -> CtOption<Self> {
-    CtOption::new(Self(self.0.pow_vartime(&Self::INVERSE_EXPONENT)), !self.is_zero())
+    CtOption::new(
+      Self(monty::pow_vartime(&self.0, &Self::INVERSE_EXPONENT)),
+      !self.is_zero(),
+    )
   }
 
   fn sqrt_ratio(num: &Self, div: &Self) -> (Choice, Self) {

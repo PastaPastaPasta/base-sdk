@@ -50,6 +50,7 @@ cfg_if::cfg_if! {
     mod group;
     mod h2c;
     mod macros;
+    mod monty;
     mod pairing;
     mod params;
     /// The seal of the traits only this crate implements.
