@@ -53,6 +53,13 @@ fn fp_square<P: Bls24Params>(bencher: Bencher) {
   bencher.bench(|| black_box(a).square());
 }
 
+/// A sum of `N` products of the base field, the step under the towers.
+fn fp_sum_of_products<P: Bls24Params, const N: usize>(bencher: Bencher) {
+  let pairs: [(P::Fp, P::Fp); N] =
+    core::array::from_fn(|index| (fp::<P>(2 * index as u8 + 1), fp::<P>(2 * index as u8 + 2)));
+  bencher.bench(|| P::Fp::sum_of_products(black_box(&pairs)));
+}
+
 /// Coefficients of a Miller function, elements of `Fp4`.
 fn fp4<P: Bls24Params>() -> [Fp4<P>; 6] {
   miller_function::<P>().coefficients()
@@ -206,6 +213,7 @@ macro_rules! curve {
     curve!(@plain $params: g1_mul g2_mul g1_decode g2_decode);
     curve!(@plain $params: hash miller final_exp pairing);
     curve!(@plain $params: public_key sign verify);
+    curve!(@counted $params: [2, 4, 8] fp_sum_of_products);
     curve!(@sized $params: [1, 8, 64] aggregate_verify);
     curve!(@sized $params: [8, 64] fast_aggregate_verify recover derive_share);
   };
@@ -214,6 +222,14 @@ macro_rules! curve {
       #[divan::bench]
       fn $name(bencher: divan::Bencher) {
         super::$name::<$params>(bencher);
+      }
+    )+
+  };
+  (@counted $params:ty: $consts:tt $($name:ident)+) => {
+    $(
+      #[divan::bench(consts = $consts)]
+      fn $name<const N: usize>(bencher: divan::Bencher) {
+        super::$name::<$params, N>(bencher);
       }
     )+
   };

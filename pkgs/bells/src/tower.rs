@@ -26,10 +26,37 @@ impl<P: Bls24Params> QuadraticConfig for Fp2Config<P> {
   fn mul_by_non_residue(a: P::Fp) -> P::Fp {
     -a
   }
+
+  fn mul(a: Fp2<P>, b: Fp2<P>) -> Fp2<P> {
+    Fp2::new(
+      P::Fp::sum_of_products(&[(a.c0, b.c0), (-a.c1, b.c1)]),
+      P::Fp::sum_of_products(&[(a.c0, b.c1), (a.c1, b.c0)]),
+    )
+  }
+
+  /// Returns `(c0 + c1) * (c0 - c1)` and `2 * c0 * c1`.
+  fn square(a: Fp2<P>) -> Fp2<P> {
+    Fp2::new((a.c0 + a.c1) * (a.c0 - a.c1), (a.c0 * a.c1).double())
+  }
 }
 
 /// The quadratic extension of the base field.
 pub type Fp2<P> = Quadratic<Fp2Config<P>>;
+
+impl<P: Bls24Params> Fp2<P> {
+  /// Returns the sum of the products of the `N` pairs, for `M = 2 * N`. Each
+  /// coefficient is one sum of products of the base field.
+  fn sum_of_products<const N: usize, const M: usize>(pairs: &[(Self, Self); N]) -> Self {
+    const { assert!(M == 2 * N, "a product in Fp2 is two of the base field") };
+    let mut real = [(P::Fp::ZERO, P::Fp::ZERO); M];
+    let mut imaginary = real;
+    for (i, (a, b)) in pairs.iter().enumerate() {
+      (real[2 * i], real[2 * i + 1]) = ((a.c0, b.c0), (-a.c1, b.c1));
+      (imaginary[2 * i], imaginary[2 * i + 1]) = ((a.c0, b.c1), (a.c1, b.c0));
+    }
+    Self::new(P::Fp::sum_of_products(&real), P::Fp::sum_of_products(&imaginary))
+  }
+}
 
 /// `Fp4 = Fp2[v] / (v^2 - (1 + u))` over `Fp2` of `P`.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
@@ -41,6 +68,20 @@ impl<P: Bls24Params> QuadraticConfig for Fp4Config<P> {
   /// Returns `a * (1 + u)`.
   fn mul_by_non_residue(a: Fp2<P>) -> Fp2<P> {
     Fp2::new(a.c0 - a.c1, a.c0 + a.c1)
+  }
+
+  fn mul(a: Fp4<P>, b: Fp4<P>) -> Fp4<P> {
+    Fp4::new(
+      Fp2::sum_of_products::<2, 4>(&[(a.c0, b.c0), (Self::mul_by_non_residue(a.c1), b.c1)]),
+      Fp2::sum_of_products::<2, 4>(&[(a.c0, b.c1), (a.c1, b.c0)]),
+    )
+  }
+
+  fn square(a: Fp4<P>) -> Fp4<P> {
+    Fp4::new(
+      Fp2::sum_of_products::<2, 4>(&[(a.c0, a.c0), (Self::mul_by_non_residue(a.c1), a.c1)]),
+      (a.c0 * a.c1).double(),
+    )
   }
 }
 
@@ -306,6 +347,14 @@ mod tests {
       assert_eq!(f.c0.mul_by_01(a, b), f.c0 * Fp12::new(a, b, zero));
       assert_eq!(f.c0.mul_by_s(), f.c0 * Fp12::new(zero, Fp4::ONE, zero));
       assert_eq!(a.mul_by_v(), a * Fp4::new(Fp2::ZERO, Fp2::ONE));
+      let pairs = [
+        (a.c0.c0, a.c0.c1),
+        (a.c1.c0, a.c1.c1),
+        (b.c0.c0, b.c0.c1),
+        (b.c1.c0, b.c1.c1),
+      ];
+      let sum = pairs.iter().fold(P::Fp::ZERO, |sum, (x, y)| sum + *x * *y);
+      assert_eq!(P::Fp::sum_of_products(&pairs), sum);
       let k = b.c0.c0;
       assert_eq!(a.mul_by_fp(k), a * Fp4::new(Fp2::new(k, P::Fp::ZERO), Fp2::ZERO));
 

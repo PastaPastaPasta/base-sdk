@@ -106,6 +106,21 @@ pub trait QuadraticConfig: 'static + Copy + Debug + Default + Eq + Hash + Send +
 
   /// Returns `a` times the element whose square root the extension adjoins.
   fn mul_by_non_residue(a: Self::Base) -> Self::Base;
+
+  /// Returns `a * b`, by the method of Karatsuba.
+  fn mul(a: Quadratic<Self>, b: Quadratic<Self>) -> Quadratic<Self> {
+    let low = a.c0 * b.c0;
+    let high = a.c1 * b.c1;
+    let cross = (a.c0 + a.c1) * (b.c0 + b.c1) - low - high;
+    Quadratic::new(low + Self::mul_by_non_residue(high), cross)
+  }
+
+  /// Returns `a^2`, by two products.
+  fn square(a: Quadratic<Self>) -> Quadratic<Self> {
+    let product = a.c0 * a.c1;
+    let c0 = (a.c0 + a.c1) * (a.c0 + Self::mul_by_non_residue(a.c1)) - product - Self::mul_by_non_residue(product);
+    Quadratic::new(c0, product.double())
+  }
 }
 
 /// The element `c0 + c1 * j` of a quadratic extension, where `j^2` is the
@@ -142,10 +157,7 @@ impl<C: QuadraticConfig> ops::Mul for Quadratic<C> {
   type Output = Self;
 
   fn mul(self, rhs: Self) -> Self {
-    let low = self.c0 * rhs.c0;
-    let high = self.c1 * rhs.c1;
-    let cross = (self.c0 + self.c1) * (rhs.c0 + rhs.c1) - low - high;
-    Self::new(low + C::mul_by_non_residue(high), cross)
+    C::mul(self, rhs)
   }
 }
 
@@ -161,10 +173,7 @@ impl<C: QuadraticConfig> Element for Quadratic<C> {
   }
 
   fn square(&self) -> Self {
-    let product = self.c0 * self.c1;
-    let c0 =
-      (self.c0 + self.c1) * (self.c0 + C::mul_by_non_residue(self.c1)) - product - C::mul_by_non_residue(product);
-    Self::new(c0, product.double())
+    C::square(*self)
   }
 }
 
@@ -525,6 +534,20 @@ impl<P: Bls24Params, const L: usize> BaseField for Fp<P, L> {
 
   fn from_be_bytes_reduced(bytes: &[u8]) -> Self {
     Self(reduce_be(bytes, Self::BYTES))
+  }
+
+  /// The products interleave with one reduction, which spares the sums and
+  /// reductions of each product apart.
+  ///
+  /// # References
+  ///
+  /// - Algorithm 2 of "Efficient Algorithms for Large Prime Characteristic Fields and Their Application to Bilinear Pairings", IACR ePrint 2022/367 <https://eprint.iacr.org/2022/367>
+  fn sum_of_products<const N: usize>(pairs: &[(Self, Self); N]) -> Self {
+    let mut forms = [(ConstMontyForm::ZERO, ConstMontyForm::ZERO); N];
+    for (form, (a, b)) in forms.iter_mut().zip(pairs) {
+      *form = (a.0, b.0);
+    }
+    Self(ConstMontyForm::lincomb(&forms))
   }
 
   /// The power to `(p + 1) / 4`, timed by the public exponent alone.
