@@ -164,7 +164,7 @@ impl<P: Bls24Params> Fp24<P> {
   }
 
   /// Returns the coefficients of `w^0` to `w^5`.
-  pub(crate) fn coefficients(&self) -> [Fp4<P>; 6] {
+  pub fn coefficients(&self) -> [Fp4<P>; 6] {
     [self.c0.c0, self.c1.c0, self.c0.c1, self.c1.c1, self.c0.c2, self.c1.c2]
   }
 

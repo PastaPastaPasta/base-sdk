@@ -37,7 +37,7 @@ pub mod __private {
     h2c::hash_to_g1,
     pairing::{final_exponentiation, miller_loop},
     params::{BaseField, ScalarField},
-    tower::Fp24,
+    tower::{Fp24, Fp4},
   };
 }
 

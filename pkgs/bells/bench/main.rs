@@ -8,7 +8,7 @@
 
 #![expect(clippy::unwrap_used, reason = "benchmark setup")]
 
-use bells::__private::{final_exponentiation, hash_to_g1, miller_loop, BaseField, Element, Fp24};
+use bells::__private::{final_exponentiation, hash_to_g1, miller_loop, BaseField, Element, Fp24, Fp4};
 use bells::scheme::{PublicKey, SecretKey, Signature};
 use bells::{Bls24Params, G1, G2};
 use divan::{black_box, Bencher};
@@ -51,6 +51,21 @@ fn fp_mul<P: Bls24Params>(bencher: Bencher) {
 fn fp_square<P: Bls24Params>(bencher: Bencher) {
   let a = fp::<P>(1);
   bencher.bench(|| black_box(a).square());
+}
+
+/// Coefficients of a Miller function, elements of `Fp4`.
+fn fp4<P: Bls24Params>() -> [Fp4<P>; 6] {
+  miller_function::<P>().coefficients()
+}
+
+fn fp4_mul<P: Bls24Params>(bencher: Bencher) {
+  let a = fp4::<P>();
+  bencher.bench(|| black_box(a[0]) * black_box(a[1]));
+}
+
+fn fp4_square<P: Bls24Params>(bencher: Bencher) {
+  let a = fp4::<P>();
+  bencher.bench(|| black_box(a[0]).square());
 }
 
 fn fp_invert<P: Bls24Params>(bencher: Bencher) {
@@ -187,6 +202,7 @@ where
 macro_rules! curve {
   ($params:ty) => {
     curve!(@plain $params: fp_mul fp_square fp_invert fp_sqrt fp24_mul fp24_square fp24_cyclotomic_square);
+    curve!(@plain $params: fp4_mul fp4_square);
     curve!(@plain $params: g1_mul g2_mul g1_decode g2_decode);
     curve!(@plain $params: hash miller final_exp pairing);
     curve!(@plain $params: public_key sign verify);
