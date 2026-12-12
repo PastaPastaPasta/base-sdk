@@ -268,6 +268,9 @@ impl<S: BlsScheme> BlsPublicKey<S> {
   /// Returns `InsufficientShares` if fewer than 2 shares are provided,
   /// `ZeroScalar`/`DuplicateShareId` on bad ids, or `InvalidPublicKey`
   /// when a share fails to decode.
+  ///
+  /// Under Ietf it also returns `InvalidPublicKey` when the shares recover the
+  /// identity, which Chia returns encoded as the infinity marker.
   pub fn recover_shares(shares: &[&BlsPkShare<S>]) -> Result<Self, BlsError> {
     let ids: Vec<&BlsShareId> = shares.iter().map(|s| s.id()).collect();
     let pks: Vec<&S::InnerPk> = shares.iter().map(|s| &s.public_key().0).collect();
@@ -613,9 +616,8 @@ mod tests {
     assertion();
   }
 
-  /// Two shares whose Lagrange-weighted sum cancels recover the identity,
-  /// which is no public key.
-  fn assert_pk_shares_reject_identity<S: BlsScheme>() {
+  /// Two shares whose Lagrange-weighted sum cancels, recovering the identity.
+  fn recover_cancelling_pk_shares<S: BlsScheme>() -> Result<BlsPublicKey<S>, BlsError> {
     let (id0, id1) = (make_id(1), make_id(2));
     let x0 = Fr::from_bendian_reduce(id0.as_bytes()).unwrap();
     let x1 = Fr::from_bendian_reduce(id1.as_bytes()).unwrap();
@@ -630,22 +632,33 @@ mod tests {
     let share1 = BlsPkShare::new(id1, sk1.public_key());
 
     assert_ne!(share0.public_key(), share1.public_key());
+    BlsPublicKey::<S>::recover_shares(&[&share0, &share1])
+  }
+
+  /// Chia returns the identity that cancelling shares recover, encoded as the
+  /// infinity marker.
+  #[rstest]
+  fn chia_pk_shares_recover_identity() {
+    let mut identity = [0u8; 48];
+    identity[0] = 0xc0;
+    assert_eq!(
+      recover_cancelling_pk_shares::<BlsScChia>().unwrap().to_bytes(),
+      identity
+    );
+  }
+
+  /// Ietf refuses the identity that cancelling shares recover.
+  #[rstest]
+  fn ietf_pk_shares_refuse_identity() {
     assert!(matches!(
-      BlsPublicKey::<S>::recover_shares(&[&share0, &share1]),
+      recover_cancelling_pk_shares::<BlsScIetf>(),
       Err(BlsError::InvalidPublicKey)
     ));
   }
 
-  #[rstest]
-  #[case::chia(assert_pk_shares_reject_identity::<BlsScChia>)]
-  #[case::ietf(assert_pk_shares_reject_identity::<BlsScIetf>)]
-  fn pk_shares_reject_identity(#[case] assertion: fn()) {
-    assertion();
-  }
-
-  /// Two signature shares over one message whose weighted sum cancels recover
-  /// the identity, which signs nothing; the G2 mirror of the key case above.
-  fn assert_sig_shares_reject_identity<S: BlsScheme>() {
+  /// Two signature shares over one message whose weighted sum cancels,
+  /// recovering the identity.
+  fn recover_cancelling_sig_shares<S: BlsScheme>() -> Result<BlsSignature<S>, BlsError> {
     let (id0, id1) = (make_id(1), make_id(2));
     let x0 = Fr::from_bendian_reduce(id0.as_bytes()).unwrap();
     let x1 = Fr::from_bendian_reduce(id1.as_bytes()).unwrap();
@@ -661,17 +674,28 @@ mod tests {
     let share1 = BlsSigShare::new(id1, sk1.sign_digest(msg));
 
     assert_ne!(share0.signature().to_bytes(), share1.signature().to_bytes());
-    assert!(matches!(
-      BlsSignature::<S>::recover_shares(&[&share0, &share1]),
-      Err(BlsError::InvalidSignature)
-    ));
+    BlsSignature::<S>::recover_shares(&[&share0, &share1])
   }
 
+  /// Chia returns the identity that cancelling signature shares recover,
+  /// encoded as the infinity marker.
   #[rstest]
-  #[case::chia(assert_sig_shares_reject_identity::<BlsScChia>)]
-  #[case::ietf(assert_sig_shares_reject_identity::<BlsScIetf>)]
-  fn sig_shares_reject_identity(#[case] assertion: fn()) {
-    assertion();
+  fn chia_sig_shares_recover_identity() {
+    let mut identity = [0u8; 96];
+    identity[0] = 0xc0;
+    assert_eq!(
+      recover_cancelling_sig_shares::<BlsScChia>().unwrap().to_bytes(),
+      identity
+    );
+  }
+
+  /// Ietf refuses the identity that cancelling signature shares recover.
+  #[rstest]
+  fn ietf_sig_shares_refuse_identity() {
+    assert!(matches!(
+      recover_cancelling_sig_shares::<BlsScIetf>(),
+      Err(BlsError::InvalidSignature)
+    ));
   }
 
   /// End-to-end quorum DKG validation against reference vectors, exercising the

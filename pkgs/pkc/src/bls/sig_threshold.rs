@@ -22,6 +22,9 @@ impl<S: BlsScheme> BlsSignature<S> {
   /// Returns `InsufficientShares` if fewer than 2 shares are provided,
   /// `ZeroScalar`/`DuplicateShareId` on bad ids, or `InvalidSignature`
   /// when a share fails to decode.
+  ///
+  /// Under Ietf it also returns `InvalidSignature` when the shares recover the
+  /// identity, which Chia returns encoded as the infinity marker.
   pub fn recover_shares(shares: &[&BlsSigShare<S>]) -> Result<Self, BlsError> {
     let ids: Vec<&BlsShareId> = shares.iter().map(|s| s.id()).collect();
     let sigs: Vec<&S::InnerSig> = shares.iter().map(|s| &s.signature().0).collect();
