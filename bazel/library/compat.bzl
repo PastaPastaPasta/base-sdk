@@ -6,3 +6,9 @@ LINKED = select({
     "//bazel:static_only": ["@platforms//:incompatible"],
     "//conditions:default": [],
 })
+
+# The installers run on Python, which Bazel lacks for some targets.
+INSTALLED = select({
+    "//bazel:no_python": ["@platforms//:incompatible"],
+    "//conditions:default": [],
+})
