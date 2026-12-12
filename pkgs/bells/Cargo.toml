@@ -30,11 +30,37 @@ bench = false
 [features]
 default = []
 std = []
-full = ["std"]
+full = ["p509", "std"]
+p509 = ["__k24"]
+# The dependencies of the curves, enabled through them.
+__k24 = [
+  "dep:crypto-bigint",
+  "dep:digest",
+  "dep:hkdf",
+  "dep:hmac",
+  "dep:rand_core",
+  "dep:sha2",
+  "dep:subtle",
+]
 
 [dependencies]
+cfg-if = "1"
+crypto-bigint = { version = "0.7.12", default-features = false, features = [
+  "subtle",
+  "zeroize",
+], optional = true }
+digest = { workspace = true, optional = true }
 ff = { workspace = true }
 group = { workspace = true }
+hkdf = { version = "0.13", default-features = false, optional = true }
+hmac = { version = "0.13", default-features = false, features = [
+  "zeroize",
+], optional = true }
+rand_core = { workspace = true, optional = true }
+sha2 = { version = "0.11", default-features = false, features = [
+  "zeroize",
+], optional = true }
+subtle = { workspace = true, optional = true }
 thiserror = { workspace = true }
 zeroize = { workspace = true, features = ["alloc"] }
 
@@ -43,7 +69,13 @@ curve25519-dalek = { version = "5.1", default-features = false, features = [
   "group",
   "zeroize",
 ] }
+dash-dev = { path = "../../meta/dev", features = ["full"] }
 rstest = { workspace = true }
+serde = { workspace = true, features = ["derive", "std"] }
+vsss-rs = { version = "6.0.1", default-features = false, features = [
+  "alloc",
+  "curve",
+] }
 
 [lints]
 workspace = true

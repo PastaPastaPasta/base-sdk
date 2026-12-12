@@ -21,3 +21,34 @@ pub mod util;
 pub mod __private {
   pub use group;
 }
+
+cfg_if::cfg_if! {
+  if #[cfg(feature = "__k24")] {
+    mod curve;
+    mod encoding;
+    mod error;
+    mod field;
+    mod group;
+    mod h2c;
+    mod macros;
+    mod pairing;
+    mod params;
+    /// The seal of the traits only this crate implements.
+    mod sealed {
+      /// The sealing marker.
+      pub trait Sealed {}
+    }
+    #[cfg(all(test, feature = "p509"))]
+    #[expect(clippy::unwrap_used, reason = "test code")]
+    mod tests;
+    mod tower;
+
+    #[cfg(feature = "p509")]
+    pub mod p509;
+    pub mod scheme;
+
+    pub use error::Error;
+    pub use group::{Point, G1, G2};
+    pub use params::{Bls24Params, Twist};
+  }
+}

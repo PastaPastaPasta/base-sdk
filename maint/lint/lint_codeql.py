@@ -63,7 +63,10 @@ _SUPPRESSIONS = "suppressions.toml"
 # Directories of standalone programs. A database joins its units into one
 # program, so each unit directly in one of these is a program analysed in a
 # database of its own, with the units below it, which every program links.
-_PROGRAMS: tuple[str, ...] = ("pkgs/pkc/contrib",)
+_PROGRAMS: tuple[str, ...] = (
+  "pkgs/bells/contrib/relic",
+  "pkgs/pkc/contrib",
+)
 
 # QL a run writes into the tree, relative to a language's pack directory.
 _GENERATED_QL = ("lib", "source_lines.qll")

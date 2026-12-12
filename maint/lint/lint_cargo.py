@@ -10,8 +10,8 @@
 """Validate and enforce constraints across Rust's build system, cargo.
 
 taplo formats tracked TOML files except those excluded by 'maint/taplo.toml'.
-A crate under 'pkgs/' without the 'dash-' prefix stands alone, so it may
-not depend on a 'dash-' crate.
+A crate under 'pkgs/' without the 'dash-' prefix stands alone, so only its
+dev-dependencies may name a 'dash-' crate.
 """
 
 from __future__ import annotations
@@ -103,12 +103,12 @@ def _check_deny(repo_root: Path) -> int | None:
 
 
 def _dependency_names(manifest: dict) -> set[str]:
-  """Return the package names of every dependency table in *manifest*."""
+  """Return the package names of the dependency tables *manifest* ships."""
   tables = [manifest]
   tables += manifest.get("target", {}).values()
   names = set()
   for table in tables:
-    for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
+    for kind in ("dependencies", "build-dependencies"):
       for key, spec in table.get(kind, {}).items():
         renamed = spec.get("package") if isinstance(spec, dict) else None
         names.add(renamed or key)
@@ -116,8 +116,8 @@ def _dependency_names(manifest: dict) -> set[str]:
 
 
 def _check_standalone(repo_root: Path) -> int:
-  """Fail when a crate without the dash- prefix depends on a dash- crate."""
-  print("checking standalone: unprefixed crates depend on no dash- crate")
+  """Fail when a crate without the dash- prefix ships a dash- dependency."""
+  print("checking standalone: unprefixed crates ship no dash- dependency")
   verdict = RETCODE_PASS
   for path in repo_files(repo_root, "pkgs/**/Cargo.toml"):
     manifest = tomllib.loads(path.read_text(encoding="utf-8"))

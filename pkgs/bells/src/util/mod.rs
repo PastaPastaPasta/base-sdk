@@ -7,9 +7,12 @@
 //! Routines shared by BLS schemes over any pairing-friendly curve.
 
 mod macros;
+mod repr;
 
 pub mod threshold;
 
 pub use crate::__impl_folds as impl_folds;
 pub use crate::__impl_group_ops as impl_group_ops;
 pub use crate::__impl_ref_ops as impl_ref_ops;
+
+pub use repr::Repr;

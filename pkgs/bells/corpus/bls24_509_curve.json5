@@ -1,0 +1,93 @@
+// pkgs/bells/contrib/gen_bls24_curve.py, 2026-12-11T07:17:47Z
+// The constants of BLS24-509, which gen_bls24_curve.py derives from the seed. It is this crate's own derivation, kept
+// as an exception to the rule that corpora hold third-party values, so that the generator programs and the crate read
+// one curve. A number in quotes is big-endian hex.
+{
+  // The bits of p, which name the curve.
+  "bits": 509,
+  // The seed x0 = -2^51 - 2^28 + 2^11 - 2^0. Table 4 of ePrint 2011/465 lists it, with weight 4.
+  "seed": -2251800082118657,
+  // The prime of the base field, equation 1 of ePrint 2011/465.
+  "p": "155556ffff39ca9bfcedf2b4f9c0ecf6cb8ac8495d187e8c32ea0103e01090bb626e85bf7c18a0f0cfcb5c6071bad3d2ee63bd076e8d9300a13d118db8bfd2ab",
+  // The prime order of G1 and G2, equation 1 of ePrint 2011/465.
+  "r": "0100000ffff870ff91ce195db5b6f3ebd1e08c94c9e193b724ed58b907ff7c311a80d7cabc647746ae3ecb627c943998457fe001",
+  // b of E, y^2 = x^3 + b, table 1 of ePrint 2011/465.
+  "b": 1,
+  // The cofactor of G1.
+  "h1": "155555aaaa805fffaac0154aac",
+  // The type of the twist E' that carries G2, proposition 4 of ePrint 2011/465. E' is y^2 = x^3 + b / v over Fp4.
+  "twist": "D",
+  // The constant of E' as c0 to c3 of (c0 + c1 u) + (c2 + c3 u) v, which is how every element of Fp4 below is written.
+  "twist_b": [
+    "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "0aaaab7fff9ce54dfe76f95a7ce0767b65c56424ae8c3f4619750081f008485db13742dfbe0c507867e5ae3038dd69e97731de83b746c980509e88c6dc5fe956",
+    "0aaaab7fff9ce54dfe76f95a7ce0767b65c56424ae8c3f4619750081f008485db13742dfbe0c507867e5ae3038dd69e97731de83b746c980509e88c6dc5fe955"
+  ],
+  // The cofactor of G2.
+  "h2": "032916e9e0188e2252da44f42f6dc0e90a66e8c7afa49d50688a07f362ba18a01f6d9317009d55daf8cfa9159e35e2736da6417b31c8550dfc6cd766340d92ab85d629676e78e12d5e76ab9fac536661eea6615242264e5f6b46eba0f95191cd226b0cb144cec686a846de323cbe0244a3b6e5ffe49bd01599f13ad869ff3da2e5551fd9c2d885ef8fb95eb7ffd5460ec84fa36a569bcb5bbbc5a21b025ceceead08540c0accb87d9136ecb9c2cedc2d465831d76ac3551ee87bca06b751c18699a1424ff71e791eb953fa79",
+  // h_eff of section 7 of RFC 9380, by the method of section 5 of ePrint 2019/403.
+  "h_eff": 2251800082118658,
+  // The cube root of one for which (BETA x, y) is -x0^4 times (x, y) on G1.
+  "beta": "0000000000000800008fffbc8bfb95c10064573d512e7608eb809f8837210349069202fc5b46ce35e046a9e458e94683bc19e53f7c63f39dedd94e1dd77d3808",
+  // v^(p - 1), in Fp2.
+  "frobenius_v": [
+    "11e5521bcb21ac3ea8765fdb8a940d9109b4ab1b09723aeae29c73a11e3c586852ec3121d438c2f805c28ebd0522ee2e10f8712f13f86a40f288d055f9920189",
+    "11e5521bcb21ac3ea8765fdb8a940d9109b4ab1b09723aeae29c73a11e3c586852ec3121d438c2f805c28ebd0522ee2e10f8712f13f86a40f288d055f9920189"
+  ],
+  // w^(p - 1) / v, in Fp2.
+  "frobenius_w": [
+    "035ba538b2da929924763dc2e1e85137426f3c2d9950aca22ba572215aa506e8d7fae80e810c85bc994aa862afe639b646cd7a325595f5b97324f5cf05c240c5",
+    "11f9b1c74c5f3802d877b4f217d89bbf891b8c1bc3c7d1ea07448ee2856b89d28a739db0fb0c1b343680b3fdc1d49a1ca79642d518f79d472e181bbeb2fd91e6"
+  ],
+  // The generator of G1, h1 times the point of abscissa 3 with the larger ordinate by sign_GF_p. BLS24_509_PARAMS of
+  // kamel78/efficient-rust-pairings bc646242 holds these points.
+  "g1": [
+    "118f08cec4c82dcaa9c240b50ec60aaff53da181abb24f4f1bb96c09c696da1ffb1794746cf9a0582e5ed2ecb5689c3d57a6140ee29d099619c455279c82e2d3",
+    "086b48a4539e514dbd0754cfe03ddd7a76f9b894af4f84f523d34d14880e62b69e0bf48700be85cf53e15ba009df292e06f4512eb44eb6d3c8be9388e23bed96"
+  ],
+  // The generator of G2, h2 times the point of abscissa 2 with the larger ordinate.
+  "g2": [
+    [
+      "123cc561d1499dae80798048d9f46fdbfcbcd51c4508d60a0c46179bcbff78f80d597747c6b5b97953e9d62586992e2c2a1fc5462c47ae295c72638e85273f8f",
+      "0f97c7e528532cf37f3b8a21fdc07f53f2260d16bb6fa7aecfbce145377167600553784fe96252efecbb3720d2f07bc6f33dfd5aa25dbffd4510405463ffc9f3",
+      "03de8a4c14160d408a6bea37ba5d3444acd95078eca5a76ca38efaf845f4138540b701bb015b5a69ce63d0c815b94d4a566e0860e776b2910be8fc05926fd0f6",
+      "086c71f1c9a51ae6aeec302981522c554f80479568fbd94cc88f13507a9dfb996eedbb728f17104aa0b8bdc129ef769a644f991180ed0ea144b6b335ea6c48a5"
+    ],
+    [
+      "0c7953c751a321fcee30fcfd7897b5e6fe2df1eed13ecbd99584f6f4a915eed9d0de0c254568d8ffaba5431cd61879148038c4b420ff7dec044b3322655c91eb",
+      "0ee4df146811c6677452772ff571ba3a4084ef493a598035ed97041e0d0b794dd61bbe5fbf6de8b4acd3784108e7d4d297183a0f5b3819c78a58de40bcc3741d",
+      "06ed0ec4a37bb33e3f404cca5bc93ba0b9ae66357692a40b396ad84023f6d0244a000978e5f4f4c8b5cf43961466ba245b4ed05c6f61a6720780929174abf85a",
+      "05f972beae3500743c88ded72b744ef5df15e4c28a008f896251220977348789bcb8cd7a867094dff1cf084a41197d3e144237174c32b167a48c2e0b453cc933"
+    ]
+  ],
+  // The least generator of the multiplicative group of the scalars.
+  "scalar_generator": 11,
+  // Z of the Shallue-van de Woestijne map, appendix H.1 of RFC 9380.
+  "svdw_z": 2,
+  // c1 to c4 of appendix F.1 of RFC 9380.
+  "svdw_c": [
+    "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009",
+    "155556ffff39ca9bfcedf2b4f9c0ecf6cb8ac8495d187e8c32ea0103e01090bb626e85bf7c18a0f0cfcb5c6071bad3d2ee63bd076e8d9300a13d118db8bfd2aa",
+    "000000000000600006bffcd68fcb050c04b416dfce2d886b0a077a62958c276c4ed823d44751aa86834ff6b42aef4e2cd136bef9d4af6b67262fa96619dea066",
+    "155556ffff39ca9bfcedf2b4f9c0ecf6cb8ac8495d187e8c32ea0103e01090bb626e85bf7c18a0f0cfcb5c6071bad3d2ee63bd076e8d9300a13d118db8bfd2a8"
+  ],
+  // Bytes of a coordinate.
+  "fp_bytes": 64,
+  // Bytes of a scalar.
+  "fr_bytes": 52,
+  // k of hash_to_field, in bits. Table 5 of ePrint 2024/1223 estimates 193 bits.
+  "level": 192,
+  // The hash of expand_message_xmd, RFC 9380, section 5.3.1.
+  "expand_hash": "SHA-384",
+  // L of hash_to_field, RFC 9380, section 5.
+  "l": 88,
+  // H of KeyGen, bls-signature-07, section 2.2.
+  "key_hash": "SHA-512",
+  // L of KeyGen, bls-signature-07, section 2.3.
+  "keygen_l": 77,
+  // The tag of signatures, by bls-signature-07, section 4.1, over the suite of RFC 9380, section 8.10.
+  "sig_dst": "BLS_SIG_BLS24509G1_XMD:SHA-384_SVDW_RO_POP_",
+  // The tag of proofs of possession.
+  "pop_dst": "BLS_POP_BLS24509G1_XMD:SHA-384_SVDW_RO_POP_"
+}
