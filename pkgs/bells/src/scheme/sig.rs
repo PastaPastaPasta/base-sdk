@@ -178,6 +178,12 @@ impl<P: Bls24Params> Signature<P> {
   }
 }
 
+impl<P: Bls24Params> From<G1<P>> for Signature<P> {
+  fn from(point: G1<P>) -> Self {
+    Self(point)
+  }
+}
+
 impl<P: Bls24Params> PublicKey<P> {
   /// The public key share of `id` from a verification vector, lowest
   /// coefficient first.
