@@ -11,6 +11,7 @@
 extern crate alloc;
 
 mod error;
+mod prelude;
 
 #[expect(unsafe_code, reason = "pointer manipulation")]
 pub mod memops;

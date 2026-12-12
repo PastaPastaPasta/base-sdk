@@ -30,4 +30,12 @@ components at the supported versions without further intervention. Should you wa
 version, please consult the vendor documentation for
 `RUSTUP_TOOLCHAIN` ([source](https://rust-lang.github.io/rustup/environment-variables.html)).
 
+## Installing Go
+
+The Go bindings of `dash-pkc` and their linter, which `just test` and `just lint` run, need [Go](https://go.dev/dl/)
+1.26 or newer and a C compiler for cgo.
+
+On Windows, the bindings link the static library that an `x86_64-pc-windows-gnu` toolchain builds. Select one through
+`RUSTUP_TOOLCHAIN`, such as `stable-x86_64-pc-windows-gnu`, and put the MinGW-w64 `gcc` on `PATH`.
+
 <!-- [include:contrib/README.md:setup] -->

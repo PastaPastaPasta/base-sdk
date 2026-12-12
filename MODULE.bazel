@@ -63,7 +63,10 @@ crate_manifests = use_repo_rule("//bazel:manifest.bzl", "crate_manifests")
 
 crate_manifests(
     name = "crate_manifests",
-    manifests = ["//pkgs/pow:Cargo.toml"],
+    manifests = [
+        "//pkgs/pkc:Cargo.toml",
+        "//pkgs/pow:Cargo.toml",
+    ],
 )
 
 # Its extension reads its own `MODULE.bazel`, which the lockfile records under

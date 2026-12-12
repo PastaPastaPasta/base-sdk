@@ -29,6 +29,9 @@ dash-params = { version = "0.1.0-beta", path = "../../pkgs/params", default-feat
 dash-pkc = { version = "0.3.0-beta", path = "../../pkgs/pkc", default-features = false, features = [
   "full",
 ] }
+dash-pkc-ffi = { version = "0.0.0", path = "../../pkgs/pkc/ffi/rust", default-features = false, features = [
+  "full",
+] }
 dash-pow = { version = "0.1.1-beta", path = "../../pkgs/pow", default-features = false, features = [
   "full",
 ] }

@@ -563,10 +563,11 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
   ///
   /// # Errors
   ///
-  /// Returns `InsufficientShares` when fewer than two shares are given,
-  /// `CountMismatch` when `ids` and `sigs` differ in length,
-  /// `ZeroScalar`/`DuplicateShareId` on bad ids, or `InvalidSignature`
-  /// when a share fails to decode or the recovered point is the identity.
+  /// Returns `InsufficientShares` when fewer than two shares are given, or
+  /// `CountMismatch` when `ids` and `sigs` differ in length.
+  ///
+  /// Returns `ZeroScalar`/`DuplicateShareId` on bad ids, or `InvalidSignature`
+  /// when a share or the recovered point fails to decode.
   fn recover_sig_shares(ids: &[&BlsShareId], sigs: &[&Self::InnerSig]) -> Result<Self::InnerSig, BlsError> {
     if sigs.len() < 2 {
       return Err(BlsError::InsufficientShares);
@@ -584,9 +585,6 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
       .collect::<Result<Vec<_>, BlsError>>()?;
 
     let recovered = threshold::interpolate(&reduced, &points)?;
-    if recovered.is_inf() {
-      return Err(BlsError::InvalidSignature);
-    }
     Self::g2_to_sig(recovered)
   }
 
@@ -597,10 +595,11 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
   ///
   /// # Errors
   ///
-  /// Returns `InsufficientShares` when fewer than two shares are given,
-  /// `CountMismatch` when `ids` and `pks` differ in length,
-  /// `ZeroScalar`/`DuplicateShareId` on bad ids, or `InvalidPublicKey`
-  /// when a share fails to decode or the recovered point is the identity.
+  /// Returns `InsufficientShares` when fewer than two shares are given, or
+  /// `CountMismatch` when `ids` and `pks` differ in length.
+  ///
+  /// Returns `ZeroScalar`/`DuplicateShareId` on bad ids, or `InvalidPublicKey`
+  /// when a share or the recovered point fails to decode.
   fn recover_pk_shares(ids: &[&BlsShareId], pks: &[&Self::InnerPk]) -> Result<Self::InnerPk, BlsError> {
     if pks.len() < 2 {
       return Err(BlsError::InsufficientShares);
@@ -616,9 +615,6 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
       .collect::<Result<Vec<_>, BlsError>>()?;
 
     let recovered = threshold::interpolate(&reduced, &points)?;
-    if recovered.is_inf() {
-      return Err(BlsError::InvalidPublicKey);
-    }
     Self::g1_to_pk(recovered)
   }
 
@@ -680,6 +676,29 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
     let result = threshold::eval_poly(&coeffs_g1, &x);
 
     Self::g1_to_pk(result)
+  }
+
+  /// Derive a signature share from the master signatures, the G2 counterpart
+  /// of [`Self::derive_pk_share`].
+  ///
+  /// # Errors
+  ///
+  /// Returns `InsufficientCoefficients` when fewer than two signatures are
+  /// given, `ZeroScalar` on a zero-reducing id, or `InvalidSignature` when a
+  /// coefficient or the result fails to decode.
+  fn derive_sig_share(master_sigs: &[&Self::InnerSig], id: &BlsShareId) -> Result<Self::InnerSig, BlsError> {
+    if master_sigs.len() < 2 {
+      return Err(BlsError::InsufficientCoefficients);
+    }
+    let coeffs_g2 = master_sigs
+      .iter()
+      .map(|sig| Self::sig_to_g2(sig))
+      .collect::<Result<Vec<_>, BlsError>>()?;
+
+    let x = Fr::from_bendian_reduce(id.as_bytes())?;
+    let result = threshold::eval_poly(&coeffs_g2, &x);
+
+    Self::g2_to_sig(result)
   }
 
   /// Evaluate the master secret polynomial at a participant id, the secret

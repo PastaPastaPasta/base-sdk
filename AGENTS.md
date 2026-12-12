@@ -109,6 +109,10 @@ pkgs/<name>/
   Cargo.toml
 ```
 
+A crate with foreign bindings keeps them under `ffi/`, one directory per language. `ffi/rust` is the `dash-<name>-ffi`
+crate, built as static and shared libraries. `ffi/c` holds its headers and packaging, and every other language binds
+through the C header.
+
 `Cargo.toml` must set:
 
 ```toml

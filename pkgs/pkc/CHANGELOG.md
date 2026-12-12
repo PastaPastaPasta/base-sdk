@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `BlsSignature::derive_share` and `BlsScheme::derive_sig_share`, deriving a participant's signature share from
+  master signatures over one message, the G2 counterpart of `BlsPublicKey::derive_share`.
 - `EcdsaSecretKey::dh_exchange`, emitting a `dh::EcdsaShared`, which holds the compressed shared point at
   `dh::ECDSA_SHARED_LEN` length.
 - `EcdsaSecretKey::encrypt_ss_aes256cbcpkcs7_unauth_sha256dh` and
@@ -47,6 +49,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     `BlsScheme::rawdh_key`.
   - `BlsDhBytes` is now `dh::BlsShared`, `BLS_DH_LEN` is now `dh::BLS_SHARED_LEN`.
 - The `ecdsa` feature now depends on `aes` and `sha2`.
+- **`BlsPublicKey::recover_shares` and `BlsSignature::recover_shares` under `BlsScChia` return the identity that
+  cancelling shares recover, retaining compatibility.** They returned `InvalidPublicKey` and `InvalidSignature`.
+  `BlsScIetf` still refuses it.
 
 ## [0.3.0-beta] - 2026-11-07
 

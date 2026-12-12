@@ -7,8 +7,23 @@
 //! Borrows and writes through raw pointers.
 
 use crate::error::FfiInvalidInput;
+use crate::prelude::*;
 
 use core::{mem, ptr, slice};
+
+/// Borrows one value.
+///
+/// # Errors
+///
+/// Returns `FfiInvalidInput` when `src` is null.
+///
+/// # Safety
+///
+/// Unless null, `src` points to a readable, aligned `T`.
+pub unsafe fn one<'a, T>(src: *const T) -> Result<&'a T, FfiInvalidInput> {
+  // SAFETY: the caller's guarantee for a non-null `src`.
+  unsafe { src.as_ref() }.ok_or(FfiInvalidInput)
+}
 
 /// Borrows one value for writing.
 ///
@@ -23,6 +38,20 @@ use core::{mem, ptr, slice};
 pub unsafe fn one_mut<'a, T>(src: *mut T) -> Result<&'a mut T, FfiInvalidInput> {
   // SAFETY: the caller's guarantee for a non-null `src`.
   unsafe { src.as_mut() }.ok_or(FfiInvalidInput)
+}
+
+/// Borrows `N` bytes.
+///
+/// # Errors
+///
+/// Returns `FfiInvalidInput` when `src` is null.
+///
+/// # Safety
+///
+/// Unless null, `src` points to `N` readable bytes.
+pub unsafe fn array<'a, const N: usize>(src: *const u8) -> Result<&'a [u8; N], FfiInvalidInput> {
+  // SAFETY: the caller's guarantee, and `[u8; N]` has the alignment of `u8`.
+  unsafe { one(src.cast::<[u8; N]>()) }
 }
 
 /// Borrows `n` values laid end to end.
@@ -51,19 +80,48 @@ pub unsafe fn many<'a, T>(src: *const T, n: usize) -> Result<&'a [T], FfiInvalid
   Ok(unsafe { slice::from_raw_parts(src, n) })
 }
 
+/// Splits `n` messages laid end to end by their lengths.
+///
+/// # Errors
+///
+/// Returns `FfiInvalidInput` as [`many`] does for `lens` or `msgs`, or when the
+/// lengths overflow `usize`.
+///
+/// # Safety
+///
+/// As [`many`] for `lens`, and unless the lengths sum to zero, `msgs` points to
+/// as many readable bytes as the lengths sum to.
+pub unsafe fn messages<'a>(msgs: *const u8, lens: *const usize, n: usize) -> Result<Vec<&'a [u8]>, FfiInvalidInput> {
+  // SAFETY: the caller's guarantee for `lens`.
+  let lens = unsafe { many(lens, n) }?;
+  let total = lens
+    .iter()
+    .try_fold(0usize, |acc, len| acc.checked_add(*len))
+    .ok_or(FfiInvalidInput)?;
+  // SAFETY: the caller passes the messages back to back, `total` bytes.
+  let mut rest = unsafe { many(msgs, total) }?;
+  let mut split = Vec::with_capacity(n);
+  for len in lens {
+    let (head, tail) = rest.split_at_checked(*len).ok_or(FfiInvalidInput)?;
+    split.push(head);
+    rest = tail;
+  }
+  Ok(split)
+}
+
 /// Writes a clone of `value` to the caller's slot, then drops `value`.
 ///
 /// # Errors
 ///
-/// Returns `FfiInvalidInput` when `dst` is null.
+/// Returns `FfiInvalidInput`, as the caller's error type, when `dst` is null.
 ///
 /// # Safety
 ///
 /// Unless null, `dst` points to a writable, aligned `T`. The clone overwrites
 /// its earlier contents without dropping them.
-pub unsafe fn emit<T: Clone>(dst: *mut T, value: T) -> Result<(), FfiInvalidInput> {
+pub unsafe fn emit<T: Clone, E: From<FfiInvalidInput>>(dst: *mut T, value: T) -> Result<(), E> {
   if dst.is_null() {
-    return Err(FfiInvalidInput);
+    return Err(FfiInvalidInput.into());
   }
   // SAFETY: the caller passes a writable, aligned `T`.
   unsafe { ptr::write(dst, value.clone()) };
@@ -76,16 +134,20 @@ pub unsafe fn emit<T: Clone>(dst: *mut T, value: T) -> Result<(), FfiInvalidInpu
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
-  use super::{emit, many, one_mut};
+  use super::{array, emit, many, messages, one, one_mut};
   use crate::error::FfiInvalidInput;
+  use crate::prelude::*;
 
+  use core::mem::MaybeUninit;
   use core::ptr;
 
   #[test]
   fn null_inputs_are_refused_unless_empty() {
     // SAFETY: a null pointer is never read, and a zero count reads nothing.
     unsafe {
+      assert_eq!(one::<u32>(ptr::null()), Err(FfiInvalidInput));
       assert_eq!(one_mut::<u32>(ptr::null_mut()), Err(FfiInvalidInput));
+      assert_eq!(array::<4>(ptr::null()), Err(FfiInvalidInput));
       assert_eq!(many::<u32>(ptr::null(), 1), Err(FfiInvalidInput));
       assert_eq!(many::<u32>(ptr::null(), 0), Ok(&[][..]));
     }
@@ -100,14 +162,46 @@ mod tests {
   }
 
   #[test]
+  fn messages_split_back_to_back() {
+    let all = *b"abcdef";
+    let lens = [2usize, 0, 4];
+    // SAFETY: the lengths sum to the six bytes of `all`.
+    let split = unsafe { messages(all.as_ptr(), lens.as_ptr(), lens.len()) }.unwrap();
+    assert_eq!(split, [&b"ab"[..], b"", b"cdef"]);
+  }
+
+  #[test]
+  fn message_lengths_overflowing_usize_are_refused() {
+    let all = [0u8];
+    let lens = [usize::MAX, 1];
+    // SAFETY: the sum overflows before any message is read.
+    let result = unsafe { messages(all.as_ptr(), lens.as_ptr(), lens.len()) };
+    assert_eq!(result, Err(FfiInvalidInput));
+  }
+
+  #[test]
   fn emit_writes_through_and_refuses_null() {
     let mut slot = 0u32;
     // SAFETY: `slot` is a writable, aligned `u32`, and a null slot is refused
     // before any write.
     unsafe {
-      emit(&raw mut slot, 7u32).unwrap();
-      assert_eq!(emit(ptr::null_mut::<u32>(), 7u32), Err(FfiInvalidInput));
+      emit::<_, FfiInvalidInput>(&raw mut slot, 7u32).unwrap();
+      assert_eq!(
+        emit::<_, FfiInvalidInput>(ptr::null_mut::<u32>(), 7u32),
+        Err(FfiInvalidInput)
+      );
     }
     assert_eq!(slot, 7);
+  }
+
+  #[test]
+  fn emit_leaves_owning_values_whole() {
+    let mut slot = MaybeUninit::<Vec<u8>>::uninit();
+    // SAFETY: `slot` is a writable, aligned `Vec`, which `emit` initialises.
+    let slot = unsafe {
+      emit::<_, FfiInvalidInput>(slot.as_mut_ptr(), Vec::from([1, 2, 3])).unwrap();
+      slot.assume_init()
+    };
+    assert_eq!(slot, [1, 2, 3]);
   }
 }

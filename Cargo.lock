@@ -548,6 +548,7 @@ dependencies = [
  "dash-p2p-core",
  "dash-params",
  "dash-pkc",
+ "dash-pkc-ffi",
  "dash-pow",
  "dash-pow-ffi",
  "dash-primitives",
@@ -640,6 +641,18 @@ dependencies = [
  "slh-dsa",
  "subtle",
  "thiserror",
+ "zeroize",
+]
+
+[[package]]
+name = "dash-pkc-ffi"
+version = "0.0.0"
+dependencies = [
+ "dash-dev",
+ "dash-ffi-meta",
+ "dash-pkc",
+ "dash-types",
+ "rstest",
  "zeroize",
 ]
 

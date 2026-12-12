@@ -39,6 +39,7 @@ extensions:
       - ["Bls", "SecretKey", "split"]                     # Issue shares
       - ["Bls", "SecretKey", "derive_share"]              # Get share from master keys
       - ["Bls", "PublicKey", "derive_share"]              # Get share from master keys
+      - ["Bls", "Signature", "derive_share"]              # Get share from master signatures
       - ["Bls", "Signature", "recover_shares"]            # Get signature
       - ["Bls", "PublicKey", "recover_shares"]            # Get master public key
       - ["Bls", "SecretKey", "recover_shares"]            # Get master secret key
