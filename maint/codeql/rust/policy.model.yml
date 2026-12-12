@@ -40,7 +40,7 @@ extensions:
     data:
       # | name             | export mod | foreign crate      | foreign type          |
       # | ---------------- | ---------- | ------------------ | --------------------- |
-      # Crate-level re-exports a macro expands into, kept out of the public API
+      # Crate-level re-exports that macros and fuzz harnesses reach, kept out of the public API
       - ["",                 "__private", "",                  ""]
       # Emits types relying on traits defined by a dependency, part of public API
       - ["bells",            "__deps",    "group",             ""]
