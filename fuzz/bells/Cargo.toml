@@ -1,0 +1,31 @@
+[package]
+name = "bells-fuzz"
+version = "0.0.0"
+publish = false
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+afl = "0.18.2"
+bells = { version = "0.1.0-beta", path = "../../pkgs/bells", default-features = false, features = [
+  "p509",
+] }
+group = { version = "0.14", default-features = false }
+subtle = { version = "2.6.1", default-features = false }
+
+[[bin]]
+name = "decode"
+path = "targets/decode.rs"
+test = false
+doc = false
+bench = false
+
+[lints]
+workspace = true

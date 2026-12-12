@@ -29,6 +29,16 @@ every public recipe.
 | `just test` | Run clippy, then tests, doctests and bench tests over the workspace with default, no and all features, and rustdoc with `--features full`, then the specs of the Go bindings (`pkc::ffi::go::test`) | *None* |
 | `just zbuild *args` | Build every target with Bazel | `bazel build` |
 
+## `bells`
+
+| Recipe | Purpose | Args forwarded |
+| --- | --- | --- |
+| `just bells::fuzz::build ${target}` | Build `${target}` for AFL++ | *None* |
+| `just bells::fuzz::reduce ${target}` | Reduce the AFL++ queue of `${target}` into its corpus | *None* |
+| `just bells::fuzz::run ${target} *args` | Fuzz `${target}` (`decode`) | `afl-fuzz` |
+| `just bells::fuzz::setup` | Install `cargo-afl` and build AFL++ | *None* |
+| `just bells::fuzz::test` | Check the fuzz harness of `bells` | *None* |
+
 ## `pkc`
 
 | Recipe | Purpose | Args forwarded |

@@ -1,5 +1,5 @@
 [workspace]
-members = ["pow"]
+members = ["bells", "pow"]
 resolver = "3"
 
 [workspace.lints.clippy]

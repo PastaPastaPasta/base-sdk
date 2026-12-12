@@ -17,6 +17,7 @@ extensions:
       # | name               | policies                 |
       # | ------------------ | ------------------------ |
       - ["bells",              "enforced, no-serde"]
+      - ["bells-fuzz",         "no-serde"]
       - ["dash-dev",           "private, no-derive"]
       - ["dash-ffi-meta",      "no-serde"]
       - ["dash-num",           "enforced"]
