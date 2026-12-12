@@ -53,7 +53,10 @@ version = "0.0.0"
 dependencies = [
  "afl",
  "bells",
+ "crypto-bigint",
+ "ff",
  "group",
+ "rstest",
  "subtle",
 ]
 

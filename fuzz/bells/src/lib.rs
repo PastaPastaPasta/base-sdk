@@ -7,8 +7,10 @@
 //! Properties `bells` keeps on any input, over each of its curves.
 
 mod decode;
+mod field;
 
 pub use decode::decode;
+pub use field::field;
 
 /// Runs the generic property `$property` over the curve that the first byte
 /// of `$data` picks, on the bytes after it. A new curve takes one line in
