@@ -44,7 +44,8 @@ fn in_own_frame<T>(operation: impl FnOnce() -> T) -> T {
   operation()
 }
 
-/// A secret key of the proof-of-possession scheme. The scalar is nonzero.
+/// A secret key of the proof-of-possession scheme. The scalar is nonzero
+/// until the key is wiped.
 ///
 /// # References
 ///
@@ -179,6 +180,12 @@ impl<P: Bls24Params> Eq for SecretKey<P> {}
 
 impl<P: Bls24Params> Drop for SecretKey<P> {
   fn drop(&mut self) {
+    self.zeroize();
+  }
+}
+
+impl<P: Bls24Params> Zeroize for SecretKey<P> {
+  fn zeroize(&mut self) {
     self.0.zeroize();
   }
 }
@@ -266,6 +273,9 @@ mod tests {
     assert_eq!(SecretKey::key_gen(&[1; 32], Some(&default), b"").unwrap(), sk);
     assert_ne!(SecretKey::key_gen(&[1; 32], Some(KEYGEN_SALT), b"").unwrap(), sk);
     assert_eq!(alloc::format!("{sk:?}"), "SecretKey(..)");
+    let mut wiped = sk.clone();
+    wiped.zeroize();
+    assert!(bool::from(wiped.as_scalar().is_zero()));
 
     assert_eq!(SecretKey::<P>::from_scalar(sk.as_scalar()).unwrap(), sk);
     assert_eq!(
