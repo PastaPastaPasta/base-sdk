@@ -11,6 +11,7 @@ mod common;
 mod decode;
 mod field;
 mod keygen;
+mod recover;
 mod scalar;
 mod verify;
 
@@ -18,6 +19,7 @@ pub use aggregate::aggregate;
 pub use decode::decode;
 pub use field::field;
 pub use keygen::keygen;
+pub use recover::recover;
 pub use scalar::scalar;
 pub use verify::verify;
 

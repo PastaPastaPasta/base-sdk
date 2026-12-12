@@ -57,6 +57,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "recover"
+path = "targets/recover.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "scalar"
 path = "targets/scalar.rs"
 test = false
