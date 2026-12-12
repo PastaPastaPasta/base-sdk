@@ -8,6 +8,7 @@
 
 use crate::macros::{impl_coefficient_ops, impl_monty_ops};
 use crate::params::{BaseField, Bls24Params, ScalarField, Svdw, Twist};
+use crate::prelude::*;
 
 use crypto_bigint::modular::{ConstMontyForm, ConstMontyParams, ConstPrimeMontyParams, FixedMontyParams, PrimeParams};
 use crypto_bigint::{JacobiSymbol, Limb, NonZero, Uint};
@@ -69,6 +70,27 @@ pub trait Element:
       }
     }
     power
+  }
+}
+
+/// Inverts each nonzero value of `values`, with one inversion for all.
+///
+/// # References
+///
+/// - Section 10.3.1, "Speeding the Pollard and Elliptic Curve Methods of Factorization", Mathematics of Computation 48 (1987) <https://doi.org/10.1090/S0025-5718-1987-0866113-7>
+pub(crate) fn batch_invert<F: Element>(values: &mut [F]) {
+  let nonzero = |value: &F| F::conditional_select(value, &F::ONE, value.is_zero());
+  let mut product = F::ONE;
+  let mut products = Vec::with_capacity(values.len());
+  for value in values.iter() {
+    products.push(product);
+    product = product * nonzero(value);
+  }
+  let mut inverse = product.invert().unwrap_or(F::ZERO);
+  for (value, product) in values.iter_mut().zip(products).rev() {
+    let next = inverse * nonzero(value);
+    *value = F::conditional_select(&(inverse * product), &F::ZERO, value.is_zero());
+    inverse = next;
   }
 }
 
@@ -790,7 +812,6 @@ impl<P: Bls24Params, const L: usize, const N: usize> ScalarField for Fr<P, L, N>
 mod tests {
   use super::*;
   use crate::params::Bls24Params;
-  use crate::prelude::*;
   use crate::tests::{be_words, modulus_be, order_be, per_curve, sample_fp, sample_fp4, small, Fnv};
   use crate::tower::{Fp2, Fp4};
 

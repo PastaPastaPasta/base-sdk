@@ -146,19 +146,31 @@ fn signed<P: Bls24Params>(f: Fp24<P>) -> Fp24<P> {
   Fp24::conditional_select(&f, &f.conjugate(), Choice::from(u8::from(P::SEED < 0)))
 }
 
-/// Returns the power to the seed, for `f` in the cyclotomic subgroup.
+/// Returns the power to the seed, for `f` in the cyclotomic subgroup. The
+/// squares run compressed, and those of the digits of the seed decompress
+/// together.
+///
+/// # References
+///
+/// - Section 4.1, "Squaring in Cyclotomic Subgroups", IACR ePrint 2010/542 <https://eprint.iacr.org/2010/542>
 fn pow_seed<P: Bls24Params>(f: Fp24<P>) -> Fp24<P> {
-  let inverse = f.conjugate();
   let digits = naf(P::SEED.unsigned_abs());
-  let mut power = f;
-  for digit in digits.iter().rev().skip(1) {
-    power = power.cyclotomic_square();
-    match digit {
-      1 => power = power * f,
-      -1 => power = power * inverse,
-      _ => {}
+  let mut compressed = f.compress();
+  let mut squares = Vec::new();
+  for digit in digits.iter().skip(1) {
+    compressed = Fp24::compressed_square(compressed);
+    if *digit != 0 {
+      squares.push(compressed);
     }
   }
+  let lowest = digits.first().filter(|digit| **digit != 0).map(|_| f);
+  let power = digits
+    .iter()
+    .filter(|digit| **digit != 0)
+    .zip(lowest.into_iter().chain(Fp24::decompress(&squares)))
+    .map(|(digit, power)| if *digit < 0 { power.conjugate() } else { power })
+    .reduce(|product, power| product * power)
+    .unwrap_or(Fp24::ONE);
   // The conjugate is the inverse in the cyclotomic subgroup.
   signed::<P>(power)
 }
@@ -181,7 +193,7 @@ pub fn final_exponentiation<P: Bls24Params>(f: Fp24<P>) -> Fp24<P> {
   let c = pow_seed(b) * b.frobenius();
   let d = pow_seed(pow_seed(c)) * c.frobenius_k(2);
   let e = pow_seed(pow_seed(pow_seed(pow_seed(d)))) * d.frobenius_k(4) * d.conjugate();
-  e * f.square() * f
+  e * f.cyclotomic_square() * f
 }
 
 /// Whether the product of the pairings of the pairs is one.

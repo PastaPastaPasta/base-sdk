@@ -6,9 +6,10 @@
 
 //! Extension fields of a BLS24 curve.
 
-use crate::field::{Element, Quadratic, QuadraticConfig};
+use crate::field::{batch_invert, Element, Quadratic, QuadraticConfig};
 use crate::macros::impl_coefficient_ops;
 use crate::params::{BaseField, Bls24Params};
+use crate::prelude::*;
 
 use subtle::{Choice, ConditionallySelectable, ConstantTimeEq, CtOption};
 
@@ -109,6 +110,18 @@ impl<P: Bls24Params> Fp4<P> {
     let [v0, v1] = P::Fp::FROBENIUS_V;
     Self::new(self.c0.conjugate(), self.c1.conjugate() * Fp2::new(v0, v1))
   }
+}
+
+/// Returns `(low + high * y)^2` in `Fp4[y] / (y^2 - v)`.
+fn fp8_square<P: Bls24Params>(low: Fp4<P>, high: Fp4<P>) -> (Fp4<P>, Fp4<P>) {
+  let product = low * high;
+  let c0 = (low + high) * (low + high.mul_by_v()) - product - product.mul_by_v();
+  (c0, product.double())
+}
+
+/// Returns `3 * a`.
+fn triple<F: Element>(a: F) -> F {
+  a.double() + a
 }
 
 /// Returns `w^(k * (p - 1))` for `k` from 0 to 5.
@@ -231,24 +244,66 @@ impl<P: Bls24Params> Fp24<P> {
   /// - Section 3.2, "Faster Squaring in the Cyclotomic Subgroup of Sixth Degree
   ///   Extensions", IACR ePrint 2009/565 <https://eprint.iacr.org/2009/565>
   pub fn cyclotomic_square(&self) -> Self {
-    let square = |low: Fp4<P>, high: Fp4<P>| {
-      let product = low * high;
-      let c0 = (low + high) * (low + high.mul_by_v()) - product - product.mul_by_v();
-      (c0, product.double())
-    };
-    let triple = |a: Fp4<P>| a.double() + a;
     let a = self.coefficients();
-    let (t0, t1) = square(a[0], a[3]);
-    let (t2, t3) = square(a[1], a[4]);
-    let (t4, t5) = square(a[2], a[5]);
-    Self::from_coefficients([
-      triple(t0) - a[0].double(),
-      triple(t5.mul_by_v()) + a[1].double(),
-      triple(t2) - a[2].double(),
-      triple(t1) + a[3].double(),
-      triple(t4) - a[4].double(),
-      triple(t3) + a[5].double(),
-    ])
+    let (t0, t1) = fp8_square(a[0], a[3]);
+    let [a1, a2, a4, a5] = Self::compressed_square(self.compress());
+    Self::from_coefficients([triple(t0) - a[0].double(), a1, a2, triple(t1) + a[3].double(), a4, a5])
+  }
+
+  /// Returns the coefficients of `w`, `w^2`, `w^4` and `w^5`, which determine
+  /// an element of the cyclotomic subgroup.
+  pub(crate) fn compress(&self) -> [Fp4<P>; 4] {
+    [self.c1.c0, self.c0.c1, self.c0.c2, self.c1.c2]
+  }
+
+  /// Returns the compressed square of a compressed element of the cyclotomic
+  /// subgroup. The four coefficients of the square depend on those of the
+  /// element alone, which spares a third of the square.
+  ///
+  /// # References
+  ///
+  /// - Theorem 3.2, "Squaring in Cyclotomic Subgroups", IACR ePrint 2010/542 <https://eprint.iacr.org/2010/542>
+  pub(crate) fn compressed_square([a1, a2, a4, a5]: [Fp4<P>; 4]) -> [Fp4<P>; 4] {
+    let (t2, t3) = fp8_square(a1, a4);
+    let (t4, t5) = fp8_square(a2, a5);
+    [
+      triple(t5.mul_by_v()) + a1.double(),
+      triple(t2) - a2.double(),
+      triple(t4) - a4.double(),
+      triple(t3) + a5.double(),
+    ]
+  }
+
+  /// Returns the elements of the cyclotomic subgroup that `compressed` holds,
+  /// with one inversion for all.
+  ///
+  /// An element is `A + B w + C w^2` over `Fp4[y] / (y^2 - v)`, for `y = w^3`.
+  /// The square of Granger and Scott takes `2 A B + y C^2` to
+  /// `3 y C^2 + 2 conj(B)`, so `A` is `(y C^2 + conj(B)) / B`.
+  ///
+  /// # References
+  ///
+  /// - Section 3.2, "Faster Squaring in the Cyclotomic Subgroup of Sixth Degree
+  ///   Extensions", IACR ePrint 2009/565 <https://eprint.iacr.org/2009/565>
+  pub(crate) fn decompress(compressed: &[[Fp4<P>; 4]]) -> Vec<Self> {
+    let mut inverses: Vec<Fp4<P>> = compressed
+      .iter()
+      .map(|[a1, _, a4, _]| a1.square() - a4.square().mul_by_v())
+      .collect();
+    batch_invert(&mut inverses);
+    compressed
+      .iter()
+      .zip(inverses)
+      .map(|(&[a1, a2, a4, a5], inverse)| {
+        let (t0, t1) = fp8_square(a2, a5);
+        let (r0, r1) = (t1.mul_by_v() + a1, t0 - a4);
+        let a0 = (r0 * a1 - (r1 * a4).mul_by_v()) * inverse;
+        let a3 = (r1 * a1 - r0 * a4) * inverse;
+        // `B` is zero for the element one alone.
+        let a0 = Fp4::conditional_select(&a0, &Fp4::ONE, inverse.is_zero());
+        Self::from_coefficients([a0, a1, a2, a3, a4, a5])
+      })
+      .collect()
   }
 
   /// Returns the product with `c0 + c1 * w + c2 * w^2 + c3 * w^3`.
@@ -263,7 +318,6 @@ impl<P: Bls24Params> Fp24<P> {
 #[cfg(all(test, feature = "p509"))]
 mod tests {
   use super::*;
-  use crate::prelude::*;
   use crate::tests::{be_words, modulus_be, per_curve, sample_fp, sample_fp24, sample_fp4};
 
   fn check_field<F: Element>(elements: &[F]) {
@@ -364,6 +418,12 @@ mod tests {
       let cyclotomic = unitary.frobenius_k(4) * unitary;
       assert_eq!(cyclotomic * cyclotomic.conjugate(), Fp24::ONE);
       assert_eq!(cyclotomic.cyclotomic_square(), cyclotomic.square());
+      let squared = Fp24::compressed_square(cyclotomic.compress());
+      assert_eq!(squared, cyclotomic.square().compress());
+      assert_eq!(
+        Fp24::decompress(&[cyclotomic.compress(), Fp24::<P>::ONE.compress(), squared]),
+        [cyclotomic, Fp24::ONE, cyclotomic.square()]
+      );
     }
   }
 
