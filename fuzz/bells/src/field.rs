@@ -17,6 +17,9 @@ type Int = U1024;
 /// Bytes of an operand, a flag byte and a number.
 pub const OPERAND_BYTES: usize = 1 + Int::BYTES;
 
+/// Operands that one input holds.
+const OPERANDS: usize = 16;
+
 /// Operand flag for the negative of the number.
 const FLAG_NEGATE: u8 = 0x01;
 
@@ -48,19 +51,25 @@ fn modulus(value: Int) -> NonZero<Int> {
   NonZero::new(value).unwrap_or(NonZero::<Int>::ONE)
 }
 
-/// Splits `data` into two operands, each a flag byte and [`Int::BYTES`]
-/// big-endian bytes, zero where the input ends.
-fn operands(data: &[u8]) -> [(u8, [u8; Int::BYTES]); 2] {
-  let mut chunks = data.chunks(OPERAND_BYTES);
-  core::array::from_fn(|_| {
-    let mut operand = [0u8; OPERAND_BYTES];
-    if let Some(chunk) = chunks.next() {
-      operand[..chunk.len()].copy_from_slice(chunk);
-    }
-    let mut bytes = [0u8; Int::BYTES];
-    bytes.copy_from_slice(&operand[1..]);
-    (operand[0], bytes)
-  })
+/// Splits `data` into [`OPERANDS`] operands, each a flag byte and
+/// [`Int::BYTES`] big-endian bytes. The first two are zero where the input
+/// ends. The input repeats in turn for the rest, so a short input still
+/// feeds every operand.
+fn operands(data: &[u8]) -> [(u8, [u8; Int::BYTES]); OPERANDS] {
+  let mut operands = [(0u8, [0u8; Int::BYTES]); OPERANDS];
+  let mut read = 0;
+  for (operand, chunk) in operands.iter_mut().zip(data.chunks(OPERAND_BYTES)) {
+    let mut bytes = [0u8; OPERAND_BYTES];
+    bytes[..chunk.len()].copy_from_slice(chunk);
+    operand.0 = bytes[0];
+    operand.1.copy_from_slice(&bytes[1..]);
+    read += 1;
+  }
+  let read = read.max(2);
+  for index in read..OPERANDS {
+    operands[index] = operands[index % read];
+  }
+  operands
 }
 
 /// Returns the operand `(flag, bytes)` modulo `m`, negated under
@@ -142,7 +151,7 @@ pub fn field<P: Bls24Params>(data: &[u8]) {
 }
 
 /// Asserts the base field of `P` agrees with the integers modulo its prime.
-fn assert_base_field<P: Bls24Params>(operands: &[(u8, [u8; Int::BYTES]); 2], reduced: &[u8]) {
+fn assert_base_field<P: Bls24Params>(operands: &[(u8, [u8; Int::BYTES]); OPERANDS], reduced: &[u8]) {
   let p = modulus(prime(P::SEED));
   let [a, b] = [reduce(&operands[0], &p), reduce(&operands[1], &p)];
   let (x, y, integer) = (base::<P>(&a), base::<P>(&b), base_integer::<P>);
@@ -153,6 +162,8 @@ fn assert_base_field<P: Bls24Params>(operands: &[(u8, [u8; Int::BYTES]); 2], red
   assert_eq!(integer(&x.double()), a.double_mod(&p), "double");
   assert_eq!(integer(&(x * y)), a.mul_mod(&b, &p), "product");
   assert_eq!(integer(&x.square()), a.square_mod(&p), "square");
+  let values = operands.each_ref().map(|operand| reduce(operand, &p));
+  assert_sums_of_products::<P>(&values, &p);
   let inverse = Option::<P::Fp>::from(x.invert()).map(|inverse| integer(&inverse));
   assert_eq!(inverse, a.invert_mod(&p).into_option(), "inverse");
   assert_eq!(bool::from(x.is_odd()), a.is_odd().to_bool(), "parity");
@@ -172,9 +183,38 @@ fn assert_base_field<P: Bls24Params>(operands: &[(u8, [u8; Int::BYTES]); 2], red
   assert_eq!(wide, horner(reduced, &p), "reducing decoding");
 }
 
+/// Asserts the sums of products of the base field of `P` agree with the
+/// integers modulo its prime on the `values`.
+fn assert_sums_of_products<P: Bls24Params>(values: &[Int; OPERANDS], p: &NonZero<Int>) {
+  assert_sum_of_products::<P, 2, 0>(values, p);
+  assert_sum_of_products::<P, 4, 0>(values, p);
+  assert_sum_of_products::<P, 8, 0>(values, p);
+  assert_sum_of_products::<P, 1, 1>(values, p);
+  assert_sum_of_products::<P, 2, 2>(values, p);
+  assert_sum_of_products::<P, 4, 4>(values, p);
+  assert_sum_of_products::<P, 0, 3>(values, p);
+  // Past the eight products that one interleaved sum holds.
+  assert_sum_of_products::<P, 24, 0>(values, p);
+  assert_sum_of_products::<P, 9, 15>(values, p);
+}
+
+/// Asserts the sum of `N` products of the base field of `P` less `Q` more is
+/// that of the products of the `values`, taken in turn.
+fn assert_sum_of_products<P: Bls24Params, const N: usize, const Q: usize>(values: &[Int; OPERANDS], p: &NonZero<Int>) {
+  let pick = |index: usize| values[index % OPERANDS];
+  let pair = |index: usize| (base::<P>(&pick(2 * index)), base::<P>(&pick(2 * index + 1)));
+  let product = |index: usize| pick(2 * index).mul_mod(&pick(2 * index + 1), p);
+  let plus: [(P::Fp, P::Fp); N] = core::array::from_fn(pair);
+  let minus: [(P::Fp, P::Fp); Q] = core::array::from_fn(|index| pair(N + index));
+  let sum = (0..N).fold(Int::ZERO, |sum, index| sum.add_mod(&product(index), p));
+  let expected = (N..N + Q).fold(sum, |sum, index| sum.sub_mod(&product(index), p));
+  let actual = base_integer::<P>(&P::Fp::sum_of_products(&plus, &minus));
+  assert_eq!(actual, expected, "sum of {N} products less {Q}");
+}
+
 /// Asserts the scalar field of `P` agrees with the integers modulo its
 /// order.
-fn assert_scalar_field<P: Bls24Params>(operands: &[(u8, [u8; Int::BYTES]); 2], reduced: &[u8]) {
+fn assert_scalar_field<P: Bls24Params>(operands: &[(u8, [u8; Int::BYTES]); OPERANDS], reduced: &[u8]) {
   let r = modulus(order(P::SEED));
   let [a, b] = [reduce(&operands[0], &r), reduce(&operands[1], &r)];
   let (x, y, integer) = (scalar::<P>(&a), scalar::<P>(&b), scalar_integer::<P>);
@@ -238,7 +278,7 @@ mod tests {
   #[rstest]
   fn seeded_inputs_pass() {
     let mut state = 0x9e37_79b9_7f4a_7c15u64;
-    let mut input = [0u8; 1 + 2 * OPERAND_BYTES];
+    let mut input = [0u8; 1 + 4 * OPERAND_BYTES];
     for round in 0..300u32 {
       for byte in &mut input {
         state = state
