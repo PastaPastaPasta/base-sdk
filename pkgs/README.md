@@ -17,7 +17,7 @@ every public recipe.
 | `just <crate>::zbuild *args` | Build the crate with Bazel | `bazel build` |
 | `just bench` | Run every benchmark in the workspace with `--features full` | *None* |
 | `just build` | Build the workspace once per feature | *None* |
-| `just comb` | Run `lint`, `test` and `pow::fuzz::test` on every commit since `develop` | *None* |
+| `just comb` | Run `lint`, `test`, `bells::fuzz::test` and `pow::fuzz::test` on every commit since `develop` | *None* |
 | `just gha::lock` | Pin every action in `actions.lock`, keeping major version refs | *None* |
 | `just gha::setup` | Install or upgrade the `gh actions-lock` extension | *None* |
 | `just gha::verify` | Check that `actions.lock` covers every action and each pin resolves | *None* |

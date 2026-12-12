@@ -33,7 +33,7 @@ build:
     cargo hack {{ crates }} {{ each }} build
 
 comb:
-    {{ python }} contrib/git_filter.py --fast-fail --env NEXTEST_PROFILE=fail-fast develop HEAD -- just lint test pow::fuzz::test
+    {{ python }} contrib/git_filter.py --fast-fail --env NEXTEST_PROFILE=fail-fast develop HEAD -- just lint test bells::fuzz::test pow::fuzz::test
 
 lint:
     {{ python }} maint/lint_all.py --exclude lint_codeql
