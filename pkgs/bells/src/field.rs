@@ -44,6 +44,11 @@ pub trait Element:
 
   fn invert(&self) -> CtOption<Self>;
 
+  /// Returns `a * b + c * d`.
+  fn sum_of_two_products(a: Self, b: Self, c: Self, d: Self) -> Self {
+    a * b + c * d
+  }
+
   fn square(&self) -> Self {
     *self * *self
   }
@@ -137,6 +142,16 @@ pub trait QuadraticConfig: 'static + Copy + Debug + Default + Eq + Hash + Send +
     Quadratic::new(low + Self::mul_by_non_residue(high), cross)
   }
 
+  /// Returns `a * b + c * d`.
+  fn sum_of_two_products(
+    a: Quadratic<Self>,
+    b: Quadratic<Self>,
+    c: Quadratic<Self>,
+    d: Quadratic<Self>,
+  ) -> Quadratic<Self> {
+    a * b + c * d
+  }
+
   /// Returns `a^2`, by two products.
   fn square(a: Quadratic<Self>) -> Quadratic<Self> {
     let product = a.c0 * a.c1;
@@ -192,6 +207,10 @@ impl<C: QuadraticConfig> Element for Quadratic<C> {
       .norm()
       .invert()
       .map(|norm_inverse| Self::new(self.c0 * norm_inverse, -(self.c1 * norm_inverse)))
+  }
+
+  fn sum_of_two_products(a: Self, b: Self, c: Self, d: Self) -> Self {
+    C::sum_of_two_products(a, b, c, d)
   }
 
   fn square(&self) -> Self {

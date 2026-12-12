@@ -75,6 +75,11 @@ fn fp4_square<P: Bls24Params>(bencher: Bencher) {
   bencher.bench(|| black_box(a[0]).square());
 }
 
+fn fp4_sum_of_two_products<P: Bls24Params>(bencher: Bencher) {
+  let a = fp4::<P>();
+  bencher.bench(|| Fp4::<P>::sum_of_two_products(black_box(a[0]), black_box(a[1]), black_box(a[2]), black_box(a[3])));
+}
+
 fn fp_invert<P: Bls24Params>(bencher: Bencher) {
   let a = fp::<P>(1);
   bencher.bench(|| black_box(a).invert());
@@ -209,7 +214,7 @@ where
 macro_rules! curve {
   ($params:ty) => {
     curve!(@plain $params: fp_mul fp_square fp_invert fp_sqrt fp24_mul fp24_square fp24_cyclotomic_square);
-    curve!(@plain $params: fp4_mul fp4_square);
+    curve!(@plain $params: fp4_mul fp4_square fp4_sum_of_two_products);
     curve!(@plain $params: g1_mul g2_mul g1_decode g2_decode);
     curve!(@plain $params: hash miller final_exp pairing);
     curve!(@plain $params: public_key sign verify);

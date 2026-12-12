@@ -78,6 +78,18 @@ impl<P: Bls24Params> QuadraticConfig for Fp4Config<P> {
     )
   }
 
+  fn sum_of_two_products(a: Fp4<P>, b: Fp4<P>, c: Fp4<P>, d: Fp4<P>) -> Fp4<P> {
+    Fp4::new(
+      Fp2::sum_of_products::<4, 8>(&[
+        (a.c0, b.c0),
+        (Self::mul_by_non_residue(a.c1), b.c1),
+        (c.c0, d.c0),
+        (Self::mul_by_non_residue(c.c1), d.c1),
+      ]),
+      Fp2::sum_of_products::<4, 8>(&[(a.c0, b.c1), (a.c1, b.c0), (c.c0, d.c1), (c.c1, d.c0)]),
+    )
+  }
+
   fn square(a: Fp4<P>) -> Fp4<P> {
     Fp4::new(
       Fp2::sum_of_products::<2, 4>(&[(a.c0, a.c0), (Self::mul_by_non_residue(a.c1), a.c1)]),
@@ -398,6 +410,7 @@ mod tests {
       let (f, g) = (pair[0], pair[1]);
       let line = Fp24::from_coefficients([a, b, c, g.c0.c0, zero, zero]);
       assert_eq!(f.mul_by_line([a, b, c, g.c0.c0]), f * line);
+      assert_eq!(Fp4::sum_of_two_products(a, b, c, g.c0.c0), a * b + c * g.c0.c0);
       assert_eq!(f.c0.mul_by_01(a, b), f.c0 * Fp12::new(a, b, zero));
       assert_eq!(f.c0.mul_by_s(), f.c0 * Fp12::new(zero, Fp4::ONE, zero));
       assert_eq!(a.mul_by_v(), a * Fp4::new(Fp2::ZERO, Fp2::ONE));
