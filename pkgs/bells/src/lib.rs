@@ -34,7 +34,10 @@ pub mod __private {
   #[cfg(feature = "__k24")]
   pub use crate::{
     field::{Element, SignedField},
+    h2c::hash_to_g1,
+    pairing::{final_exponentiation, miller_loop},
     params::{BaseField, ScalarField},
+    tower::Fp24,
   };
 }
 

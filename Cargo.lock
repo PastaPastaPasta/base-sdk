@@ -109,6 +109,7 @@ dependencies = [
  "curve25519-dalek",
  "dash-dev",
  "digest",
+ "divan",
  "ff",
  "group",
  "hkdf",

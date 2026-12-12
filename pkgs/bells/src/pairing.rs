@@ -106,7 +106,7 @@ struct Pair<P: Bls24Params> {
 /// Returns the product of the Miller functions of length `x0` of the pairs, in
 /// time that varies with the public pairs. A pair with a point at infinity
 /// counts as one.
-pub(crate) fn miller_loop<P: Bls24Params>(pairs: &[(G1<P>, G2<P>)]) -> Fp24<P> {
+pub fn miller_loop<P: Bls24Params>(pairs: &[(G1<P>, G2<P>)]) -> Fp24<P> {
   let mut pairs: Vec<Pair<P>> = pairs
     .iter()
     .filter_map(|(g1, g2)| {
@@ -172,7 +172,7 @@ fn pow_seed<P: Bls24Params>(f: Fp24<P>) -> Fp24<P> {
 ///
 /// - Section 5, "Efficient Final Exponentiation via Cyclotomic Structure for Pairings over Families of Elliptic Curves", IACR ePrint 2020/875 <https://eprint.iacr.org/2020/875>
 /// - Appendix B.1, "Cofactors in Existing Libraries", draft-irtf-cfrg-pairing-friendly-curves-16 <https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/16/>
-pub(crate) fn final_exponentiation<P: Bls24Params>(f: Fp24<P>) -> Fp24<P> {
+pub fn final_exponentiation<P: Bls24Params>(f: Fp24<P>) -> Fp24<P> {
   let f = f.conjugate() * f.invert().unwrap_or(Fp24::ZERO);
   let f = f.frobenius_k(4) * f;
 

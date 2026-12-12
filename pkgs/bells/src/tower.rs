@@ -189,7 +189,7 @@ impl<P: Bls24Params> Fp24<P> {
   ///
   /// - Section 3.2, "Faster Squaring in the Cyclotomic Subgroup of Sixth Degree
   ///   Extensions", IACR ePrint 2009/565 <https://eprint.iacr.org/2009/565>
-  pub(crate) fn cyclotomic_square(&self) -> Self {
+  pub fn cyclotomic_square(&self) -> Self {
     let square = |low: Fp4<P>, high: Fp4<P>| {
       let product = low * high;
       let c0 = (low + high) * (low + high.mul_by_v()) - product - product.mul_by_v();
