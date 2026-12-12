@@ -6,15 +6,20 @@
 
 //! Properties `bells` keeps on any input, over each of its curves.
 
+mod aggregate;
+mod common;
 mod decode;
 mod field;
 mod keygen;
 mod scalar;
+mod verify;
 
+pub use aggregate::aggregate;
 pub use decode::decode;
 pub use field::field;
 pub use keygen::keygen;
 pub use scalar::scalar;
+pub use verify::verify;
 
 /// Runs the generic property `$property` over the curve that the first byte
 /// of `$data` picks, on the bytes after it. A new curve takes one line in

@@ -29,6 +29,13 @@ zeroize = { version = "1.9.0", default-features = false }
 rstest = "0.25"
 
 [[bin]]
+name = "aggregate"
+path = "targets/aggregate.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "decode"
 path = "targets/decode.rs"
 test = false
@@ -52,6 +59,13 @@ bench = false
 [[bin]]
 name = "scalar"
 path = "targets/scalar.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "verify"
+path = "targets/verify.rs"
 test = false
 doc = false
 bench = false
