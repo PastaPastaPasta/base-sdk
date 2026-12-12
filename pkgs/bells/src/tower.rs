@@ -143,9 +143,14 @@ fn fp8_square<P: Bls24Params>(low: Fp4<P>, high: Fp4<P>) -> (Fp4<P>, Fp4<P>) {
   (c0, product.double())
 }
 
-/// Returns `3 * a`.
-fn triple<F: Element>(a: F) -> F {
-  a.double() + a
+/// Returns `3 * a + 2 * b`, by three sums.
+fn triple_plus_double<F: Element>(a: F, b: F) -> F {
+  (a + b).double() + a
+}
+
+/// Returns `3 * a - 2 * b`, by three sums.
+fn triple_less_double<F: Element>(a: F, b: F) -> F {
+  (a - b).double() + a
 }
 
 /// The element `c0 + c1 * s + c2 * s^2` of `Fp12 = Fp4[s] / (s^3 - v)`.
@@ -260,7 +265,14 @@ impl<P: Bls24Params> Fp24<P> {
     let a = self.coefficients();
     let (t0, t1) = fp8_square(a[0], a[3]);
     let [a1, a2, a4, a5] = Self::compressed_square(self.compress());
-    Self::from_coefficients([triple(t0) - a[0].double(), a1, a2, triple(t1) + a[3].double(), a4, a5])
+    Self::from_coefficients([
+      triple_less_double(t0, a[0]),
+      a1,
+      a2,
+      triple_plus_double(t1, a[3]),
+      a4,
+      a5,
+    ])
   }
 
   /// Returns the coefficients of `w`, `w^2`, `w^4` and `w^5`, which determine
@@ -280,10 +292,10 @@ impl<P: Bls24Params> Fp24<P> {
     let (t2, t3) = fp8_square(a1, a4);
     let (t4, t5) = fp8_square(a2, a5);
     [
-      triple(t5.mul_by_v()) + a1.double(),
-      triple(t2) - a2.double(),
-      triple(t4) - a4.double(),
-      triple(t3) + a5.double(),
+      triple_plus_double(t5.mul_by_v(), a1),
+      triple_less_double(t2, a2),
+      triple_less_double(t4, a4),
+      triple_plus_double(t3, a5),
     ]
   }
 
