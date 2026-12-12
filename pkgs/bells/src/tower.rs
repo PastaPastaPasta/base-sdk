@@ -30,8 +30,8 @@ impl<P: Bls24Params> QuadraticConfig for Fp2Config<P> {
 
   fn mul(a: Fp2<P>, b: Fp2<P>) -> Fp2<P> {
     Fp2::new(
-      P::Fp::sum_of_products(&[(a.c0, b.c0), (-a.c1, b.c1)]),
-      P::Fp::sum_of_products(&[(a.c0, b.c1), (a.c1, b.c0)]),
+      P::Fp::sum_of_products(&[(a.c0, b.c0)], &[(a.c1, b.c1)]),
+      P::Fp::sum_of_products(&[(a.c0, b.c1), (a.c1, b.c0)], &[]),
     )
   }
 
@@ -49,13 +49,17 @@ impl<P: Bls24Params> Fp2<P> {
   /// coefficient is one sum of products of the base field.
   fn sum_of_products<const N: usize, const M: usize>(pairs: &[(Self, Self); N]) -> Self {
     const { assert!(M == 2 * N, "a product in Fp2 is two of the base field") };
-    let mut real = [(P::Fp::ZERO, P::Fp::ZERO); M];
-    let mut imaginary = real;
+    let mut plus = [(P::Fp::ZERO, P::Fp::ZERO); N];
+    let mut minus = plus;
+    let mut imaginary = [(P::Fp::ZERO, P::Fp::ZERO); M];
     for (i, (a, b)) in pairs.iter().enumerate() {
-      (real[2 * i], real[2 * i + 1]) = ((a.c0, b.c0), (-a.c1, b.c1));
+      (plus[i], minus[i]) = ((a.c0, b.c0), (a.c1, b.c1));
       (imaginary[2 * i], imaginary[2 * i + 1]) = ((a.c0, b.c1), (a.c1, b.c0));
     }
-    Self::new(P::Fp::sum_of_products(&real), P::Fp::sum_of_products(&imaginary))
+    Self::new(
+      P::Fp::sum_of_products(&plus, &minus),
+      P::Fp::sum_of_products(&imaginary, &[]),
+    )
   }
 }
 
@@ -420,8 +424,12 @@ mod tests {
         (b.c0.c0, b.c0.c1),
         (b.c1.c0, b.c1.c1),
       ];
-      let sum = pairs.iter().fold(P::Fp::ZERO, |sum, (x, y)| sum + *x * *y);
-      assert_eq!(P::Fp::sum_of_products(&pairs), sum);
+      let [first, second, third, fourth] = pairs.map(|(x, y)| x * y);
+      assert_eq!(P::Fp::sum_of_products(&pairs, &[]), first + second + third + fourth);
+      assert_eq!(
+        P::Fp::sum_of_products(&[pairs[0], pairs[1]], &[pairs[2], pairs[3]]),
+        first + second - third - fourth
+      );
       let k = b.c0.c0;
       assert_eq!(a.mul_by_fp(k), a * Fp4::new(Fp2::new(k, P::Fp::ZERO), Fp2::ZERO));
 

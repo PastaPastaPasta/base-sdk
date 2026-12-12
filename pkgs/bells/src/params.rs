@@ -73,8 +73,9 @@ pub trait BaseField: SignedField {
   /// Returns the number big-endian `bytes` are, modulo the modulus.
   fn from_be_bytes_reduced(bytes: &[u8]) -> Self;
 
-  /// Returns the sum of the products of the `pairs`.
-  fn sum_of_products<const N: usize>(pairs: &[(Self, Self); N]) -> Self;
+  /// Returns the sum of the products of the `plus` pairs, less the products
+  /// of the `minus` pairs.
+  fn sum_of_products<const N: usize, const M: usize>(plus: &[(Self, Self); N], minus: &[(Self, Self); M]) -> Self;
 
   /// Returns a square root in constant time, none for a non-square.
   fn sqrt(&self) -> CtOption<Self>;

@@ -57,7 +57,7 @@ fn fp_square<P: Bls24Params>(bencher: Bencher) {
 fn fp_sum_of_products<P: Bls24Params, const N: usize>(bencher: Bencher) {
   let pairs: [(P::Fp, P::Fp); N] =
     core::array::from_fn(|index| (fp::<P>(2 * index as u8 + 1), fp::<P>(2 * index as u8 + 2)));
-  bencher.bench(|| P::Fp::sum_of_products(black_box(&pairs)));
+  bencher.bench(|| P::Fp::sum_of_products(black_box(&pairs), &[]));
 }
 
 /// Coefficients of a Miller function, elements of `Fp4`.

@@ -578,18 +578,24 @@ impl<P: Bls24Params, const L: usize> BaseField for Fp<P, L> {
     Self(reduce_be(bytes, Self::BYTES))
   }
 
-  /// The products interleave with one reduction, which spares the sums and
-  /// reductions of each product apart.
+  /// The products of one sign interleave with one reduction while their sum
+  /// stays below the modulus times the Montgomery radix. That spares the sums
+  /// and reductions of each product apart.
   ///
   /// # References
   ///
-  /// - Algorithm 2 of "Efficient Algorithms for Large Prime Characteristic Fields and Their Application to Bilinear Pairings", IACR ePrint 2022/367 <https://eprint.iacr.org/2022/367>
-  fn sum_of_products<const N: usize>(pairs: &[(Self, Self); N]) -> Self {
-    let mut forms = [(ConstMontyForm::ZERO, ConstMontyForm::ZERO); N];
-    for (form, (a, b)) in forms.iter_mut().zip(pairs) {
+  /// - Algorithm 2, "Efficient Algorithms for Large Prime Characteristic Fields
+  ///   and Their Application to Bilinear Pairings", IACR ePrint 2022/367 <https://eprint.iacr.org/2022/367>
+  fn sum_of_products<const N: usize, const M: usize>(plus: &[(Self, Self); N], minus: &[(Self, Self); M]) -> Self {
+    let mut added = [(ConstMontyForm::ZERO, ConstMontyForm::ZERO); N];
+    for (form, (a, b)) in added.iter_mut().zip(plus) {
       *form = (a.0, b.0);
     }
-    Self(monty::sum_of_products(&forms))
+    let mut taken = [(ConstMontyForm::ZERO, ConstMontyForm::ZERO); M];
+    for (form, (a, b)) in taken.iter_mut().zip(minus) {
+      *form = (a.0, b.0);
+    }
+    Self(monty::sum_of_products(&added, &taken))
   }
 
   /// The power to `(p + 1) / 4`, timed by the public exponent alone.

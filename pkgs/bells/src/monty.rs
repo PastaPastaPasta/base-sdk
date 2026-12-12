@@ -42,11 +42,28 @@ pub(crate) fn square<M: ConstMontyParams<L>, const L: usize>(a: &ConstMontyForm<
   a.square()
 }
 
-/// Returns the sum of the products of the `pairs`.
-pub(crate) fn sum_of_products<M: ConstMontyParams<L>, const L: usize, const N: usize>(
-  pairs: &[(ConstMontyForm<M, L>, ConstMontyForm<M, L>); N],
+/// Pairs that one sum of both signs holds.
+const PAIRS: usize = 8;
+
+/// Returns the sum of the products of the `plus` pairs, less the products of
+/// the `minus` pairs. A product of a `minus` pair goes in by the negative of
+/// its first factor, and sums past [`PAIRS`] reduce once per sign.
+pub(crate) fn sum_of_products<M: ConstMontyParams<L>, const L: usize, const N: usize, const Q: usize>(
+  plus: &[(ConstMontyForm<M, L>, ConstMontyForm<M, L>); N],
+  minus: &[(ConstMontyForm<M, L>, ConstMontyForm<M, L>); Q],
 ) -> ConstMontyForm<M, L> {
-  ConstMontyForm::lincomb(pairs)
+  if Q == 0 {
+    ConstMontyForm::lincomb(plus)
+  } else if N + Q <= PAIRS {
+    let mut pairs = [(ConstMontyForm::ZERO, ConstMontyForm::ZERO); PAIRS];
+    pairs[..N].copy_from_slice(plus);
+    for (pair, (a, b)) in pairs[N..].iter_mut().zip(minus) {
+      *pair = (a.neg(), *b);
+    }
+    ConstMontyForm::lincomb(&pairs[..N + Q])
+  } else {
+    ConstMontyForm::lincomb(plus).sub(&ConstMontyForm::lincomb(minus))
+  }
 }
 
 /// Returns `base^exponent`, in time that varies with the exponent alone.
