@@ -18,6 +18,7 @@ cfg_if::cfg_if! {
   if #[cfg(feature = "bls24")] {
     mod public_ops;
     mod secret_ops;
+    mod share_ops;
     mod sig_aggregate;
     mod sig_ops;
     mod sig_pop;
@@ -26,6 +27,7 @@ cfg_if::cfg_if! {
 
     pub use public_ops::Bls24PublicKey;
     pub use secret_ops::Bls24SecretKey;
+    pub use share_ops::{Bls24PkShare, Bls24SigShare, Bls24SkShare};
     pub use sig_ops::Bls24Signature;
   }
 }

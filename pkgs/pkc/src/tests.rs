@@ -239,10 +239,20 @@ pub mod bls {
 #[cfg(feature = "bls24")]
 pub mod bls24 {
   lib_only! {
+    use crate::bls::BlsShareId;
     use crate::bls24::BLS24_SK_LEN;
+
+    use dash_types::Numeric;
 
     /// Key material, one seed per signer.
     pub const SEEDS: [[u8; 32]; 3] = [[1u8; 32], [2u8; 32], [3u8; 32]];
+
+    /// Build a participant id whose scalar is `i`.
+    pub fn make_id(i: u32) -> BlsShareId {
+      let mut bytes = [0u8; 32];
+      bytes[28..32].copy_from_slice(&i.to_be_bytes());
+      BlsShareId::from_lendian(bytes)
+    }
 
     /// The scalar `order - s` of a scalar `s` below the order, as big-endian
     /// bytes.

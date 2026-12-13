@@ -12,9 +12,18 @@ pub enum Bls24Error {
   /// paired input counts do not match
   #[error("paired input counts differ")]
   CountMismatch,
+  /// duplicate share id in recovery set
+  #[error("duplicate share id in recovery set")]
+  DuplicateShareId,
   /// no items provided for aggregation
   #[error("no items provided for aggregation")]
   EmptyAggregation,
+  /// fewer than two master keys to evaluate a share
+  #[error("fewer than two master keys to evaluate a share")]
+  InsufficientCoefficients,
+  /// not enough shares to recover
+  #[error("not enough shares to recover")]
+  InsufficientShares,
   /// input keying material is too short (need >= 32 bytes)
   #[error("input keying material too short")]
   InvalidKeyMaterial,
@@ -27,10 +36,16 @@ pub enum Bls24Error {
   /// signature bytes are not a valid G1 point
   #[error("invalid signature bytes")]
   InvalidSignature,
+  /// threshold is below 2, exceeds id count or no ids supplied
+  #[error("threshold is below 2, exceeds id count or no ids supplied")]
+  InvalidThreshold,
   /// tweak is not below the group order, or the result is the identity
   #[error("tweak is not below the group order, or the result is the identity")]
   InvalidTweak,
   /// signature verification failed
   #[error("signature verification failed")]
   VerifyFailed,
+  /// input reduces to zero in the scalar field
+  #[error("input reduces to zero in the scalar field")]
+  ZeroScalar,
 }
