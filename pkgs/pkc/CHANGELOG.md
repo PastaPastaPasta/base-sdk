@@ -9,6 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `Bls24SecretKey::dh_exchange`, emitting a `dh::Bls24Shared`, which holds the compressed shared point at
+  `dh::BLS24_SHARED_LEN` length.
+- `Bls24PublicKey::encrypt_es_aes256gcm_hkdfsha256`, `Bls24PublicKey::encrypt_multi_es_aes256gcm_hkdfsha256`,
+  `Bls24SecretKey::decrypt_es_aes256gcm_hkdfsha256` and `Bls24SecretKey::decrypt_multi_es_aes256gcm_hkdfsha256`,
+  ephemeral-static encryption under AES-256-GCM keyed by HKDF-SHA256, into `dh::Bls24EsEnvelope` and
+  `dh::Bls24EsMultiEnvelope`, their byte types `dh::Bls24EsEnvelopeBytes` and `dh::Bls24EsMultiEnvelopeBytes`, the tag
+  length `dh::BLS24_TAG_LEN`, the recipient bound `dh::BLS24_MAX_MULTI_RECIPIENTS` and the encoded size bound
+  `dh::BLS24_MAX_ENVELOPE_LEN`.
 - `BlsSignature::derive_share` and `BlsScheme::derive_sig_share`, deriving a participant's signature share from
   master signatures over one message, the G2 counterpart of `BlsPublicKey::derive_share`.
 - `EcdsaSecretKey::dh_exchange`, emitting a `dh::EcdsaShared`, which holds the compressed shared point at
@@ -17,6 +25,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `EcdsaSecretKey::decrypt_ss_aes256cbcpkcs7_unauth_sha256dh`, the encryption scheme defined in DIP-0015 used by
   DashPay for contact requests.
 - `EcdsaError::InvalidCiphertext`, for an envelope that is malformed or badly padded.
+- The `bls24` module and feature for BLS24-509 signatures, adding `Bls24SecretKey`, `Bls24PublicKey`,
+  `Bls24Signature`, their byte types `Bls24SkBytes`, `Bls24PkBytes` and `Bls24SigBytes`, `Bls24PkHash`, the threshold
+  shares `Bls24SkShare`, `Bls24PkShare` and `Bls24SigShare`, and `Bls24Error`.
 - The `hke` module and feature for hybrid key encapsulation over secp256k1 and ML-KEM-768, adding
   `HkeDecapKey`, `HkeEncapKey`, their byte types `HkeDkBytes` and `HkeEkBytes`, `HkeCapsule`, `HkeShared`,
   `HkeEnvelope` and `HkeError`, with envelopes under it by `HkeEncapKey::encrypt_es_aes256gcm_hkdfsha256` and
