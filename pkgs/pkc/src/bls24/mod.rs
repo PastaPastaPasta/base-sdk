@@ -20,6 +20,7 @@ cfg_if::cfg_if! {
     mod secret_ops;
     mod sig_aggregate;
     mod sig_ops;
+    mod sig_pop;
     mod stack;
     mod tweak_ops;
 
