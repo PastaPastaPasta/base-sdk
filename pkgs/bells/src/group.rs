@@ -287,8 +287,9 @@ where
 mod tests {
   use super::*;
   use crate::h2c::map_to_curve;
-  use crate::tests::{modulus_be, order_be, per_curve, sample_fp, sample_twist_points, Fnv, TestRng, ZeroOnce};
+  use crate::tests::{modulus_be, order_be, per_curve, sample_fp, sample_twist_points, Fnv};
 
+  use dash_dev::rng::{SeededRng, ZeroOnce};
   use group::{Group, GroupEncoding};
 
   /// The generators have order `r`, and the subgroup checks decide `[r]P = O`
@@ -354,7 +355,7 @@ mod tests {
       G: Group + GroupEncoding + core::hash::Hash + ConstantTimeEq + ConditionallySelectable,
     {
       let g = G::generator();
-      let mut rng = TestRng(7);
+      let mut rng = SeededRng(7);
       let random = G::try_random(&mut rng).unwrap();
       assert_ne!(random, G::identity());
       assert_ne!(random, G::try_random(&mut rng).unwrap());
@@ -395,10 +396,10 @@ mod tests {
     G2<P>: Group,
   {
     assert!(!bool::from(
-      G1::<P>::random(&mut ZeroOnce(false, TestRng(5))).is_identity()
+      G1::<P>::random(&mut ZeroOnce::new(SeededRng(5))).is_identity()
     ));
     assert!(!bool::from(
-      G2::<P>::random(&mut ZeroOnce(false, TestRng(5))).is_identity()
+      G2::<P>::random(&mut ZeroOnce::new(SeededRng(5))).is_identity()
     ));
   }
 
@@ -415,7 +416,7 @@ mod tests {
     };
 
     type Share<F> = DefaultShare<IdentifierPrimeField<F>, IdentifierPrimeField<F>>;
-    let mut rng = TestRng(24);
+    let mut rng = SeededRng(24);
     let secret = IdentifierPrimeField(P::Fr::from(0x0bad_cafe));
     let (shares, verifiers) =
       feldman::split_secret::<Share<P::Fr>, ShareVerifierGroup<G2<P>>>(3, 5, &secret, None, &mut rng).unwrap();

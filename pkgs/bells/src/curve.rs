@@ -271,8 +271,9 @@ mod tests {
   use crate::group::{G1Curve, G2Curve};
   use crate::params::Bls24Params;
   use crate::prelude::*;
-  use crate::tests::{increment, order_be, per_curve, sample_fp, TestRng};
+  use crate::tests::{increment, order_be, per_curve, sample_fp};
 
+  use dash_dev::rng::SeededRng;
   use ff::Field;
 
   /// The complete formulas give a group law on points in and out of G1.
@@ -307,7 +308,7 @@ mod tests {
   /// scalar field and at random scalars, and the group order annihilates.
   fn assert_scalar_multiples<P: Bls24Params>() {
     fn check<C: CurveSpec>(generator: Projective<C>, order: &[u8]) {
-      let mut rng = TestRng(5);
+      let mut rng = SeededRng(5);
       let mut above = order.to_vec();
       increment(&mut above);
       let (a, b) = (C::Scalar::random(&mut rng), C::Scalar::random(&mut rng));

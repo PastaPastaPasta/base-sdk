@@ -113,11 +113,10 @@ mod tests {
   use crate::prelude::*;
   use crate::tests::eddsa::*;
 
+  use dash_dev::rng::SeededRng;
   use dash_dev::{arr_from_hex, Corpus};
   use dash_types::Hashable;
-  use getrandom::SysRng;
   use hex_conservative::DisplayHex;
-  use rand_core::UnwrapErr;
   use rstest::rstest;
   use serde::Deserialize;
 
@@ -181,11 +180,12 @@ mod tests {
 
   #[rstest]
   fn generate_yields_a_working_key() {
-    let sk = EddsaSecretKey::generate(&mut UnwrapErr(SysRng));
+    let mut rng = SeededRng(1);
+    let sk = EddsaSecretKey::generate(&mut rng);
 
     assert!(sk.verify_pubkey(&sk.public_key()));
     assert!(sk.public_key().verify_message(MSG, &sk.sign_message(MSG)).is_ok());
-    assert_ne!(sk, EddsaSecretKey::generate(&mut UnwrapErr(SysRng)));
+    assert_ne!(sk, EddsaSecretKey::generate(&mut rng));
   }
 
   #[rstest]

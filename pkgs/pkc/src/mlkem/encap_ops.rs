@@ -104,6 +104,7 @@ mod tests {
 
   #[cfg(feature = "serde")]
   use dash_dev::assert_json_rt;
+  use dash_dev::rng::ReplayRng;
   use dash_dev::{vec_from_hex, WycheExpected};
   use rstest::rstest;
   use serde::Deserialize;

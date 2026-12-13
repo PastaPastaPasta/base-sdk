@@ -557,12 +557,9 @@ pub mod mlkem {
     use crate::prelude::*;
 
     use dash_dev::Corpus;
-    use rand_core::{TryCryptoRng, TryRng};
     use rstest::fixture;
     use serde::de::DeserializeOwned;
     use serde::Deserialize;
-
-    use core::convert::Infallible;
 
     /// An unrelated seed, for tests that need two distinct keys.
     pub const BOB_DK: [u8; 64] = hex!(
@@ -574,36 +571,6 @@ pub mod mlkem {
     struct Group<T> {
       tests: Vec<T>,
     }
-
-    /// Hands out fixed bytes as randomness, so encapsulation reproduces a
-    /// vector. Drawing past the end is a test bug and panics.
-    pub struct ReplayRng<'a>(pub &'a [u8]);
-
-    impl TryRng for ReplayRng<'_> {
-      type Error = Infallible;
-
-      fn try_next_u32(&mut self) -> Result<u32, Infallible> {
-        let mut bytes = [0u8; 4];
-        self.try_fill_bytes(&mut bytes)?;
-        Ok(u32::from_le_bytes(bytes))
-      }
-
-      fn try_next_u64(&mut self) -> Result<u64, Infallible> {
-        let mut bytes = [0u8; 8];
-        self.try_fill_bytes(&mut bytes)?;
-        Ok(u64::from_le_bytes(bytes))
-      }
-
-      fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Infallible> {
-        assert!(dst.len() <= self.0.len(), "replayed randomness ran out");
-        let (head, rest) = self.0.split_at(dst.len());
-        dst.copy_from_slice(head);
-        self.0 = rest;
-        Ok(())
-      }
-    }
-
-    impl TryCryptoRng for ReplayRng<'_> {}
 
     /// Reads the cases of every group in a Wycheproof corpus.
     pub fn wycheproof_cases<T: DeserializeOwned>(name: &str) -> Vec<T> {

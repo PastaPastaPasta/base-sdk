@@ -109,8 +109,9 @@ mod tests {
   use crate::group::{G1Curve, G2Curve};
   use crate::params::Bls24Params;
   use crate::prelude::*;
-  use crate::tests::{modulus_be, per_curve, sample_twist_points, TestRng};
+  use crate::tests::{modulus_be, per_curve, sample_twist_points};
 
+  use dash_dev::rng::SeededRng;
   use ff::Field;
   use rand_core::Rng;
 
@@ -195,7 +196,7 @@ mod tests {
   /// metadata bit or a random bit altered fails or encodes what it decodes to.
   fn assert_decoding_is_canonical<P: Bls24Params>() {
     fn check<C: CurveSpec>(generator: Projective<C>) {
-      let mut rng = TestRng(6);
+      let mut rng = SeededRng(6);
       for _ in 0..2 {
         let point = generator.mul_ct(&C::Scalar::random(&mut rng));
         let bytes = encoded(&point);

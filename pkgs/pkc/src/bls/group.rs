@@ -135,12 +135,11 @@ mod tests {
   use super::*;
   use crate::tests::bls::{G1_OFF_SUBGROUP_IETF, G2_OFF_SUBGROUP_IETF};
 
-  use getrandom::SysRng;
-  use rand_core::UnwrapErr;
+  use dash_dev::rng::SeededRng;
   use rstest::rstest;
 
   fn assert_group_axioms<G: Group<Scalar = Fr>>() {
-    let mut rng = UnwrapErr(SysRng);
+    let mut rng = SeededRng(1);
     let a = G::random(&mut rng);
     let b = G::random(&mut rng);
 

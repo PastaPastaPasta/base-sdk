@@ -523,6 +523,7 @@ dependencies = [
  "indicatif",
  "json5",
  "proc-macro2",
+ "rand_core",
  "rayon",
  "rstest",
  "serde",

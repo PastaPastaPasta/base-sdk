@@ -139,9 +139,8 @@ mod tests {
   use crate::mlkem::MLKEM_EK_LEN;
   use crate::tests::mlkem::*;
 
+  use dash_dev::rng::SeededRng;
   use dash_dev::{arr_from_hex, vec_from_hex, WycheExpected};
-  use getrandom::SysRng;
-  use rand_core::UnwrapErr;
   use rstest::rstest;
   use serde::Deserialize;
 
@@ -219,11 +218,12 @@ mod tests {
 
   #[rstest]
   fn generate_yields_a_working_key() {
-    let dk = MlKemDecapKey::generate(&mut UnwrapErr(SysRng));
-    let (shared, capsule) = dk.encap_key().encapsulate(&mut UnwrapErr(SysRng));
+    let mut rng = SeededRng(1);
+    let dk = MlKemDecapKey::generate(&mut rng);
+    let (shared, capsule) = dk.encap_key().encapsulate(&mut rng);
 
     assert_eq!(dk.decapsulate(&capsule), shared);
-    assert_ne!(dk, MlKemDecapKey::generate(&mut UnwrapErr(SysRng)));
+    assert_ne!(dk, MlKemDecapKey::generate(&mut rng));
   }
 
   #[rstest]

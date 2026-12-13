@@ -212,8 +212,9 @@ impl<P: Bls24Params> PublicKey<P> {
 mod tests {
   use super::*;
   use crate::scheme::SecretKey;
-  use crate::tests::{key, per_curve, TestRng};
+  use crate::tests::{key, per_curve};
 
+  use dash_dev::rng::SeededRng;
   use ff::Field;
 
   /// Aggregate, FastAggregateVerify and AggregateVerify, whose keys of one
@@ -288,7 +289,7 @@ mod tests {
     let vvec: Vec<&PublicKey<P>> = vvec.iter().collect();
     let message: &[u8] = b"threshold";
     let expected = master[0].sign(message);
-    let mut rng = TestRng(8);
+    let mut rng = SeededRng(8);
     let shares: Vec<(P::Fr, Signature<P>)> = (0..5)
       .map(|_| {
         let id = P::Fr::random(&mut rng);

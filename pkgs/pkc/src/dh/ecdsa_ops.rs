@@ -84,9 +84,8 @@ mod tests {
   use crate::ecdsa::{Compression, EcdsaError, EcdsaPublicKey, EcdsaSecretKey};
   use crate::prelude::*;
 
+  use dash_dev::rng::SeededRng;
   use dash_dev::{arr_from_hex, vec_from_hex, Corpus};
-  use getrandom::SysRng;
-  use rand_core::UnwrapErr;
   use rstest::rstest;
   use serde::Deserialize;
 
@@ -142,7 +141,7 @@ mod tests {
   #[rstest]
   fn roundtrip_under_a_random_iv() {
     let (a, b) = (sk(&"11".repeat(32)), sk(&"22".repeat(32)));
-    let mut rng = UnwrapErr(SysRng);
+    let mut rng = SeededRng(1);
     let envelope = a.encrypt_ss_aes256cbcpkcs7_unauth_sha256dh(&b.public_key(), b"message", &mut rng);
     let opened = b
       .decrypt_ss_aes256cbcpkcs7_unauth_sha256dh(&a.public_key(), &envelope)
