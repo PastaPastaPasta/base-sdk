@@ -116,9 +116,12 @@ bls = [
 ]
 bls24 = [
   "bells/p509",
+  "dep:aes-gcm",
   "dep:bells",
   "dep:ff",
+  "dep:hkdf",
   "dep:rand_core",
+  "dep:sha2",
 ]
 codec = [
   "dash-num/codec",

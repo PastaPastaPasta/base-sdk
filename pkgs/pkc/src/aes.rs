@@ -9,28 +9,35 @@
 
 use crate::prelude::*;
 
+#[cfg(any(feature = "bls", feature = "ecdsa"))]
 use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
+#[cfg(any(feature = "bls", feature = "ecdsa"))]
 use aes::Aes256;
-#[cfg(feature = "hke")]
+#[cfg(any(feature = "bls24", feature = "hke"))]
 use aes_gcm::aead::{Aead, Payload};
-#[cfg(feature = "hke")]
+#[cfg(any(feature = "bls24", feature = "hke"))]
 use aes_gcm::Aes256Gcm;
-#[cfg(feature = "hke")]
+#[cfg(not(any(feature = "bls", feature = "ecdsa")))]
+use aes_gcm::KeyInit;
+#[cfg(any(feature = "bls24", feature = "hke"))]
 use hkdf::Hkdf;
-#[cfg(feature = "hke")]
+#[cfg(any(feature = "bls24", feature = "hke"))]
 use sha2::Sha256;
 #[cfg(feature = "ecdsa")]
 use subtle::{ConstantTimeEq, ConstantTimeLess};
-use zeroize::{Zeroize, Zeroizing};
+#[cfg(any(feature = "bls", feature = "ecdsa"))]
+use zeroize::Zeroize;
+use zeroize::Zeroizing;
 
 /// AES block length in bytes.
+#[cfg(any(feature = "bls", feature = "ecdsa"))]
 pub(crate) const AES_BLOCK_LEN: usize = 16;
 
 /// AES-256 key length in bytes.
 pub(crate) const AES_KEY_LEN: usize = 32;
 
 /// AES-256-GCM nonce length in bytes.
-#[cfg(feature = "hke")]
+#[cfg(any(feature = "bls24", feature = "hke"))]
 const GCM_NONCE_LEN: usize = 12;
 
 /// Encrypts under unpadded AES-256-CBC, or `None` when the input is not a
@@ -44,6 +51,7 @@ pub(crate) fn encrypt_cbc(key: &[u8; AES_KEY_LEN], iv: &[u8; AES_BLOCK_LEN], pla
 }
 
 /// Encrypts whole blocks under AES-256-CBC, dropping a partial trailing one.
+#[cfg(any(feature = "bls", feature = "ecdsa"))]
 fn encrypt_cbc_blocks(key: &[u8; AES_KEY_LEN], iv: &[u8; AES_BLOCK_LEN], plaintext: &[u8]) -> Vec<u8> {
   let cipher = Aes256::new(key.into());
   let mut output = Vec::with_capacity(plaintext.len());
@@ -64,6 +72,7 @@ fn encrypt_cbc_blocks(key: &[u8; AES_KEY_LEN], iv: &[u8; AES_BLOCK_LEN], plainte
 
 /// Decrypts under unpadded AES-256-CBC, or `None` when the input is not a
 /// whole number of blocks.
+#[cfg(any(feature = "bls", feature = "ecdsa"))]
 pub(crate) fn decrypt_cbc(
   key: &[u8; AES_KEY_LEN],
   iv: &[u8; AES_BLOCK_LEN],
@@ -127,19 +136,19 @@ pub(crate) fn decrypt_cbcpkcs7(
 
 /// Stack bytes wiped after an HKDF-SHA256 step, the figure `zeroize`
 /// documents and well above the depth of HMAC-SHA256.
-#[cfg(feature = "hke")]
+#[cfg(any(feature = "bls24", feature = "hke"))]
 pub(crate) const STACK_WIPE_LEN: usize = 64 * 1024;
 
 /// Fills `okm` from the concatenation of `info`. Kept out of line so that
 /// `zeroize_stack` reaches the HMAC temporaries `hkdf` leaves behind.
-#[cfg(feature = "hke")]
+#[cfg(any(feature = "bls24", feature = "hke"))]
 #[inline(never)]
 fn gcm_okm(hkdf: &Hkdf<Sha256>, info: &[&[u8]], okm: &mut [u8]) -> Option<()> {
   hkdf.expand_multi_info(info, okm).ok()
 }
 
 /// Derives a cipher and its nonce from the concatenation of `info`.
-#[cfg(feature = "hke")]
+#[cfg(any(feature = "bls24", feature = "hke"))]
 fn gcm_cipher(hkdf: &Hkdf<Sha256>, info: &[&[u8]]) -> Option<(Aes256Gcm, Zeroizing<[u8; GCM_NONCE_LEN]>)> {
   let mut okm = Zeroizing::new([0u8; AES_KEY_LEN + GCM_NONCE_LEN]);
   let expanded = gcm_okm(hkdf, info, &mut *okm);
@@ -154,7 +163,7 @@ fn gcm_cipher(hkdf: &Hkdf<Sha256>, info: &[&[u8]]) -> Option<(Aes256Gcm, Zeroizi
 
 /// Encrypts under AES-256-GCM keyed by HKDF-SHA256 and authenticates `aad`,
 /// or `None` when the plaintext is too long.
-#[cfg(feature = "hke")]
+#[cfg(any(feature = "bls24", feature = "hke"))]
 pub(crate) fn encrypt_gcm_hkdfsha256(
   hkdf: &Hkdf<Sha256>,
   info: &[&[u8]],
@@ -167,7 +176,7 @@ pub(crate) fn encrypt_gcm_hkdfsha256(
 
 /// Decrypts under AES-256-GCM keyed by HKDF-SHA256, or `None` unless the
 /// ciphertext and `aad` authenticate.
-#[cfg(feature = "hke")]
+#[cfg(any(feature = "bls24", feature = "hke"))]
 pub(crate) fn decrypt_gcm_hkdfsha256(
   hkdf: &Hkdf<Sha256>,
   info: &[&[u8]],
@@ -181,7 +190,7 @@ pub(crate) fn decrypt_gcm_hkdfsha256(
   Some(Zeroizing::new(plaintext))
 }
 
-#[cfg(test)]
+#[cfg(all(test, any(feature = "bls", feature = "ecdsa")))]
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;

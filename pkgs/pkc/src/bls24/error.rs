@@ -12,18 +12,33 @@ pub enum Bls24Error {
   /// paired input counts do not match
   #[error("paired input counts differ")]
   CountMismatch,
+  /// envelope does not authenticate under this key
+  #[error("envelope does not authenticate under this key")]
+  DecryptFailed,
   /// duplicate share id in recovery set
   #[error("duplicate share id in recovery set")]
   DuplicateShareId,
   /// no items provided for aggregation
   #[error("no items provided for aggregation")]
   EmptyAggregation,
+  /// envelope encodes past its size bound
+  #[error("envelope encodes past its size bound")]
+  EnvelopeTooLarge,
+  /// recipient index past the end of the message
+  #[error("recipient index past the end of the message")]
+  IndexOutOfRange,
+  /// recipient index above the supported maximum
+  #[error("recipient index above the supported maximum")]
+  IndexTooLarge,
   /// fewer than two master keys to evaluate a share
   #[error("fewer than two master keys to evaluate a share")]
   InsufficientCoefficients,
   /// not enough shares to recover
   #[error("not enough shares to recover")]
   InsufficientShares,
+  /// ciphertext is shorter than its authentication tag
+  #[error("ciphertext is shorter than its authentication tag")]
+  InvalidCiphertextLength,
   /// input keying material is too short (need >= 32 bytes)
   #[error("input keying material too short")]
   InvalidKeyMaterial,

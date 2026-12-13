@@ -19,7 +19,7 @@ types
 | Curve25519 | Unsupported | ✅ (Ed25519) | Unsupported |
 | secp256k1 | ✅ (static-static AES-256-CBC PKCS#7 with SHA256 DH) | ✅ | Unsupported |
 | BLS12-381 | ✅ (ephemeral-static AES-256-CBC with raw DH) | ✅ | Unsupported |
-| BLS24-509 | Unsupported | ✅ | Unsupported |
+| BLS24-509 | ✅ (AES-256-GCM keyed by HKDF-SHA256) | ✅ | Unsupported |
 | ML-DSA-65 | Not applicable | ✅ | Not applicable |
 | ML-KEM-768 | Unsupported | Not applicable | ✅ |
 | SLH-DSA-SHA2-192s | Not applicable | ✅ | Not applicable |
