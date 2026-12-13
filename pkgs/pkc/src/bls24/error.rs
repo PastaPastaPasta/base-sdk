@@ -21,6 +21,9 @@ pub enum Bls24Error {
   /// signature bytes are not a valid G1 point
   #[error("invalid signature bytes")]
   InvalidSignature,
+  /// tweak is not below the group order, or the result is the identity
+  #[error("tweak is not below the group order, or the result is the identity")]
+  InvalidTweak,
   /// signature verification failed
   #[error("signature verification failed")]
   VerifyFailed,

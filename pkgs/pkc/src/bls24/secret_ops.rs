@@ -19,6 +19,7 @@ use dash_types::dlgt_scodec;
 #[cfg(feature = "codec")]
 use dash_types::type_id::TypeId;
 use dash_types::{qtypestr, type_cvrt};
+use ff::Field;
 use rand_core::CryptoRng;
 use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
@@ -77,6 +78,20 @@ impl Bls24SecretKey {
     let mut out = Zeroizing::new([0u8; BLS24_SK_LEN]);
     out.copy_from_slice(self.0.to_bytes().as_ref());
     out
+  }
+
+  /// The secret scalar.
+  ///
+  /// # Errors
+  ///
+  /// Returns `InvalidSecretKey` when the scalar is zero, which only a
+  /// zeroized key holds.
+  pub(super) fn live_scalar(&self) -> Result<&B24509Scalar, Bls24Error> {
+    let scalar = self.0.as_scalar();
+    if bool::from(scalar.is_zero()) {
+      return Err(Bls24Error::InvalidSecretKey);
+    }
+    Ok(scalar)
   }
 
   /// Derive the corresponding public key.

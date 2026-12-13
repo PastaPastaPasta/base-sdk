@@ -244,6 +244,23 @@ pub mod bls24 {
     /// Key material, one seed per signer.
     pub const SEEDS: [[u8; 32]; 3] = [[1u8; 32], [2u8; 32], [3u8; 32]];
 
+    /// The scalar `order - s` of a scalar `s` below the order, as big-endian
+    /// bytes.
+    ///
+    /// Builds the tweak that cancels a key without going through the field
+    /// code under test.
+    pub fn negate_scalar(s: &[u8; BLS24_SK_LEN]) -> [u8; BLS24_SK_LEN] {
+      let order = bells::p509::ORDER;
+      let mut out = [0u8; BLS24_SK_LEN];
+      let mut borrow = 0i16;
+      for i in (0..BLS24_SK_LEN).rev() {
+        let diff = i16::from(order[i]) - i16::from(s[i]) - borrow;
+        borrow = i16::from(diff < 0);
+        out[i] = diff.rem_euclid(256) as u8;
+      }
+      out
+    }
+
     /// The scalar `order + delta` for a `delta` that leaves the high bytes
     /// unchanged, as big-endian bytes.
     pub fn order_plus(delta: i8) -> [u8; BLS24_SK_LEN] {

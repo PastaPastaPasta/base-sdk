@@ -19,6 +19,8 @@ cfg_if::cfg_if! {
     mod public_ops;
     mod secret_ops;
     mod sig_ops;
+    mod stack;
+    mod tweak_ops;
 
     pub use public_ops::Bls24PublicKey;
     pub use secret_ops::Bls24SecretKey;
