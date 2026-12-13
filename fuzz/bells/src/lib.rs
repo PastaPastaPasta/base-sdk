@@ -13,6 +13,7 @@ mod field;
 mod keygen;
 mod recover;
 mod scalar;
+mod threshold;
 mod verify;
 
 pub use aggregate::aggregate;
@@ -21,6 +22,7 @@ pub use field::field;
 pub use keygen::keygen;
 pub use recover::recover;
 pub use scalar::scalar;
+pub use threshold::threshold;
 pub use verify::verify;
 
 /// Runs the generic property `$property` over the curve that the first byte
