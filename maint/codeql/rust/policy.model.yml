@@ -44,6 +44,7 @@ extensions:
       # Emits types relying on traits defined by a dependency, part of public API
       - ["dash-num",         "__deps",    "dash_types",        ""]
       # Emits types relying on types or traits defined by a dependency, part of public API
+      - ["dash-pkc",         "__deps",    "bells",             ""]
       - ["dash-pkc",         "__deps",    "blst",              ""]
       - ["dash-pkc",         "__deps",    "dash_num",          ""]
       - ["dash-pkc",         "__deps",    "dash_types",        ""]

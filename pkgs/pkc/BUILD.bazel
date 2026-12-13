@@ -4,6 +4,7 @@ dash_rust_library(
     name = "dash-pkc",
     crate_features = [
         "bls",
+        "bls24",
         "codec",
         "ecdsa",
         "eddsa",

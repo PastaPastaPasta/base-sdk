@@ -19,6 +19,7 @@ types
 | Curve25519 | Unsupported | ✅ (Ed25519) | Unsupported |
 | secp256k1 | ✅ (static-static AES-256-CBC PKCS#7 with SHA256 DH) | ✅ | Unsupported |
 | BLS12-381 | ✅ (ephemeral-static AES-256-CBC with raw DH) | ✅ | Unsupported |
+| BLS24-509 | Unsupported | ✅ | Unsupported |
 | ML-DSA-65 | Not applicable | ✅ | Not applicable |
 | ML-KEM-768 | Unsupported | Not applicable | ✅ |
 | SLH-DSA-SHA2-192s | Not applicable | ✅ | Not applicable |
@@ -65,6 +66,7 @@ This crate is `#![no_std]` + `alloc` by default.
 | Feature | Default | Description |
 | --- | --- | --- |
 | `bls` | | Enables support for BLS12-381 operations backed by [`blst`](https://docs.rs/blst). Byte types are available without enabling this feature. |
+| `bls24` | | Enables support for BLS24-509 operations. Byte types are available without enabling this feature. |
 | `codec` | ✅ | Enables support for encoding and decoding types using [`bitcoin-consensus-encoding`](https://docs.rs/bitcoin-consensus-encoding) |
 | `ecdsa` | | Enables secp256k1 operations backed by [`rust-secp256k1`](https://docs.rs/secp256k1). Byte types are available without enabling this feature. |
 | `eddsa` | | Enables ed25519 operations backed by [`ed25519-dalek`](https://docs.rs/ed25519-dalek). Byte types are available without enabling this feature. |

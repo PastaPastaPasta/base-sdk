@@ -35,6 +35,7 @@ mod sealed {
   test,
   any(
     feature = "bls",
+    feature = "bls24",
     feature = "ecdsa",
     feature = "eddsa",
     feature = "mldsa",
@@ -54,6 +55,7 @@ macro_rules! lib_only {
 mod tests;
 
 pub mod bls;
+pub mod bls24;
 pub mod dh;
 pub mod ecdsa;
 pub mod eddsa;
@@ -64,13 +66,15 @@ pub mod slhdsa;
 
 #[doc(hidden)]
 pub mod __deps {
+  #[cfg(feature = "bls24")]
+  pub use bells;
   #[cfg(feature = "bls")]
   pub use blst;
   pub use dash_num;
   pub use dash_types;
   #[cfg(feature = "eddsa")]
   pub use ed25519_dalek;
-  #[cfg(feature = "bls")]
+  #[cfg(any(feature = "bls", feature = "bls24"))]
   pub use ff;
   #[cfg(feature = "bls")]
   pub use group;
@@ -82,6 +86,7 @@ pub mod __deps {
   pub use ml_kem;
   #[cfg(any(
     feature = "bls",
+    feature = "bls24",
     feature = "ecdsa",
     feature = "eddsa",
     feature = "mldsa",

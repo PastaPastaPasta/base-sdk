@@ -114,6 +114,12 @@ bls = [
   "dep:rand_core",
   "dep:sha2",
 ]
+bls24 = [
+  "bells/p509",
+  "dep:bells",
+  "dep:ff",
+  "dep:rand_core",
+]
 codec = [
   "dash-num/codec",
   "dash-types/codec",
@@ -131,6 +137,7 @@ eddsa = [
 ]
 full = [
   "bls",
+  "bls24",
   "codec",
   "ecdsa",
   "eddsa",

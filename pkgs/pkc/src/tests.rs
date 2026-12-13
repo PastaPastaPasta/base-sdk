@@ -236,6 +236,31 @@ pub mod bls {
   }
 }
 
+#[cfg(feature = "bls24")]
+pub mod bls24 {
+  lib_only! {
+    use crate::bls24::BLS24_SK_LEN;
+
+    /// Key material, one seed per signer.
+    pub const SEEDS: [[u8; 32]; 3] = [[1u8; 32], [2u8; 32], [3u8; 32]];
+
+    /// The scalar `order + delta` for a `delta` that leaves the high bytes
+    /// unchanged, as big-endian bytes.
+    pub fn order_plus(delta: i8) -> [u8; BLS24_SK_LEN] {
+      let mut bytes = bells::p509::ORDER;
+      bytes[BLS24_SK_LEN - 1] = bytes[BLS24_SK_LEN - 1].wrapping_add_signed(delta);
+      bytes
+    }
+
+    /// The scalar of a small number, as big-endian bytes.
+    pub fn small_scalar(v: u8) -> [u8; BLS24_SK_LEN] {
+      let mut bytes = [0u8; BLS24_SK_LEN];
+      bytes[BLS24_SK_LEN - 1] = v;
+      bytes
+    }
+  }
+}
+
 #[cfg(feature = "ecdsa")]
 pub mod ecdsa {
   use hex_conservative::hex;
