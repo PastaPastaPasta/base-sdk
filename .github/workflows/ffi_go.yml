@@ -124,8 +124,10 @@ jobs:
         with:
           go-version: stable
           check-latest: true
-          # The recipes keep Go's caches under `.cache`, which this cache misses.
-          cache: false
+          cache-dependency-path: |
+            pkgs/*/ffi/go/go.sum
+            pkgs/*/ffi/c/include/**
+            meta/ffi/include/**
 
       - name: Install just
         uses: taiki-e/install-action@v2
