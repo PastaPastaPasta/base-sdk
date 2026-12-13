@@ -7,8 +7,8 @@
  */
 
 /**
- * Holds if `name` belongs to `arm` alone for `role`, exempting the other arms
- * from offering it. Rows live in `pkc.model.yml`.
+ * Holds if `name` belongs to `arm` for `role`, exempting the arms without a
+ * row of their own from offering it. Rows live in `pkc.model.yml`.
  */
 extensible predicate armOnly(string arm, string role, string name);
 
