@@ -15,15 +15,6 @@ RUSTC_LINTS = [
     "-Dunused_must_use",
 ]
 
-def _bool_flag_impl(_ctx):
-    return []
-
-bool_flag = rule(
-    implementation = _bool_flag_impl,
-    build_setting = config.bool(flag = True),
-    doc = "A boolean command-line flag, read through `config_setting`.",
-)
-
 def _tool_path_impl(ctx):
     entries = ["${pwd}/" + d for d in {f.dirname: None for f in ctx.files.tools}]
     if "PATH" in ctx.configuration.default_shell_env:
@@ -42,8 +33,7 @@ def _crate_attrs(name, crate_features, deps, proc_macro_deps, portable, rustc_fl
     """The attributes every kind of workspace crate shares."""
     return {
         "crate_features": crate_features + (select({
-            "//bazel:profile_portable_debug": ["portable"],
-            "//bazel:profile_portable_release": ["portable"],
+            "//bazel:portable_enabled": ["portable"],
             "//conditions:default": [],
         }) if portable else []),
         "crate_name": name.replace("-", "_"),
