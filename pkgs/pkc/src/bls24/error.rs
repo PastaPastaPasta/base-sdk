@@ -9,6 +9,12 @@
 /// Errors produced by BLS24-509 operations.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, thiserror::Error)]
 pub enum Bls24Error {
+  /// paired input counts do not match
+  #[error("paired input counts differ")]
+  CountMismatch,
+  /// no items provided for aggregation
+  #[error("no items provided for aggregation")]
+  EmptyAggregation,
   /// input keying material is too short (need >= 32 bytes)
   #[error("input keying material too short")]
   InvalidKeyMaterial,

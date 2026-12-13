@@ -18,6 +18,7 @@ cfg_if::cfg_if! {
   if #[cfg(feature = "bls24")] {
     mod public_ops;
     mod secret_ops;
+    mod sig_aggregate;
     mod sig_ops;
     mod stack;
     mod tweak_ops;
