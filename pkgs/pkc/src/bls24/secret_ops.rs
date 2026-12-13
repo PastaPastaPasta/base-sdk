@@ -9,7 +9,9 @@
 use super::error::Bls24Error;
 use super::public_ops::Bls24PublicKey;
 use super::sig_ops::Bls24Signature;
+use super::stack::wiped;
 use super::{Bls24SkBytes, BLS24_SK_LEN};
+use crate::dh::Bls24Shared;
 
 use bells::p509::{B24509Scalar, B24509SecretKey};
 #[cfg(feature = "codec")]
@@ -112,6 +114,19 @@ impl Bls24SecretKey {
   /// Sign an arbitrary-length message, hashed to the curve.
   pub fn sign_message(&self, msg: &[u8]) -> Bls24Signature {
     Bls24Signature(self.0.sign(msg))
+  }
+
+  /// Compute a DH shared key, `self * peer_pk`.
+  ///
+  /// # Errors
+  ///
+  /// Returns `InvalidSecretKey` when this key was zeroized.
+  pub fn dh_exchange(&self, peer_pk: &Bls24PublicKey) -> Result<Bls24Shared, Bls24Error> {
+    wiped(|| {
+      let point = peer_pk.0.as_point().times(self.0.as_scalar());
+      (!point.is_infinity()).then(|| Bls24Shared::from_bytes(point.encode().into()))
+    })
+    .ok_or(Bls24Error::InvalidSecretKey)
   }
 }
 
@@ -248,5 +263,21 @@ mod tests {
     assert!(format!("{sk:?}").ends_with("(..)"));
     sk.zeroize();
     assert_eq!(*sk.to_bytes(), [0; BLS24_SK_LEN]);
+  }
+
+  #[rstest]
+  fn dh_exchange_agrees_between_peers_only() {
+    let [a, b, c] = SEEDS.map(|seed| Bls24SecretKey::from_ikm(&seed).unwrap());
+    let shared = a.dh_exchange(&b.public_key()).unwrap();
+    assert_eq!(shared, b.dh_exchange(&a.public_key()).unwrap());
+    assert_ne!(shared, a.dh_exchange(&c.public_key()).unwrap());
+  }
+
+  #[rstest]
+  fn dh_exchange_refuses_a_zeroized_key() {
+    let mut sk = Bls24SecretKey::from_ikm(&SEEDS[0]).unwrap();
+    let peer = Bls24SecretKey::from_ikm(&SEEDS[1]).unwrap().public_key();
+    sk.zeroize();
+    assert_eq!(sk.dh_exchange(&peer).err(), Some(Bls24Error::InvalidSecretKey));
   }
 }
