@@ -29,8 +29,8 @@ tool_path = rule(
     doc = "A `rustc_env_files` entry that puts `tools` ahead of the action's `PATH`.",
 )
 
-def _crate_attrs(name, crate_features, deps, proc_macro_deps, portable, rustc_flags = []):
-    """The attributes every kind of workspace crate shares."""
+def _crate_attrs(name, crate_features, deps = [], proc_macro_deps = [], portable = False, rustc_flags = [], **kwargs):
+    """The attributes workspace crates share, which `kwargs` overrides."""
     return {
         "crate_features": crate_features + (select({
             "//bazel:portable_enabled": ["portable"],
@@ -42,7 +42,7 @@ def _crate_attrs(name, crate_features, deps, proc_macro_deps, portable, rustc_fl
         "proc_macro_deps": all_crate_deps(proc_macro = True) + proc_macro_deps,
         "rustc_flags": RUSTC_LINTS + rustc_flags,
         "srcs": native.glob(["src/**/*.rs"]),
-    }
+    } | kwargs
 
 def dash_rust_library(name, crate_features, deps = [], proc_macro_deps = [], portable = False):
     """A workspace crate, built with the workspace lints.
@@ -56,36 +56,35 @@ def dash_rust_library(name, crate_features, deps = [], proc_macro_deps = [], por
         **_crate_attrs(name, crate_features, deps, proc_macro_deps, portable)
     )
 
-def dash_rust_shared_library(name, crate_features, deps = [], proc_macro_deps = [], portable = False, rustc_flags = [], **kwargs):
+def dash_rust_shared_library(name, compile_data = [], **kwargs):
     """A workspace crate built as a shared library, for FFI.
 
     Takes the arguments of `dash_rust_library`. `rustc_flags` adds to the
-    workspace lints, and the rest goes to `rust_shared_library`.
+    workspace lints, and `rustc_env_files` is set here. Every further argument
+    goes to `rust_shared_library`.
     """
 
     # rustc packs a macOS library's debug info with the `dsymutil` it finds on
     # `PATH`, so the pinned LLVM's copy goes there.
     rust_shared_library(
-        compile_data = kwargs.pop("compile_data", []) + select({
+        compile_data = compile_data + select({
             "@platforms//os:macos": ["//bazel:llvm_dsymutil"],
             "//conditions:default": [],
         }),
-        rustc_env_files = kwargs.pop("rustc_env_files", []) + select({
+        rustc_env_files = select({
             "@platforms//os:macos": ["//bazel:dsymutil_path"],
             "//conditions:default": [],
         }),
-        **(_crate_attrs(name, crate_features, deps, proc_macro_deps, portable, rustc_flags) | kwargs)
+        **_crate_attrs(name, **kwargs)
     )
 
-def dash_rust_static_library(name, crate_features, deps = [], proc_macro_deps = [], portable = False, rustc_flags = [], **kwargs):
+def dash_rust_static_library(name, **kwargs):
     """A workspace crate built as a static library, for FFI.
 
     Takes the arguments of `dash_rust_library`. `rustc_flags` adds to the
     workspace lints, and the rest goes to `rust_static_library`.
     """
-    rust_static_library(
-        **(_crate_attrs(name, crate_features, deps, proc_macro_deps, portable, rustc_flags) | kwargs)
-    )
+    rust_static_library(**_crate_attrs(name, **kwargs))
 
 def dash_rust_proc_macro(name):
     """A workspace proc macro, built with the workspace lints.
@@ -94,11 +93,7 @@ def dash_rust_proc_macro(name):
     `manual` keeps `//...` from also building it with the target's flags.
     """
     rust_proc_macro(
-        name = name,
-        srcs = native.glob(["src/**/*.rs"]),
-        crate_name = name.replace("-", "_"),
-        rustc_flags = RUSTC_LINTS,
         tags = ["manual"],
         visibility = ["//visibility:public"],
-        deps = all_crate_deps(normal = True),
+        **_crate_attrs(name, [])
     )
