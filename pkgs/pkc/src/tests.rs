@@ -236,6 +236,58 @@ pub mod bls {
   }
 }
 
+#[cfg(feature = "bls24")]
+pub mod bls24 {
+  lib_only! {
+    use crate::bls::BlsShareId;
+    use crate::bls24::BLS24_SK_LEN;
+
+    use dash_types::Numeric;
+
+    /// Key material, one seed per signer.
+    pub const SEEDS: [[u8; 32]; 3] = [[1u8; 32], [2u8; 32], [3u8; 32]];
+
+    /// Build a participant id whose scalar is `i`.
+    pub fn make_id(i: u32) -> BlsShareId {
+      let mut bytes = [0u8; 32];
+      bytes[28..32].copy_from_slice(&i.to_be_bytes());
+      BlsShareId::from_lendian(bytes)
+    }
+
+    /// The scalar `order - s` of a scalar `s` below the order, as big-endian
+    /// bytes.
+    ///
+    /// Builds the tweak that cancels a key without going through the field
+    /// code under test.
+    pub fn negate_scalar(s: &[u8; BLS24_SK_LEN]) -> [u8; BLS24_SK_LEN] {
+      let order = bells::p509::ORDER;
+      let mut out = [0u8; BLS24_SK_LEN];
+      let mut borrow = 0i16;
+      for i in (0..BLS24_SK_LEN).rev() {
+        let diff = i16::from(order[i]) - i16::from(s[i]) - borrow;
+        borrow = i16::from(diff < 0);
+        out[i] = diff.rem_euclid(256) as u8;
+      }
+      out
+    }
+
+    /// The scalar `order + delta` for a `delta` that leaves the high bytes
+    /// unchanged, as big-endian bytes.
+    pub fn order_plus(delta: i8) -> [u8; BLS24_SK_LEN] {
+      let mut bytes = bells::p509::ORDER;
+      bytes[BLS24_SK_LEN - 1] = bytes[BLS24_SK_LEN - 1].wrapping_add_signed(delta);
+      bytes
+    }
+
+    /// The scalar of a small number, as big-endian bytes.
+    pub fn small_scalar(v: u8) -> [u8; BLS24_SK_LEN] {
+      let mut bytes = [0u8; BLS24_SK_LEN];
+      bytes[BLS24_SK_LEN - 1] = v;
+      bytes
+    }
+  }
+}
+
 #[cfg(feature = "ecdsa")]
 pub mod ecdsa {
   use hex_conservative::hex;
@@ -557,12 +609,9 @@ pub mod mlkem {
     use crate::prelude::*;
 
     use dash_dev::Corpus;
-    use rand_core::{TryCryptoRng, TryRng};
     use rstest::fixture;
     use serde::de::DeserializeOwned;
     use serde::Deserialize;
-
-    use core::convert::Infallible;
 
     /// An unrelated seed, for tests that need two distinct keys.
     pub const BOB_DK: [u8; 64] = hex!(
@@ -574,36 +623,6 @@ pub mod mlkem {
     struct Group<T> {
       tests: Vec<T>,
     }
-
-    /// Hands out fixed bytes as randomness, so encapsulation reproduces a
-    /// vector. Drawing past the end is a test bug and panics.
-    pub struct ReplayRng<'a>(pub &'a [u8]);
-
-    impl TryRng for ReplayRng<'_> {
-      type Error = Infallible;
-
-      fn try_next_u32(&mut self) -> Result<u32, Infallible> {
-        let mut bytes = [0u8; 4];
-        self.try_fill_bytes(&mut bytes)?;
-        Ok(u32::from_le_bytes(bytes))
-      }
-
-      fn try_next_u64(&mut self) -> Result<u64, Infallible> {
-        let mut bytes = [0u8; 8];
-        self.try_fill_bytes(&mut bytes)?;
-        Ok(u64::from_le_bytes(bytes))
-      }
-
-      fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Infallible> {
-        assert!(dst.len() <= self.0.len(), "replayed randomness ran out");
-        let (head, rest) = self.0.split_at(dst.len());
-        dst.copy_from_slice(head);
-        self.0 = rest;
-        Ok(())
-      }
-    }
-
-    impl TryCryptoRng for ReplayRng<'_> {}
 
     /// Reads the cases of every group in a Wycheproof corpus.
     pub fn wycheproof_cases<T: DeserializeOwned>(name: &str) -> Vec<T> {

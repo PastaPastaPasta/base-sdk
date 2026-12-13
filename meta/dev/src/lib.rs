@@ -18,6 +18,8 @@ mod lambda;
 #[allow(unused_imports, reason = "ergonomic shim, exports may be unused")]
 mod prelude;
 
+pub mod rng;
+
 pub use encode::{arr_from_hex, vec_from_hex};
 pub use lambda::{check_sptx, check_sptx_except, check_sptx_raw, check_tx, check_wire, decode_sptx};
 

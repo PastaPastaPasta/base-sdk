@@ -44,7 +44,8 @@ fn in_own_frame<T>(operation: impl FnOnce() -> T) -> T {
   operation()
 }
 
-/// A secret key of the proof-of-possession scheme. The scalar is nonzero.
+/// A secret key of the proof-of-possession scheme. The scalar is nonzero
+/// until the key is wiped.
 ///
 /// # References
 ///
@@ -122,6 +123,24 @@ impl<P: Bls24Params> SecretKey<P> {
     Zeroizing::new(self.0.to_repr())
   }
 
+  /// The key of a scalar.
+  ///
+  /// # Errors
+  ///
+  /// Returns `InvalidSecretKey` for zero.
+  pub fn from_scalar(scalar: &P::Fr) -> Result<Self, Error> {
+    if bool::from(scalar.is_zero()) {
+      Err(Error::InvalidSecretKey)
+    } else {
+      Ok(Self(*scalar))
+    }
+  }
+
+  /// The scalar.
+  pub fn as_scalar(&self) -> &P::Fr {
+    &self.0
+  }
+
   /// SkToPk.
   pub fn public_key(&self) -> PublicKey<P> {
     wiped::<P, _>(|| PublicKey(G2::base_point().times(&self.0)))
@@ -161,6 +180,12 @@ impl<P: Bls24Params> Eq for SecretKey<P> {}
 
 impl<P: Bls24Params> Drop for SecretKey<P> {
   fn drop(&mut self) {
+    self.zeroize();
+  }
+}
+
+impl<P: Bls24Params> Zeroize for SecretKey<P> {
+  fn zeroize(&mut self) {
     self.0.zeroize();
   }
 }
@@ -222,6 +247,12 @@ impl<P: Bls24Params> PublicKey<P> {
   }
 }
 
+impl<P: Bls24Params> From<G2<P>> for PublicKey<P> {
+  fn from(point: G2<P>) -> Self {
+    Self(point)
+  }
+}
+
 #[cfg(all(test, feature = "p509"))]
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
@@ -242,6 +273,15 @@ mod tests {
     assert_eq!(SecretKey::key_gen(&[1; 32], Some(&default), b"").unwrap(), sk);
     assert_ne!(SecretKey::key_gen(&[1; 32], Some(KEYGEN_SALT), b"").unwrap(), sk);
     assert_eq!(alloc::format!("{sk:?}"), "SecretKey(..)");
+    let mut wiped = sk.clone();
+    wiped.zeroize();
+    assert!(bool::from(wiped.as_scalar().is_zero()));
+
+    assert_eq!(SecretKey::<P>::from_scalar(sk.as_scalar()).unwrap(), sk);
+    assert_eq!(
+      SecretKey::<P>::from_scalar(&P::Fr::ZERO).err(),
+      Some(Error::InvalidSecretKey)
+    );
 
     let bytes = sk.to_bytes();
     assert_eq!(bytes.as_ref().len(), order_be::<P>().len());
@@ -277,6 +317,8 @@ mod tests {
     assert_eq!(pk.validate(), Ok(()));
     assert_eq!(Signature::from_bytes(&sig.to_bytes()), Ok(sig));
     assert_eq!(PublicKey::from_bytes(&pk.to_bytes()), Ok(pk));
+    assert_eq!(PublicKey::from(*pk.as_point()), pk);
+    assert_eq!(Signature::from(*sig.as_point()), sig);
 
     let refused = [
       (pk, b"messagf".as_slice(), sig),

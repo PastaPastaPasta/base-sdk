@@ -196,9 +196,10 @@ pub(crate) fn pairing_product_is_one<P: Bls24Params>(pairs: &[(G1<P>, G2<P>)]) -
 #[cfg(all(test, feature = "p509"))]
 mod tests {
   use super::*;
-  use crate::tests::{be_words, modulus_be, order_be, pairing, per_curve, sample_fp24, seed_plus, wide, TestRng};
+  use crate::tests::{be_words, modulus_be, order_be, pairing, per_curve, sample_fp24, seed_plus, wide};
 
   use crypto_bigint::U4096;
+  use dash_dev::rng::SeededRng;
   use ff::Field;
   use group::Group;
 
@@ -244,7 +245,7 @@ mod tests {
     assert_eq!(pairing(&(g1 * fa), &(g2 * fb)), e.pow_vartime(&[a]).pow_vartime(&[b]));
     assert_eq!(pairing(&-g1, &g2), e.conjugate());
 
-    let mut rng = TestRng(7);
+    let mut rng = SeededRng(7);
     let (c, d) = (P::Fr::random(&mut rng), P::Fr::random(&mut rng));
     let wide = pairing(&(g1 * c), &(g2 * d));
     assert_eq!(wide, pairing(&(g1 * (c * d)), &g2));

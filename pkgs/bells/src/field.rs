@@ -774,9 +774,10 @@ mod tests {
   use super::*;
   use crate::params::Bls24Params;
   use crate::prelude::*;
-  use crate::tests::{be_words, modulus_be, order_be, per_curve, sample_fp, sample_fp4, small, Fnv, TestRng};
+  use crate::tests::{be_words, modulus_be, order_be, per_curve, sample_fp, sample_fp4, small, Fnv};
   use crate::tower::{Fp2, Fp4};
 
+  use dash_dev::rng::SeededRng;
   use rand_core::Rng;
 
   /// Square roots exist exactly for squares, and come with either sign.
@@ -939,7 +940,7 @@ mod tests {
     let mut wiped = a;
     wiped.zeroize();
     assert_eq!(wiped, P::Fr::ZERO);
-    let mut rng = TestRng(9);
+    let mut rng = SeededRng(9);
     let random = [(); 2].map(|()| P::Fr::try_random(&mut rng).unwrap());
     assert_ne!(random[0], random[1]);
     for scalar in random {
@@ -1019,7 +1020,7 @@ mod tests {
   /// Wide inputs of every length reduce to the weight of their bytes, in the
   /// base field and in the scalar field.
   fn assert_wide_bytes_reduce<P: Bls24Params>() {
-    let mut rng = TestRng(2);
+    let mut rng = SeededRng(2);
     for len in 0..=3 * P::Fp::BYTES {
       let mut random = vec![0u8; len];
       rng.fill_bytes(&mut random);
@@ -1039,7 +1040,7 @@ mod tests {
   /// Bytes that leave a modulus in their last few places read exactly when
   /// they are below the modulus, and write back as read.
   fn assert_bytes_near_the_moduli<P: Bls24Params>() {
-    let mut rng = TestRng(3);
+    let mut rng = SeededRng(3);
     let mut check = |modulus: &[u8], rewrite: &dyn Fn(&[u8]) -> Option<Vec<u8>>| {
       for _ in 0..64 {
         let mut bytes = modulus.to_vec();

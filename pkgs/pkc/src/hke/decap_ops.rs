@@ -148,9 +148,8 @@ mod tests {
   use crate::hke::HKE_CAPSULE_LEN;
   use crate::tests::hke::*;
 
+  use dash_dev::rng::SeededRng;
   use dash_dev::{arr_from_hex, vec_from_hex};
-  use getrandom::SysRng;
-  use rand_core::UnwrapErr;
   use rstest::rstest;
 
   /// The capsule `c || E` of a vector, or `None` when its parts do not add up
@@ -213,8 +212,9 @@ mod tests {
 
   #[rstest]
   fn generate_yields_a_working_key() {
-    let dk = HkeDecapKey::generate(&mut UnwrapErr(SysRng));
-    let (shared, capsule) = dk.encap_key().encapsulate(&mut UnwrapErr(SysRng));
+    let mut rng = SeededRng(1);
+    let dk = HkeDecapKey::generate(&mut rng);
+    let (shared, capsule) = dk.encap_key().encapsulate(&mut rng);
     assert_eq!(dk.decapsulate(&capsule).unwrap(), shared);
     assert_eq!(HkeDecapKey::from_bytes(&dk.to_bytes()).unwrap(), dk);
   }

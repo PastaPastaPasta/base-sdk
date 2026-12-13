@@ -66,7 +66,8 @@ impl HkeEncapKey {
     use super::elip::MlKem768;
     use super::ug::UgKem;
     use crate::ecdsa::{Compression, EcdsaSecretKey};
-    use crate::tests::mlkem::ReplayRng;
+
+    use dash_dev::rng::ReplayRng;
 
     let sk_e = EcdsaSecretKey::from_bytes(e, Compression::Compressed).ok()?;
     let pq = MlKem768::encapsulate(&self.ek_pq, &mut ReplayRng(m));

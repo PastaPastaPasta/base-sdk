@@ -133,9 +133,8 @@ mod tests {
   use crate::slhdsa::SLHDSA_PK_LEN;
   use crate::tests::slhdsa::*;
 
+  use dash_dev::rng::SeededRng;
   use dash_dev::{arr_from_hex, vec_from_hex};
-  use getrandom::SysRng;
-  use rand_core::UnwrapErr;
   use rstest::rstest;
   use serde::Deserialize;
 
@@ -210,14 +209,15 @@ mod tests {
 
   #[rstest]
   fn generate_yields_a_working_key() {
-    let sk = SlhDsaSecretKey::generate(&mut UnwrapErr(SysRng));
+    let mut rng = SeededRng(1);
+    let sk = SlhDsaSecretKey::generate(&mut rng);
     let sig = sk.sign_message(MSG, SlhDsaCtxStr::default());
 
     assert_eq!(
       sk.public_key().verify_message(MSG, SlhDsaCtxStr::default(), &sig),
       Ok(())
     );
-    assert_ne!(sk, SlhDsaSecretKey::generate(&mut UnwrapErr(SysRng)));
+    assert_ne!(sk, SlhDsaSecretKey::generate(&mut rng));
   }
 
   #[rstest]

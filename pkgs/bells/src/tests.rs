@@ -19,6 +19,7 @@ use crate::scheme::SecretKey;
 use crate::tower::{Fp24, Fp4};
 
 use crypto_bigint::U4096;
+use dash_dev::rng::SeededRng;
 use dash_dev::{vec_from_hex, Corpus};
 use digest::Digest;
 use ff::{Field, PrimeField};
@@ -55,7 +56,7 @@ pub(crate) fn small<P: Bls24Params>(value: u64) -> P::Fp {
 
 /// Elements of the base field that depend on `count` alone.
 pub(crate) fn sample_fp<P: Bls24Params>(count: usize) -> Vec<P::Fp> {
-  let (mut rng, mut wide) = (TestRng(0), vec![0u8; 2 * P::Fp::BYTES]);
+  let (mut rng, mut wide) = (SeededRng(0), vec![0u8; 2 * P::Fp::BYTES]);
   (0..count)
     .map(|_| {
       rng.fill_bytes(&mut wide);
@@ -135,36 +136,6 @@ pub(crate) fn seed_plus<P: Bls24Params>(offset: i64) -> U4096 {
   U4096::from((P::SEED + offset).unsigned_abs())
 }
 
-/// A fixed stream of bytes, for tests that need a `CryptoRng`.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub(crate) struct TestRng(pub(crate) u64);
-
-impl rand_core::TryRng for TestRng {
-  type Error = core::convert::Infallible;
-
-  fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
-    self.try_next_u64().map(|value| value as u32)
-  }
-
-  fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
-    self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-    let mut z = self.0;
-    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    Ok(z ^ (z >> 31))
-  }
-
-  fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
-    for chunk in dst.chunks_mut(8) {
-      let word = self.try_next_u64()?.to_le_bytes();
-      chunk.copy_from_slice(&word[..chunk.len()]);
-    }
-    Ok(())
-  }
-}
-
-impl rand_core::TryCryptoRng for TestRng {}
-
 /// FNV-1a over the bytes a value hashes.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(crate) struct Fnv(pub(crate) u64);
@@ -177,31 +148,6 @@ impl core::hash::Hasher for Fnv {
   fn write(&mut self, bytes: &[u8]) {
     for byte in bytes {
       self.0 = (self.0 ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3);
-    }
-  }
-}
-
-/// Draws zero bytes once, then those of `TestRng`.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub(crate) struct ZeroOnce(pub(crate) bool, pub(crate) TestRng);
-
-impl rand_core::TryRng for ZeroOnce {
-  type Error = core::convert::Infallible;
-
-  fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
-    self.1.try_next_u32()
-  }
-
-  fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
-    self.1.try_next_u64()
-  }
-
-  fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
-    if core::mem::replace(&mut self.0, true) {
-      self.1.try_fill_bytes(dst)
-    } else {
-      dst.fill(0);
-      Ok(())
     }
   }
 }

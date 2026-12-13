@@ -57,11 +57,10 @@ mod tests {
   use crate::prelude::*;
   use crate::tests::bls::{make_id, sequential_ids, MSG_DEADBEEF, RSEED};
 
+  use dash_dev::rng::SeededRng;
   use dash_dev::{arr_from_hex, Corpus, Value};
   use dash_types::Numeric;
-  use getrandom::SysRng;
   use hex_conservative::DisplayHex;
-  use rand_core::UnwrapErr;
   use rstest::rstest;
 
   fn assert_threshold_split_recover<S: BlsScheme>() {
@@ -69,7 +68,7 @@ mod tests {
     let pk = sk.public_key();
     let ids = sequential_ids(5);
 
-    let shares = sk.split(3, &ids, &mut UnwrapErr(SysRng)).unwrap();
+    let shares = sk.split(3, &ids, &mut SeededRng(1)).unwrap();
     assert_eq!(shares.len(), 5);
 
     // Any threshold-sized subset recovers the master signature. Comparing
@@ -160,7 +159,7 @@ mod tests {
   fn assert_sub_threshold_does_not_verify<S: BlsScheme>() {
     let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let pk = sk.public_key();
-    let shares = sk.split(3, &sequential_ids(5), &mut UnwrapErr(SysRng)).unwrap();
+    let shares = sk.split(3, &sequential_ids(5), &mut SeededRng(2)).unwrap();
     let msg = &MSG_DEADBEEF;
     let signed: Vec<BlsSigShare<S>> = shares.iter().map(|s| s.sign_digest(msg)).collect();
 
@@ -186,7 +185,7 @@ mod tests {
 
     let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let ids = sequential_ids(3);
-    let shares = sk.split(2, &ids, &mut UnwrapErr(SysRng)).unwrap();
+    let shares = sk.split(2, &ids, &mut SeededRng(3)).unwrap();
     let one = shares[0].sign_digest(&MSG_DEADBEEF);
     assert!(matches!(
       BlsSignature::<S>::recover_shares(&[&one]),
@@ -206,7 +205,7 @@ mod tests {
   fn assert_mismatched_id_count_rejected<S: BlsScheme>() {
     let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let ids = sequential_ids(3);
-    let shares = sk.split(2, &ids, &mut UnwrapErr(SysRng)).unwrap();
+    let shares = sk.split(2, &ids, &mut SeededRng(4)).unwrap();
     let signed: Vec<BlsSigShare<S>> = shares.iter().map(|s| s.sign_digest(&MSG_DEADBEEF)).collect();
 
     let id_refs: Vec<&BlsShareId> = ids.iter().collect();

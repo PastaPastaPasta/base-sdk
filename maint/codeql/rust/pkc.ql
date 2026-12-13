@@ -29,8 +29,8 @@ predicate armRole(TypeItem t, string arm, string role) {
   isEnforcedCrate(fileOf(t)) and
   exists(string name |
     name = nameOf(t) and
-    arm = name.regexpCapture("^(Bls|Ecdsa|Eddsa)([A-Z].*)$", 1) and
-    role = name.regexpCapture("^(Bls|Ecdsa|Eddsa)([A-Z].*)$", 2)
+    arm = name.regexpCapture("^(Bls24|Bls|Ecdsa|Eddsa)([A-Z].*)$", 1) and
+    role = name.regexpCapture("^(Bls24|Bls|Ecdsa|Eddsa)([A-Z].*)$", 2)
   )
 }
 
@@ -67,7 +67,7 @@ predicate shapeGap(TypeItem lacks, string role, string name, string arm) {
     lacking != arm and
     publicMethod(offers, name) and
     not publicMethod(lacks, name) and
-    not armOnly(arm, role, name) and
+    not (armOnly(arm, role, name) and not armOnly(lacking, role, name)) and
     not armLacks(lacking, role, name)
   )
 }
