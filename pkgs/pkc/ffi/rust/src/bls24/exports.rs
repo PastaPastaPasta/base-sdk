@@ -6,12 +6,13 @@
 
 //! Exports declared in headers for downstream use.
 
+use crate::bls::id::ShareId;
 use crate::bls24::public::PublicKey;
 use crate::bls24::secret::SecretKey;
 use crate::bls24::signature::Signature;
 use crate::status::code;
 
-use dash_ffi_meta::memops::{array, emit, many, messages, one, wipe};
+use dash_ffi_meta::memops::{array, emit, emit_all, many, messages, one, wipe};
 use getrandom::SysRng;
 use rand_core::UnwrapErr;
 
@@ -174,5 +175,42 @@ export! {
     n_pks: usize,
   ) {
     one(sig)?.fast_verify_aggregates_message(many(msg, len)?, many(pks, n_pks)?)
+  }
+}
+
+export! {
+  fn dashpkc_bls24_sk_split(
+    sk: *const SecretKey,
+    threshold: usize,
+    ids: *const ShareId,
+    n: usize,
+    out: *mut SecretKey,
+  ) {
+    let shares = one(sk)?.split(threshold, many(ids, n)?, &mut UnwrapErr(SysRng))?;
+    emit_all(out, &shares)
+  }
+
+  fn dashpkc_bls24_sk_derive_share(sks: *const SecretKey, n: usize, id: *const ShareId, out: *mut SecretKey) {
+    emit(out, SecretKey::derive_share(many(sks, n)?, one(id)?)?)
+  }
+
+  fn dashpkc_bls24_sk_recover_shares(sks: *const SecretKey, ids: *const ShareId, n: usize, out: *mut SecretKey) {
+    emit(out, SecretKey::recover_shares(many(sks, n)?, many(ids, n)?)?)
+  }
+
+  fn dashpkc_bls24_pk_derive_share(pks: *const PublicKey, n: usize, id: *const ShareId, out: *mut PublicKey) {
+    emit(out, PublicKey::derive_share(many(pks, n)?, one(id)?)?)
+  }
+
+  fn dashpkc_bls24_pk_recover_shares(pks: *const PublicKey, ids: *const ShareId, n: usize, out: *mut PublicKey) {
+    emit(out, PublicKey::recover_shares(many(pks, n)?, many(ids, n)?)?)
+  }
+
+  fn dashpkc_bls24_sig_derive_share(sigs: *const Signature, n: usize, id: *const ShareId, out: *mut Signature) {
+    emit(out, Signature::derive_share(many(sigs, n)?, one(id)?)?)
+  }
+
+  fn dashpkc_bls24_sig_recover_shares(sigs: *const Signature, ids: *const ShareId, n: usize, out: *mut Signature) {
+    emit(out, Signature::recover_shares(many(sigs, n)?, many(ids, n)?)?)
   }
 }

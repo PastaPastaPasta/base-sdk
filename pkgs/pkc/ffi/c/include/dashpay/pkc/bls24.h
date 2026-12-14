@@ -7,6 +7,7 @@
 #pragma once
 
 #include <dashpay/_private/macros.h>
+#include <dashpay/pkc/bls.h>
 #include <dashpay/pkc/status.h>
 
 #include <stddef.h>
@@ -413,6 +414,120 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sig_fast_verify_ag
   size_t len,
   const dashpkc_bls24_pk* pks,
   size_t n_pks
+);
+
+/**
+ * Splits a secret key into one share per participant, any @p threshold of
+ * which recover it. The polynomial draws from the operating system's random
+ * source, and the process aborts when the source fails.
+ *
+ * @param[in]  sk        The secret key.
+ * @param[in]  threshold The number of shares that recover @p sk, at least
+ *                       two and at most @p n.
+ * @param[in]  ids       @p n distinct, nonzero participant ids.
+ * @param[in]  n         The number of participants.
+ * @param[out] out       @p n slots for the shares, in the order of @p ids.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sk_split(
+  const dashpkc_bls24_sk* sk,
+  size_t threshold,
+  const dashpkc_bls_id* ids,
+  size_t n,
+  dashpkc_bls24_sk* out
+);
+
+/**
+ * Evaluates the secret polynomial with coefficients @p sks at @p id.
+ *
+ * @param[in]  sks @p n secret keys, constant term first.
+ * @param[in]  n   The number of keys, at least two.
+ * @param[in]  id  The nonzero participant id.
+ * @param[out] out The participant's secret key share.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sk_derive_share(
+  const dashpkc_bls24_sk* sks, size_t n, const dashpkc_bls_id* id, dashpkc_bls24_sk* out
+);
+
+/**
+ * Interpolates secret key shares back to the constant term.
+ *
+ * Any @p n shares yield a key, so compare its public key against a trusted
+ * one before relying on it.
+ *
+ * @param[in]  sks @p n secret key shares.
+ * @param[in]  ids The @p n distinct, nonzero participant ids, in the order of
+ *                 @p sks.
+ * @param[in]  n   The number of shares, at least two.
+ * @param[out] out The recovered secret key.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sk_recover_shares(
+  const dashpkc_bls24_sk* sks, const dashpkc_bls_id* ids, size_t n, dashpkc_bls24_sk* out
+);
+
+/**
+ * Evaluates the polynomial with coefficients @p pks at @p id in G2.
+ *
+ * @param[in]  pks @p n public keys, constant term first.
+ * @param[in]  n   The number of keys, at least two.
+ * @param[in]  id  The nonzero participant id.
+ * @param[out] out The participant's public key share.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_pk_derive_share(
+  const dashpkc_bls24_pk* pks, size_t n, const dashpkc_bls_id* id, dashpkc_bls24_pk* out
+);
+
+/**
+ * Interpolates public key shares back to the constant term in G2.
+ *
+ * @param[in]  pks @p n public key shares.
+ * @param[in]  ids The @p n distinct, nonzero participant ids, in the order of
+ *                 @p pks.
+ * @param[in]  n   The number of shares, at least two.
+ * @param[out] out The recovered public key.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_pk_recover_shares(
+  const dashpkc_bls24_pk* pks, const dashpkc_bls_id* ids, size_t n, dashpkc_bls24_pk* out
+);
+
+/**
+ * Evaluates the polynomial with coefficients @p sigs at @p id in G1. When
+ * every signature covers one message, the result is the signature the
+ * matching secret key share makes over it.
+ *
+ * @param[in]  sigs @p n signatures, constant term first.
+ * @param[in]  n    The number of signatures, at least two.
+ * @param[in]  id   The nonzero participant id.
+ * @param[out] out  The participant's signature share.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sig_derive_share(
+  const dashpkc_bls24_sig* sigs, size_t n, const dashpkc_bls_id* id, dashpkc_bls24_sig* out
+);
+
+/**
+ * Interpolates signature shares back to the constant term in G1.
+ *
+ * @param[in]  sigs @p n signature shares.
+ * @param[in]  ids  The @p n distinct, nonzero participant ids, in the order
+ *                  of @p sigs.
+ * @param[in]  n    The number of shares, at least two.
+ * @param[out] out  The recovered signature.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sig_recover_shares(
+  const dashpkc_bls24_sig* sigs, const dashpkc_bls_id* ids, size_t n, dashpkc_bls24_sig* out
 );
 #if defined(__cplusplus)
 }

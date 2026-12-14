@@ -6,12 +6,13 @@
 
 //! Signatures and the operations they start.
 
+use crate::bls::id::ShareId;
 use crate::bls24::parse_all;
 use crate::bls24::public::PublicKey;
 use crate::prelude::*;
 use crate::status::Status;
 
-use dash_pkc::bls24::{Bls24Signature, BLS24_SIG_LEN};
+use dash_pkc::bls24::{Bls24SigShare, Bls24Signature, BLS24_SIG_LEN};
 
 /// A signature, laid out as `dashpkc_bls24_sig`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -52,6 +53,34 @@ impl Signature {
     let all = parse_all(sigs, Self::parse)?;
     let refs: Vec<_> = all.iter().collect();
     Ok(Self::new(&Bls24Signature::aggregate(&refs)?))
+  }
+
+  /// Evaluates the polynomial with coefficients `sigs`, constant term first,
+  /// at `id`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24Signature::derive_share`] does, or as the parser does.
+  pub(crate) fn derive_share(sigs: &[Self], id: &ShareId) -> Result<Self, Status> {
+    let all = parse_all(sigs, Self::parse)?;
+    let refs: Vec<_> = all.iter().collect();
+    Ok(Self::new(&Bls24Signature::derive_share(&refs, &id.to_pkc())?))
+  }
+
+  /// Interpolates the shares `sigs`, each at the id of its index in `ids`,
+  /// back to the constant term.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24Signature::recover_shares`] does, or as the parser does.
+  pub(crate) fn recover_shares(sigs: &[Self], ids: &[ShareId]) -> Result<Self, Status> {
+    let shares = sigs
+      .iter()
+      .zip(ids)
+      .map(|(sig, id)| Ok(Bls24SigShare::new(id.to_pkc(), sig.parse()?)))
+      .collect::<Result<Vec<_>, Status>>()?;
+    let refs: Vec<_> = shares.iter().collect();
+    Ok(Self::new(&Bls24Signature::recover_shares(&refs)?))
   }
 
   /// Subtracts `other` from the aggregate.

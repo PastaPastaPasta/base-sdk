@@ -6,15 +6,16 @@
 
 //! Secret keys and the operations they start.
 
+use crate::bls::id::ShareId;
 use crate::bls24::parse_all;
 use crate::bls24::public::PublicKey;
 use crate::bls24::signature::Signature;
 use crate::prelude::*;
 use crate::status::Status;
 
-use dash_pkc::bls24::{Bls24SecretKey, BLS24_SK_LEN};
+use dash_pkc::bls24::{Bls24SecretKey, Bls24SkShare, BLS24_SK_LEN};
 use rand_core::CryptoRng;
-use zeroize::{Zeroize, ZeroizeOnDrop};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use core::fmt;
 
@@ -147,6 +148,53 @@ impl SecretKey {
     let keys = parse_all(sks, Self::parse)?;
     let refs: Vec<_> = keys.iter().collect();
     Ok(Self::new(&Bls24SecretKey::aggregate(&refs)?))
+  }
+
+  /// Splits the key into one share per id in `ids`, any `threshold` of which
+  /// recover it, drawing the polynomial from `rng`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24SecretKey::split`] does, or as the parser does.
+  pub(crate) fn split(
+    &self,
+    threshold: usize,
+    ids: &[ShareId],
+    rng: &mut impl CryptoRng,
+  ) -> Result<Zeroizing<Vec<Self>>, Status> {
+    let ids: Vec<_> = ids.iter().map(ShareId::to_pkc).collect();
+    let shares = Zeroizing::new(self.parse()?.split(threshold, &ids, rng)?);
+    Ok(Zeroizing::new(
+      shares.iter().map(|share| Self::new(share.secret_key())).collect(),
+    ))
+  }
+
+  /// Evaluates the polynomial with coefficients `sks`, constant term first,
+  /// at `id`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24SecretKey::derive_share`] does, or as the parser does.
+  pub(crate) fn derive_share(sks: &[Self], id: &ShareId) -> Result<Self, Status> {
+    let keys = parse_all(sks, Self::parse)?;
+    let refs: Vec<_> = keys.iter().collect();
+    Ok(Self::new(&Bls24SecretKey::derive_share(&refs, &id.to_pkc())?))
+  }
+
+  /// Interpolates the shares `sks`, each at the id of its index in `ids`, back
+  /// to the constant term.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24SecretKey::recover_shares`] does, or as the parser does.
+  pub(crate) fn recover_shares(sks: &[Self], ids: &[ShareId]) -> Result<Self, Status> {
+    // One allocation holds every share, so each is dropped where it was parsed.
+    let mut shares = Vec::with_capacity(sks.len().min(ids.len()));
+    for (sk, id) in sks.iter().zip(ids) {
+      shares.push(Bls24SkShare::new(id.to_pkc(), sk.parse()?));
+    }
+    let refs: Vec<_> = shares.iter().collect();
+    Ok(Self::new(&Bls24SecretKey::recover_shares(&refs)?))
   }
 }
 

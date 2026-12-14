@@ -6,12 +6,13 @@
 
 //! Public keys and the operations they start.
 
+use crate::bls::id::ShareId;
 use crate::bls24::parse_all;
 use crate::bls24::signature::Signature;
 use crate::prelude::*;
 use crate::status::Status;
 
-use dash_pkc::bls24::{Bls24PublicKey, BLS24_PK_LEN, BLS24_SK_LEN};
+use dash_pkc::bls24::{Bls24PkShare, Bls24PublicKey, BLS24_PK_LEN, BLS24_SK_LEN};
 
 /// A public key, laid out as `dashpkc_bls24_pk`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -109,5 +110,33 @@ impl PublicKey {
     let keys = parse_all(pks, Self::parse)?;
     let refs: Vec<_> = keys.iter().collect();
     Ok(Self::new(&Bls24PublicKey::aggregate(&refs)?))
+  }
+
+  /// Evaluates the polynomial with coefficients `pks`, constant term first,
+  /// at `id`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24PublicKey::derive_share`] does, or as the parser does.
+  pub(crate) fn derive_share(pks: &[Self], id: &ShareId) -> Result<Self, Status> {
+    let keys = parse_all(pks, Self::parse)?;
+    let refs: Vec<_> = keys.iter().collect();
+    Ok(Self::new(&Bls24PublicKey::derive_share(&refs, &id.to_pkc())?))
+  }
+
+  /// Interpolates the shares `pks`, each at the id of its index in `ids`, back
+  /// to the constant term.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24PublicKey::recover_shares`] does, or as the parser does.
+  pub(crate) fn recover_shares(pks: &[Self], ids: &[ShareId]) -> Result<Self, Status> {
+    let shares = pks
+      .iter()
+      .zip(ids)
+      .map(|(pk, id)| Ok(Bls24PkShare::new(id.to_pkc(), pk.parse()?)))
+      .collect::<Result<Vec<_>, Status>>()?;
+    let refs: Vec<_> = shares.iter().collect();
+    Ok(Self::new(&Bls24PublicKey::recover_shares(&refs)?))
   }
 }
