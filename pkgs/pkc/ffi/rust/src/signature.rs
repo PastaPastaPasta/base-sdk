@@ -12,18 +12,18 @@ use crate::prelude::*;
 use crate::public::PublicKey;
 use crate::scheme::{dispatch, dispatch_as, parse_all, Identity, Rules, Scheme};
 
-use dash_pkc::bls::{BlsPublicKey, BlsSigShare, BlsSignature, BLS_SIG_LEN};
+use dash_pkc::bls12::{Bls12PublicKey, Bls12SigShare, Bls12Signature, BLS12_SIG_LEN};
 
 /// A signature and its scheme tag, laid out as `dashpkc_bls_sig`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 #[repr(C)]
 pub struct Signature {
-  bytes: [u8; BLS_SIG_LEN],
+  bytes: [u8; BLS12_SIG_LEN],
   scheme: i32,
 }
 
 impl Signature {
-  pub(crate) fn new<S: Rules>(sig: &BlsSignature<S>) -> Self {
+  pub(crate) fn new<S: Rules>(sig: &Bls12Signature<S>) -> Self {
     Self {
       bytes: sig.to_bytes(),
       scheme: S::SCHEME.tag(),
@@ -36,7 +36,7 @@ impl Signature {
   ///
   /// Returns `InvalidSignature` when `sig` is the identity and the rules of `S`
   /// refuse it.
-  fn checked<S: Rules>(sig: &BlsSignature<S>) -> Result<Self, Status> {
+  fn checked<S: Rules>(sig: &Bls12Signature<S>) -> Result<Self, Status> {
     let out = Self::new(sig);
     if S::IDENTITY == Identity::Refused {
       // Every value but the identity parses back.
@@ -49,9 +49,9 @@ impl Signature {
   ///
   /// # Errors
   ///
-  /// Fails as [`BlsSignature::from_bytes`] does.
-  pub(crate) fn parse<S: Rules>(&self) -> Result<BlsSignature<S>, Status> {
-    Ok(BlsSignature::from_bytes(&self.bytes)?)
+  /// Fails as [`Bls12Signature::from_bytes`] does.
+  pub(crate) fn parse<S: Rules>(&self) -> Result<Bls12Signature<S>, Status> {
+    Ok(Bls12Signature::from_bytes(&self.bytes)?)
   }
 
   pub(crate) const fn tag(&self) -> i32 {
@@ -63,9 +63,9 @@ impl Signature {
   /// # Errors
   ///
   /// Returns `FfiInvalidInput` when `scheme` names no scheme, or fails as
-  /// [`BlsSignature::from_bytes`] does.
-  pub(crate) fn from_bytes(scheme: i32, bytes: &[u8; BLS_SIG_LEN]) -> Result<Self, Status> {
-    dispatch!(Scheme::try_from(scheme)?, S => Ok(Self::new(&BlsSignature::<S>::from_bytes(bytes)?)))
+  /// [`Bls12Signature::from_bytes`] does.
+  pub(crate) fn from_bytes(scheme: i32, bytes: &[u8; BLS12_SIG_LEN]) -> Result<Self, Status> {
+    dispatch!(Scheme::try_from(scheme)?, S => Ok(Self::new(&Bls12Signature::<S>::from_bytes(bytes)?)))
   }
 
   /// Sums signatures of one scheme.
@@ -74,12 +74,12 @@ impl Signature {
   ///
   /// Returns `FfiInvalidInput` when the tags differ or name no scheme,
   /// `InvalidSignature` when Ietf refuses the identity the sum reaches, or
-  /// fails as [`BlsSignature::aggregate`] does.
+  /// fails as [`Bls12Signature::aggregate`] does.
   pub(crate) fn aggregate(sigs: &[Self]) -> Result<Self, Status> {
     dispatch!(Scheme::of_list(sigs.iter().map(Self::tag))?, S => {
       let all = parse_all(sigs, Self::parse::<S>)?;
-      let refs: Vec<&BlsSignature<S>> = all.iter().collect();
-      Self::checked(&BlsSignature::aggregate(&refs)?)
+      let refs: Vec<&Bls12Signature<S>> = all.iter().collect();
+      Self::checked(&Bls12Signature::aggregate(&refs)?)
     })
   }
 
@@ -89,12 +89,12 @@ impl Signature {
   ///
   /// Returns `FfiInvalidInput` when the tags differ or name no scheme,
   /// `InvalidSignature` when Ietf refuses the identity the share reaches, or
-  /// fails as [`BlsSignature::derive_share`] does.
+  /// fails as [`Bls12Signature::derive_share`] does.
   pub(crate) fn share(sigs: &[Self], id: &ShareId) -> Result<Self, Status> {
     dispatch!(Scheme::of_list(sigs.iter().map(Self::tag))?, S => {
       let all = parse_all(sigs, Self::parse::<S>)?;
-      let refs: Vec<&BlsSignature<S>> = all.iter().collect();
-      Self::checked(&BlsSignature::derive_share(&refs, &id.to_pkc())?)
+      let refs: Vec<&Bls12Signature<S>> = all.iter().collect();
+      Self::checked(&Bls12Signature::derive_share(&refs, &id.to_pkc())?)
     })
   }
 
@@ -104,16 +104,16 @@ impl Signature {
   /// # Errors
   ///
   /// Returns `FfiInvalidInput` when the tags differ or name no scheme, or
-  /// fails as [`BlsSignature::recover_shares`] does.
+  /// fails as [`Bls12Signature::recover_shares`] does.
   pub(crate) fn recover(sigs: &[Self], ids: &[ShareId]) -> Result<Self, Status> {
     dispatch!(Scheme::of_list(sigs.iter().map(Self::tag))?, S => {
       let shares = sigs
         .iter()
         .zip(ids)
-        .map(|(sig, id)| Ok(BlsSigShare::new(id.to_pkc(), sig.parse::<S>()?)))
+        .map(|(sig, id)| Ok(Bls12SigShare::new(id.to_pkc(), sig.parse::<S>()?)))
         .collect::<Result<Vec<_>, Status>>()?;
-      let refs: Vec<&BlsSigShare<S>> = shares.iter().collect();
-      Ok(Self::new(&BlsSignature::recover_shares(&refs)?))
+      let refs: Vec<&Bls12SigShare<S>> = shares.iter().collect();
+      Ok(Self::new(&Bls12Signature::recover_shares(&refs)?))
     })
   }
 
@@ -129,7 +129,7 @@ impl Signature {
     let tags = pks.iter().map(PublicKey::tag).chain([self.scheme]);
     dispatch!(Scheme::of_list(tags)?, S => {
       let keys = parse_all(pks, PublicKey::parse::<S>)?;
-      let refs: Vec<&BlsPublicKey<S>> = keys.iter().collect();
+      let refs: Vec<&Bls12PublicKey<S>> = keys.iter().collect();
       S::verify_aggregate(&self.parse::<S>()?, msgs, &refs)
     })
   }
@@ -148,7 +148,7 @@ impl Signature {
         .iter()
         .map(|pk| Ok(pk.parse::<S>()?.to_scheme::<R>()?))
         .collect::<Result<Vec<_>, Status>>()?;
-      let refs: Vec<&BlsPublicKey<R>> = keys.iter().collect();
+      let refs: Vec<&Bls12PublicKey<R>> = keys.iter().collect();
       R::verify_aggregate(&self.parse::<S>()?.to_scheme::<R>()?, msgs, &refs)
     })
   }

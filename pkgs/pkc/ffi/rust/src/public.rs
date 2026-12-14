@@ -12,18 +12,18 @@ use crate::prelude::*;
 use crate::scheme::{dispatch, dispatch_as, parse_all, Identity, Rules, Scheme};
 use crate::signature::Signature;
 
-use dash_pkc::bls::{BlsPkShare, BlsPublicKey, BLS_PK_LEN};
+use dash_pkc::bls12::{Bls12PkShare, Bls12PublicKey, BLS12_PK_LEN};
 
 /// A public key and its scheme tag, laid out as `dashpkc_bls_pk`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 #[repr(C)]
 pub struct PublicKey {
-  bytes: [u8; BLS_PK_LEN],
+  bytes: [u8; BLS12_PK_LEN],
   scheme: i32,
 }
 
 impl PublicKey {
-  pub(crate) fn new<S: Rules>(pk: &BlsPublicKey<S>) -> Self {
+  pub(crate) fn new<S: Rules>(pk: &Bls12PublicKey<S>) -> Self {
     Self {
       bytes: pk.to_bytes(),
       scheme: S::SCHEME.tag(),
@@ -36,7 +36,7 @@ impl PublicKey {
   ///
   /// Returns `InvalidPublicKey` when `pk` is the identity and the rules of `S`
   /// refuse it.
-  fn checked<S: Rules>(pk: &BlsPublicKey<S>) -> Result<Self, Status> {
+  fn checked<S: Rules>(pk: &Bls12PublicKey<S>) -> Result<Self, Status> {
     let out = Self::new(pk);
     if S::IDENTITY == Identity::Refused {
       // Every value but the identity parses back.
@@ -49,9 +49,9 @@ impl PublicKey {
   ///
   /// # Errors
   ///
-  /// Fails as [`BlsPublicKey::from_bytes`] does.
-  pub(crate) fn parse<S: Rules>(&self) -> Result<BlsPublicKey<S>, Status> {
-    Ok(BlsPublicKey::from_bytes(&self.bytes)?)
+  /// Fails as [`Bls12PublicKey::from_bytes`] does.
+  pub(crate) fn parse<S: Rules>(&self) -> Result<Bls12PublicKey<S>, Status> {
+    Ok(Bls12PublicKey::from_bytes(&self.bytes)?)
   }
 
   pub(crate) const fn tag(&self) -> i32 {
@@ -63,9 +63,9 @@ impl PublicKey {
   /// # Errors
   ///
   /// Returns `FfiInvalidInput` when `scheme` names no scheme, or fails as
-  /// [`BlsPublicKey::from_bytes`] does.
-  pub(crate) fn from_bytes(scheme: i32, bytes: &[u8; BLS_PK_LEN]) -> Result<Self, Status> {
-    dispatch!(Scheme::try_from(scheme)?, S => Ok(Self::new(&BlsPublicKey::<S>::from_bytes(bytes)?)))
+  /// [`Bls12PublicKey::from_bytes`] does.
+  pub(crate) fn from_bytes(scheme: i32, bytes: &[u8; BLS12_PK_LEN]) -> Result<Self, Status> {
+    dispatch!(Scheme::try_from(scheme)?, S => Ok(Self::new(&Bls12PublicKey::<S>::from_bytes(bytes)?)))
   }
 
   /// Sums public keys of one scheme.
@@ -74,12 +74,12 @@ impl PublicKey {
   ///
   /// Returns `FfiInvalidInput` when the tags differ or name no scheme,
   /// `InvalidPublicKey` when Ietf refuses the identity the sum reaches, or
-  /// fails as [`BlsPublicKey::aggregate`] does.
+  /// fails as [`Bls12PublicKey::aggregate`] does.
   pub(crate) fn aggregate(pks: &[Self]) -> Result<Self, Status> {
     dispatch!(Scheme::of_list(pks.iter().map(Self::tag))?, S => {
       let keys = parse_all(pks, Self::parse::<S>)?;
-      let refs: Vec<&BlsPublicKey<S>> = keys.iter().collect();
-      Self::checked(&BlsPublicKey::aggregate(&refs)?)
+      let refs: Vec<&Bls12PublicKey<S>> = keys.iter().collect();
+      Self::checked(&Bls12PublicKey::aggregate(&refs)?)
     })
   }
 
@@ -89,12 +89,12 @@ impl PublicKey {
   ///
   /// Returns `FfiInvalidInput` when the tags differ or name no scheme,
   /// `InvalidPublicKey` when Ietf refuses the identity the share reaches, or
-  /// fails as [`BlsPublicKey::derive_share`] does.
+  /// fails as [`Bls12PublicKey::derive_share`] does.
   pub(crate) fn share(pks: &[Self], id: &ShareId) -> Result<Self, Status> {
     dispatch!(Scheme::of_list(pks.iter().map(Self::tag))?, S => {
       let keys = parse_all(pks, Self::parse::<S>)?;
-      let refs: Vec<&BlsPublicKey<S>> = keys.iter().collect();
-      Self::checked(&BlsPublicKey::derive_share(&refs, &id.to_pkc())?)
+      let refs: Vec<&Bls12PublicKey<S>> = keys.iter().collect();
+      Self::checked(&Bls12PublicKey::derive_share(&refs, &id.to_pkc())?)
     })
   }
 
@@ -103,16 +103,16 @@ impl PublicKey {
   /// # Errors
   ///
   /// Returns `FfiInvalidInput` when the tags differ or name no scheme, or
-  /// fails as [`BlsPublicKey::recover_shares`] does.
+  /// fails as [`Bls12PublicKey::recover_shares`] does.
   pub(crate) fn recover(pks: &[Self], ids: &[ShareId]) -> Result<Self, Status> {
     dispatch!(Scheme::of_list(pks.iter().map(Self::tag))?, S => {
       let shares = pks
         .iter()
         .zip(ids)
-        .map(|(pk, id)| Ok(BlsPkShare::new(id.to_pkc(), pk.parse::<S>()?)))
+        .map(|(pk, id)| Ok(Bls12PkShare::new(id.to_pkc(), pk.parse::<S>()?)))
         .collect::<Result<Vec<_>, Status>>()?;
-      let refs: Vec<&BlsPkShare<S>> = shares.iter().collect();
-      Ok(Self::new(&BlsPublicKey::recover_shares(&refs)?))
+      let refs: Vec<&Bls12PkShare<S>> = shares.iter().collect();
+      Ok(Self::new(&Bls12PublicKey::recover_shares(&refs)?))
     })
   }
 
@@ -153,7 +153,8 @@ mod tests {
   use crate::secret::SecretKey;
   use crate::signature::Signature;
 
-  use dash_pkc::bls::{BlsPublicKey, BlsScChia, BlsScIetf, BlsSecretKey, BlsSignature, BLS_PK_LEN, BLS_SIG_LEN};
+  use dash_pkc::bls::{BlsScChia, BlsScIetf};
+  use dash_pkc::bls12::{Bls12PublicKey, Bls12SecretKey, Bls12Signature, BLS12_PK_LEN, BLS12_SIG_LEN};
   use rstest::rstest;
 
   const BASIC: i32 = Scheme::Basic.tag();
@@ -189,8 +190,8 @@ mod tests {
 
   /// A key and a signature, each beside its negation, which sum to the
   /// identity.
-  fn cancelling_pairs<S: Rules>() -> ([BlsPublicKey<S>; 2], [BlsSignature<S>; 2]) {
-    let sk = BlsSecretKey::<S>::from_ikm(&[7u8; 32]).unwrap();
+  fn cancelling_pairs<S: Rules>() -> ([Bls12PublicKey<S>; 2], [Bls12Signature<S>; 2]) {
+    let sk = Bls12SecretKey::<S>::from_ikm(&[7u8; 32]).unwrap();
     let neg = sk.negate().unwrap();
     let sigs = [sk.sign_digest(&[9u8; 32]), neg.sign_digest(&[9u8; 32])];
     ([sk.public_key(), neg.public_key()], sigs)
@@ -214,11 +215,11 @@ mod tests {
   #[rstest]
   fn chia_cancelling_sums_return_identity() {
     let (pks, sigs) = cancelling_pairs::<BlsScChia>();
-    let pk_sum = BlsPublicKey::aggregate(&[&pks[0], &pks[1]]).unwrap();
-    let sig_sum = BlsSignature::aggregate(&[&sigs[0], &sigs[1]]).unwrap();
-    let mut pk_identity = [0u8; BLS_PK_LEN];
+    let pk_sum = Bls12PublicKey::aggregate(&[&pks[0], &pks[1]]).unwrap();
+    let sig_sum = Bls12Signature::aggregate(&[&sigs[0], &sigs[1]]).unwrap();
+    let mut pk_identity = [0u8; BLS12_PK_LEN];
     pk_identity[0] = 0xc0;
-    let mut sig_identity = [0u8; BLS_SIG_LEN];
+    let mut sig_identity = [0u8; BLS12_SIG_LEN];
     sig_identity[0] = 0xc0;
     assert_eq!(pk_sum.to_bytes(), pk_identity);
     assert_eq!(sig_sum.to_bytes(), sig_identity);

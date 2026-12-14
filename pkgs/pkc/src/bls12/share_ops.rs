@@ -6,9 +6,9 @@
 
 //! Threshold share types and secret-key splitting.
 
-use super::public_ops::BlsPublicKey;
-use super::secret_ops::BlsSecretKey;
-use super::sig_basic::BlsSignature;
+use super::public_ops::Bls12PublicKey;
+use super::secret_ops::Bls12SecretKey;
+use super::sig_basic::Bls12Signature;
 use crate::bls::scheme_ops::BlsScheme;
 use crate::bls::BlsError;
 use crate::bls::BlsShareId;
@@ -24,14 +24,14 @@ use core::hash::{Hash, Hasher};
 
 /// Secret key share for threshold signing.
 #[cfg_attr(feature = "codec", derive(Unencodable))]
-pub struct BlsSkShare<S: BlsScheme> {
+pub struct Bls12SkShare<S: BlsScheme> {
   id: BlsShareId,
-  sk: BlsSecretKey<S>,
+  sk: Bls12SecretKey<S>,
 }
 
-impl<S: BlsScheme> BlsSkShare<S> {
+impl<S: BlsScheme> Bls12SkShare<S> {
   /// Construct a secret key share from an ID and a secret key.
-  pub fn new(id: BlsShareId, sk: BlsSecretKey<S>) -> Self {
+  pub fn new(id: BlsShareId, sk: Bls12SecretKey<S>) -> Self {
     Self { id, sk }
   }
 
@@ -41,28 +41,28 @@ impl<S: BlsScheme> BlsSkShare<S> {
   }
 
   /// Sign a 32-byte hashed message, yielding a signature share.
-  pub fn sign_digest(&self, digest: &[u8; 32]) -> BlsSigShare<S> {
-    BlsSigShare {
+  pub fn sign_digest(&self, digest: &[u8; 32]) -> Bls12SigShare<S> {
+    Bls12SigShare {
       id: self.id,
       sig: self.sk.sign_digest(digest),
     }
   }
 
   /// Sign an arbitrary-length message, yielding a signature share.
-  pub fn sign_message(&self, msg: &[u8]) -> BlsSigShare<S> {
-    BlsSigShare {
+  pub fn sign_message(&self, msg: &[u8]) -> Bls12SigShare<S> {
+    Bls12SigShare {
       id: self.id,
       sig: self.sk.sign_message(msg),
     }
   }
 
   /// The underlying secret key.
-  pub fn secret_key(&self) -> &BlsSecretKey<S> {
+  pub fn secret_key(&self) -> &Bls12SecretKey<S> {
     &self.sk
   }
 }
 
-impl<S: BlsScheme> Clone for BlsSkShare<S> {
+impl<S: BlsScheme> Clone for Bls12SkShare<S> {
   fn clone(&self) -> Self {
     Self {
       id: self.id,
@@ -71,7 +71,7 @@ impl<S: BlsScheme> Clone for BlsSkShare<S> {
   }
 }
 
-impl<S: BlsScheme> Debug for BlsSkShare<S> {
+impl<S: BlsScheme> Debug for Bls12SkShare<S> {
   fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
     qtypestr(f, core::any::type_name::<Self>())?;
     write!(f, "(id={:?})", self.id)
@@ -82,14 +82,14 @@ impl<S: BlsScheme> Debug for BlsSkShare<S> {
 #[cfg_attr(feature = "codec", derive(Unencodable))]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(bound(serialize = "", deserialize = "")))]
-pub struct BlsSigShare<S: BlsScheme> {
+pub struct Bls12SigShare<S: BlsScheme> {
   id: BlsShareId,
-  sig: BlsSignature<S>,
+  sig: Bls12Signature<S>,
 }
 
-impl<S: BlsScheme> BlsSigShare<S> {
+impl<S: BlsScheme> Bls12SigShare<S> {
   /// Construct a signature share from an ID and a signature.
-  pub fn new(id: BlsShareId, sig: BlsSignature<S>) -> Self {
+  pub fn new(id: BlsShareId, sig: Bls12Signature<S>) -> Self {
     Self { id, sig }
   }
 
@@ -99,12 +99,12 @@ impl<S: BlsScheme> BlsSigShare<S> {
   }
 
   /// The underlying signature.
-  pub fn signature(&self) -> &BlsSignature<S> {
+  pub fn signature(&self) -> &Bls12Signature<S> {
     &self.sig
   }
 }
 
-impl<S: BlsScheme> Clone for BlsSigShare<S> {
+impl<S: BlsScheme> Clone for Bls12SigShare<S> {
   fn clone(&self) -> Self {
     Self {
       id: self.id,
@@ -113,22 +113,22 @@ impl<S: BlsScheme> Clone for BlsSigShare<S> {
   }
 }
 
-impl<S: BlsScheme> Debug for BlsSigShare<S> {
+impl<S: BlsScheme> Debug for Bls12SigShare<S> {
   fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
     qtypestr(f, core::any::type_name::<Self>())?;
     write!(f, "(id={:?})", self.id)
   }
 }
 
-impl<S: BlsScheme> PartialEq for BlsSigShare<S> {
+impl<S: BlsScheme> PartialEq for Bls12SigShare<S> {
   fn eq(&self, other: &Self) -> bool {
     self.id == other.id && self.sig == other.sig
   }
 }
 
-impl<S: BlsScheme> Eq for BlsSigShare<S> {}
+impl<S: BlsScheme> Eq for Bls12SigShare<S> {}
 
-impl<S: BlsScheme> Hash for BlsSigShare<S> {
+impl<S: BlsScheme> Hash for Bls12SigShare<S> {
   fn hash<H: Hasher>(&self, state: &mut H) {
     self.id.hash(state);
     state.write(&self.sig.to_bytes());
@@ -139,14 +139,14 @@ impl<S: BlsScheme> Hash for BlsSigShare<S> {
 #[cfg_attr(feature = "codec", derive(Unencodable))]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(bound(serialize = "", deserialize = "")))]
-pub struct BlsPkShare<S: BlsScheme> {
+pub struct Bls12PkShare<S: BlsScheme> {
   id: BlsShareId,
-  pk: BlsPublicKey<S>,
+  pk: Bls12PublicKey<S>,
 }
 
-impl<S: BlsScheme> BlsPkShare<S> {
+impl<S: BlsScheme> Bls12PkShare<S> {
   /// Construct a public key share from an ID and a public key.
-  pub fn new(id: BlsShareId, pk: BlsPublicKey<S>) -> Self {
+  pub fn new(id: BlsShareId, pk: Bls12PublicKey<S>) -> Self {
     Self { id, pk }
   }
 
@@ -156,12 +156,12 @@ impl<S: BlsScheme> BlsPkShare<S> {
   }
 
   /// The underlying public key.
-  pub fn public_key(&self) -> &BlsPublicKey<S> {
+  pub fn public_key(&self) -> &Bls12PublicKey<S> {
     &self.pk
   }
 }
 
-impl<S: BlsScheme> Clone for BlsPkShare<S> {
+impl<S: BlsScheme> Clone for Bls12PkShare<S> {
   fn clone(&self) -> Self {
     Self {
       id: self.id,
@@ -170,29 +170,29 @@ impl<S: BlsScheme> Clone for BlsPkShare<S> {
   }
 }
 
-impl<S: BlsScheme> Debug for BlsPkShare<S> {
+impl<S: BlsScheme> Debug for Bls12PkShare<S> {
   fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
     qtypestr(f, core::any::type_name::<Self>())?;
     write!(f, "(id={:?})", self.id)
   }
 }
 
-impl<S: BlsScheme> PartialEq for BlsPkShare<S> {
+impl<S: BlsScheme> PartialEq for Bls12PkShare<S> {
   fn eq(&self, other: &Self) -> bool {
     self.id == other.id && self.pk == other.pk
   }
 }
 
-impl<S: BlsScheme> Eq for BlsPkShare<S> {}
+impl<S: BlsScheme> Eq for Bls12PkShare<S> {}
 
-impl<S: BlsScheme> Hash for BlsPkShare<S> {
+impl<S: BlsScheme> Hash for Bls12PkShare<S> {
   fn hash<H: Hasher>(&self, state: &mut H) {
     self.id.hash(state);
     state.write(&self.pk.to_bytes());
   }
 }
 
-impl<S: BlsScheme> BlsSecretKey<S> {
+impl<S: BlsScheme> Bls12SecretKey<S> {
   /// Split this secret key into shares for the given participant IDs, requiring
   /// `threshold` shares to recover.
   ///
@@ -207,9 +207,9 @@ impl<S: BlsScheme> BlsSecretKey<S> {
     threshold: usize,
     ids: &[BlsShareId],
     rng: &mut impl CryptoRng,
-  ) -> Result<Vec<BlsSkShare<S>>, BlsError> {
+  ) -> Result<Vec<Bls12SkShare<S>>, BlsError> {
     S::split_sk(&self.0, threshold, ids, rng, |id, inner| {
-      BlsSkShare::new(id, BlsSecretKey::from_inner(inner))
+      Bls12SkShare::new(id, Bls12SecretKey::from_inner(inner))
     })
   }
 
@@ -238,7 +238,7 @@ impl<S: BlsScheme> BlsSecretKey<S> {
   /// Returns `InsufficientShares` if fewer than 2 shares are provided,
   /// `ZeroScalar`/`DuplicateShareId` on bad ids, or `InvalidSecretKey`
   /// when the recovered scalar is zero.
-  pub fn recover_shares(shares: &[&BlsSkShare<S>]) -> Result<Self, BlsError> {
+  pub fn recover_shares(shares: &[&Bls12SkShare<S>]) -> Result<Self, BlsError> {
     let ids: Vec<&BlsShareId> = shares.iter().map(|s| s.id()).collect();
     let sks: Vec<&S::InnerSk> = shares.iter().map(|s| &s.secret_key().0).collect();
 
@@ -246,7 +246,7 @@ impl<S: BlsScheme> BlsSecretKey<S> {
   }
 }
 
-impl<S: BlsScheme> BlsPublicKey<S> {
+impl<S: BlsScheme> Bls12PublicKey<S> {
   /// Derive a public key share by evaluating the master public key polynomial
   /// at the given participant id.
   ///
@@ -271,7 +271,7 @@ impl<S: BlsScheme> BlsPublicKey<S> {
   ///
   /// Under Ietf it also returns `InvalidPublicKey` when the shares recover the
   /// identity, which Chia returns encoded as the infinity marker.
-  pub fn recover_shares(shares: &[&BlsPkShare<S>]) -> Result<Self, BlsError> {
+  pub fn recover_shares(shares: &[&Bls12PkShare<S>]) -> Result<Self, BlsError> {
     let ids: Vec<&BlsShareId> = shares.iter().map(|s| s.id()).collect();
     let pks: Vec<&S::InnerPk> = shares.iter().map(|s| &s.public_key().0).collect();
 
@@ -311,7 +311,7 @@ mod tests {
   /// below 2 is rejected; one above the participant count yields a quorum that
   /// can never sign.
   fn assert_invalid_thresholds_rejected<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let ids = sequential_ids(5);
     for threshold in [0, 1, ids.len() + 1] {
       assert!(matches!(
@@ -335,7 +335,7 @@ mod tests {
   /// An id congruent to zero mod `r` would make the share equal the master key,
   /// so both the zero hash and the group order are rejected.
   fn assert_zero_reducing_id_rejected<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
 
     let zero = BlsShareId::from_lendian([0u8; 32]);
     let ids = [make_id(1), zero];
@@ -362,7 +362,7 @@ mod tests {
   /// Two ids congruent mod `r` collide during interpolation, and a raw-byte
   /// duplicate check would miss `1` and `r + 1`.
   fn assert_congruent_ids_rejected<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let ids = [make_id(1), group_order_plus_one()];
     assert!(matches!(
       sk.split(2, &ids, &mut SeededRng(5)),
@@ -381,27 +381,27 @@ mod tests {
   /// secret share must expose exactly the public share derived from the
   /// verification vector.
   fn assert_sk_share_matches_pk_share<S: BlsScheme>() {
-    let master: Vec<BlsSecretKey<S>> = [&RSEED[0], &RSEED[1], &RSEED[2]]
+    let master: Vec<Bls12SecretKey<S>> = [&RSEED[0], &RSEED[1], &RSEED[2]]
       .iter()
-      .map(|ikm| BlsSecretKey::<S>::from_ikm(*ikm).unwrap())
+      .map(|ikm| Bls12SecretKey::<S>::from_ikm(*ikm).unwrap())
       .collect();
-    let master_refs: Vec<&BlsSecretKey<S>> = master.iter().collect();
-    let vvec: Vec<BlsPublicKey<S>> = master.iter().map(BlsSecretKey::public_key).collect();
-    let vvec_refs: Vec<&BlsPublicKey<S>> = vvec.iter().collect();
+    let master_refs: Vec<&Bls12SecretKey<S>> = master.iter().collect();
+    let vvec: Vec<Bls12PublicKey<S>> = master.iter().map(Bls12SecretKey::public_key).collect();
+    let vvec_refs: Vec<&Bls12PublicKey<S>> = vvec.iter().collect();
 
     for i in 1..=4u32 {
       let id = make_id(i);
-      let sk_share = BlsSecretKey::<S>::derive_share(&master_refs, &id).unwrap();
-      let pk_share = BlsPublicKey::<S>::derive_share(&vvec_refs, &id).unwrap();
+      let sk_share = Bls12SecretKey::<S>::derive_share(&master_refs, &id).unwrap();
+      let pk_share = Bls12PublicKey::<S>::derive_share(&vvec_refs, &id).unwrap();
       assert_eq!(sk_share.public_key(), pk_share);
     }
 
     assert!(matches!(
-      BlsSecretKey::<S>::derive_share(&master_refs[..1], &make_id(1)),
+      Bls12SecretKey::<S>::derive_share(&master_refs[..1], &make_id(1)),
       Err(BlsError::InsufficientCoefficients)
     ));
     assert!(matches!(
-      BlsSecretKey::<S>::derive_share(&master_refs, &BlsShareId::from_lendian([0u8; 32])),
+      Bls12SecretKey::<S>::derive_share(&master_refs, &BlsShareId::from_lendian([0u8; 32])),
       Err(BlsError::ZeroScalar)
     ));
   }
@@ -416,9 +416,9 @@ mod tests {
   /// Evaluating the verification-vector polynomial needs at least two
   /// coefficients, so a single master key is rejected.
   fn assert_derive_share_rejects_short_vv<S: BlsScheme>() {
-    let pk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap().public_key();
+    let pk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap().public_key();
     assert!(matches!(
-      BlsPublicKey::<S>::derive_share(&[&pk], &make_id(1)),
+      Bls12PublicKey::<S>::derive_share(&[&pk], &make_id(1)),
       Err(BlsError::InsufficientCoefficients)
     ));
   }
@@ -431,10 +431,10 @@ mod tests {
   }
 
   /// Coefficients `pk` and `-pk` cancel at id 1.
-  fn derive_cancelling_share<S: BlsScheme>() -> Result<BlsPublicKey<S>, BlsError> {
-    let pk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap().public_key();
+  fn derive_cancelling_share<S: BlsScheme>() -> Result<Bls12PublicKey<S>, BlsError> {
+    let pk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap().public_key();
     let neg = pk.negate().unwrap();
-    BlsPublicKey::<S>::derive_share(&[&pk, &neg], &make_id(1))
+    Bls12PublicKey::<S>::derive_share(&[&pk, &neg], &make_id(1))
   }
 
   /// Chia returns the identity a share reaches, encoded as the infinity
@@ -461,30 +461,30 @@ mod tests {
   /// shares, which is what pins interpolation to the right point in G1 rather
   /// than to a self-consistent point.
   fn assert_pk_shares_recover_master<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let ids = sequential_ids(5);
 
     let sk_shares = sk.split(3, &ids, &mut SeededRng(6)).unwrap();
-    let pk_shares: Vec<BlsPkShare<S>> = sk_shares
+    let pk_shares: Vec<Bls12PkShare<S>> = sk_shares
       .iter()
-      .map(|s| BlsPkShare::new(*s.id(), s.secret_key().public_key()))
+      .map(|s| Bls12PkShare::new(*s.id(), s.secret_key().public_key()))
       .collect();
 
     // Any threshold-sized subset recovers the master key, and a different
     // subset recovers the same key.
-    let first: Vec<&BlsPkShare<S>> = pk_shares[..3].iter().collect();
-    let second: Vec<&BlsPkShare<S>> = pk_shares[2..].iter().collect();
-    assert_eq!(BlsPublicKey::<S>::recover_shares(&first).unwrap(), sk.public_key());
-    assert_eq!(BlsPublicKey::<S>::recover_shares(&second).unwrap(), sk.public_key());
+    let first: Vec<&Bls12PkShare<S>> = pk_shares[..3].iter().collect();
+    let second: Vec<&Bls12PkShare<S>> = pk_shares[2..].iter().collect();
+    assert_eq!(Bls12PublicKey::<S>::recover_shares(&first).unwrap(), sk.public_key());
+    assert_eq!(Bls12PublicKey::<S>::recover_shares(&second).unwrap(), sk.public_key());
 
     // One share is a point, not a polynomial, and two ids that collide mod
     // the group order would invert a zero denominator.
     assert!(matches!(
-      BlsPublicKey::<S>::recover_shares(&first[..1]),
+      Bls12PublicKey::<S>::recover_shares(&first[..1]),
       Err(BlsError::InsufficientShares)
     ));
     assert!(matches!(
-      BlsPublicKey::<S>::recover_shares(&[first[0], first[0]]),
+      Bls12PublicKey::<S>::recover_shares(&[first[0], first[0]]),
       Err(BlsError::DuplicateShareId)
     ));
   }
@@ -498,26 +498,26 @@ mod tests {
 
   /// Secret key shares interpolate back to the key they were split from.
   fn assert_sk_shares_recover_master<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let ids = sequential_ids(5);
 
     let shares = sk.split(3, &ids, &mut SeededRng(7)).unwrap();
 
     // Any threshold-sized subset recovers the master key, and a different
     // subset recovers the same key.
-    let first: Vec<&BlsSkShare<S>> = shares[..3].iter().collect();
-    let second: Vec<&BlsSkShare<S>> = shares[2..].iter().collect();
-    assert_eq!(BlsSecretKey::<S>::recover_shares(&first).unwrap(), sk);
-    assert_eq!(BlsSecretKey::<S>::recover_shares(&second).unwrap(), sk);
+    let first: Vec<&Bls12SkShare<S>> = shares[..3].iter().collect();
+    let second: Vec<&Bls12SkShare<S>> = shares[2..].iter().collect();
+    assert_eq!(Bls12SecretKey::<S>::recover_shares(&first).unwrap(), sk);
+    assert_eq!(Bls12SecretKey::<S>::recover_shares(&second).unwrap(), sk);
 
     // One share is a point, not a polynomial, and two ids that collide mod
     // the group order would invert a zero denominator.
     assert!(matches!(
-      BlsSecretKey::<S>::recover_shares(&first[..1]),
+      Bls12SecretKey::<S>::recover_shares(&first[..1]),
       Err(BlsError::InsufficientShares)
     ));
     assert!(matches!(
-      BlsSecretKey::<S>::recover_shares(&[first[0], first[0]]),
+      Bls12SecretKey::<S>::recover_shares(&[first[0], first[0]]),
       Err(BlsError::DuplicateShareId)
     ));
   }
@@ -551,27 +551,27 @@ mod tests {
 
         // Recorded ids are the 32 bytes the curve reads, so they are stored
         // as they are.
-        let shares: Vec<BlsSkShare<S>> = ids
+        let shares: Vec<Bls12SkShare<S>> = ids
           .iter()
           .zip(sk_shares)
           .map(|(id_hex, sk_hex)| {
             let id = BlsShareId::from_lendian(arr_from_hex(id_hex.as_str().unwrap()));
-            let sk = BlsSecretKey::<S>::from_bytes(&arr_from_hex(sk_hex.as_str().unwrap())).unwrap();
-            BlsSkShare::new(id, sk)
+            let sk = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(sk_hex.as_str().unwrap())).unwrap();
+            Bls12SkShare::new(id, sk)
           })
           .collect();
 
         let master = out["master_sk"].as_str().unwrap();
         assert_eq!(master, master_sks[0].as_str().unwrap());
         for recovery in out["recoveries"].as_array().unwrap() {
-          let picked: Vec<&BlsSkShare<S>> = recovery["recover_ids"]
+          let picked: Vec<&Bls12SkShare<S>> = recovery["recover_ids"]
             .as_array()
             .unwrap()
             .iter()
             .map(|k| &shares[k.as_u64().unwrap() as usize - 1])
             .collect();
           assert!(picked.len() >= threshold);
-          let recovered = BlsSecretKey::<S>::recover_shares(&picked).unwrap();
+          let recovered = Bls12SecretKey::<S>::recover_shares(&picked).unwrap();
           assert_eq!(
             recovered.to_bytes().to_lower_hex_string(),
             recovery["recovered_sk"].as_str().unwrap()
@@ -599,10 +599,10 @@ mod tests {
     let a = Fr::from_bendian_reduce(&RSEED[1]).unwrap();
     let b = a * x1 * x0.inverse();
 
-    let share0 = BlsSkShare::new(id0, BlsSecretKey::<S>::from_bytes(&a.to_bendian()).unwrap());
-    let share1 = BlsSkShare::new(id1, BlsSecretKey::<S>::from_bytes(&b.to_bendian()).unwrap());
+    let share0 = Bls12SkShare::new(id0, Bls12SecretKey::<S>::from_bytes(&a.to_bendian()).unwrap());
+    let share1 = Bls12SkShare::new(id1, Bls12SecretKey::<S>::from_bytes(&b.to_bendian()).unwrap());
     assert!(matches!(
-      BlsSecretKey::<S>::recover_shares(&[&share0, &share1]),
+      Bls12SecretKey::<S>::recover_shares(&[&share0, &share1]),
       Err(BlsError::InvalidSecretKey)
     ));
   }
@@ -617,7 +617,7 @@ mod tests {
   /// The two slices are paired, so a length mismatch in either direction is
   /// a fault of its own rather than a short quorum.
   fn assert_sk_mismatched_id_count_rejected<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let ids = sequential_ids(3);
     let shares = sk.split(2, &ids, &mut SeededRng(8)).unwrap();
 
@@ -641,7 +641,7 @@ mod tests {
   }
 
   /// Two shares whose Lagrange-weighted sum cancels, recovering the identity.
-  fn recover_cancelling_pk_shares<S: BlsScheme>() -> Result<BlsPublicKey<S>, BlsError> {
+  fn recover_cancelling_pk_shares<S: BlsScheme>() -> Result<Bls12PublicKey<S>, BlsError> {
     let (id0, id1) = (make_id(1), make_id(2));
     let x0 = Fr::from_bendian_reduce(id0.as_bytes()).unwrap();
     let x1 = Fr::from_bendian_reduce(id1.as_bytes()).unwrap();
@@ -649,14 +649,14 @@ mod tests {
     let a = Fr::from_bendian_reduce(&RSEED[1]).unwrap();
     let b = a * x1 * x0.inverse();
 
-    let sk0 = BlsSecretKey::<S>::from_bytes(&a.to_bendian()).unwrap();
-    let sk1 = BlsSecretKey::<S>::from_bytes(&b.to_bendian()).unwrap();
+    let sk0 = Bls12SecretKey::<S>::from_bytes(&a.to_bendian()).unwrap();
+    let sk1 = Bls12SecretKey::<S>::from_bytes(&b.to_bendian()).unwrap();
 
-    let share0 = BlsPkShare::new(id0, sk0.public_key());
-    let share1 = BlsPkShare::new(id1, sk1.public_key());
+    let share0 = Bls12PkShare::new(id0, sk0.public_key());
+    let share1 = Bls12PkShare::new(id1, sk1.public_key());
 
     assert_ne!(share0.public_key(), share1.public_key());
-    BlsPublicKey::<S>::recover_shares(&[&share0, &share1])
+    Bls12PublicKey::<S>::recover_shares(&[&share0, &share1])
   }
 
   /// Chia returns the identity that cancelling shares recover, encoded as the
@@ -682,7 +682,7 @@ mod tests {
 
   /// Two signature shares over one message whose weighted sum cancels,
   /// recovering the identity.
-  fn recover_cancelling_sig_shares<S: BlsScheme>() -> Result<BlsSignature<S>, BlsError> {
+  fn recover_cancelling_sig_shares<S: BlsScheme>() -> Result<Bls12Signature<S>, BlsError> {
     let (id0, id1) = (make_id(1), make_id(2));
     let x0 = Fr::from_bendian_reduce(id0.as_bytes()).unwrap();
     let x1 = Fr::from_bendian_reduce(id1.as_bytes()).unwrap();
@@ -690,15 +690,15 @@ mod tests {
     let a = Fr::from_bendian_reduce(&RSEED[1]).unwrap();
     let b = a * x1 * x0.inverse();
 
-    let sk0 = BlsSecretKey::<S>::from_bytes(&a.to_bendian()).unwrap();
-    let sk1 = BlsSecretKey::<S>::from_bytes(&b.to_bendian()).unwrap();
+    let sk0 = Bls12SecretKey::<S>::from_bytes(&a.to_bendian()).unwrap();
+    let sk1 = Bls12SecretKey::<S>::from_bytes(&b.to_bendian()).unwrap();
 
     let msg = &MSG_DEADBEEF;
-    let share0 = BlsSigShare::new(id0, sk0.sign_digest(msg));
-    let share1 = BlsSigShare::new(id1, sk1.sign_digest(msg));
+    let share0 = Bls12SigShare::new(id0, sk0.sign_digest(msg));
+    let share1 = Bls12SigShare::new(id1, sk1.sign_digest(msg));
 
     assert_ne!(share0.signature().to_bytes(), share1.signature().to_bytes());
-    BlsSignature::<S>::recover_shares(&[&share0, &share1])
+    Bls12Signature::<S>::recover_shares(&[&share0, &share1])
   }
 
   /// Chia returns the identity that cancelling signature shares recover,
@@ -740,7 +740,7 @@ mod tests {
       assert_eq!(vvec.len(), t, "vvec must hold one coefficient per threshold");
 
       for pk_hex in &vvec {
-        assert!(BlsPublicKey::<S>::from_bytes(&arr_from_hex(pk_hex)).is_ok());
+        assert!(Bls12PublicKey::<S>::from_bytes(&arr_from_hex(pk_hex)).is_ok());
       }
     }
   }
@@ -762,7 +762,7 @@ mod tests {
       let shares = c["sk_shares"].as_array().unwrap();
       assert_eq!(shares.len(), n);
       for s in shares {
-        assert!(BlsSecretKey::<S>::from_bytes(&arr_from_hex(s.as_str().unwrap())).is_ok());
+        assert!(Bls12SecretKey::<S>::from_bytes(&arr_from_hex(s.as_str().unwrap())).is_ok());
       }
     }
   }
@@ -797,19 +797,19 @@ mod tests {
         .zip(results.iter())
         .enumerate()
       {
-        let vvec: Vec<BlsPublicKey<S>> = vvec_arr
+        let vvec: Vec<Bls12PublicKey<S>> = vvec_arr
           .as_array()
           .unwrap()
           .iter()
-          .map(|v| BlsPublicKey::<S>::from_bytes(&arr_from_hex(v.as_str().unwrap())).unwrap())
+          .map(|v| Bls12PublicKey::<S>::from_bytes(&arr_from_hex(v.as_str().unwrap())).unwrap())
           .collect();
-        let vvec_refs: Vec<&BlsPublicKey<S>> = vvec.iter().collect();
+        let vvec_refs: Vec<&Bls12PublicKey<S>> = vvec.iter().collect();
 
-        let sk_share = BlsSecretKey::<S>::from_bytes(&arr_from_hex(sk_hex.as_str().unwrap())).unwrap();
+        let sk_share = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(sk_hex.as_str().unwrap())).unwrap();
         let pk_from_share = sk_share.public_key();
 
         let member_id = BlsShareId::from_hex(&member_ids[member_idx]).unwrap();
-        let pk_from_vvec = BlsPublicKey::derive_share(&vvec_refs, &member_id).unwrap();
+        let pk_from_vvec = Bls12PublicKey::derive_share(&vvec_refs, &member_id).unwrap();
 
         let matches = pk_from_share.to_bytes() == pk_from_vvec.to_bytes();
         assert_eq!(
@@ -851,12 +851,12 @@ mod tests {
 
     // Reconstruct the quorum pk by aggregating each member's vvec[0].
     let contributions = f["contribute"].as_array().unwrap();
-    let member_pks: Vec<BlsPublicKey<S>> = contributions
+    let member_pks: Vec<Bls12PublicKey<S>> = contributions
       .iter()
-      .map(|c| BlsPublicKey::<S>::from_bytes(&arr_from_hex(c["vvec"][0].as_str().unwrap())).unwrap())
+      .map(|c| Bls12PublicKey::<S>::from_bytes(&arr_from_hex(c["vvec"][0].as_str().unwrap())).unwrap())
       .collect();
-    let pk_refs: Vec<&BlsPublicKey<S>> = member_pks.iter().collect();
-    let agg_pk = BlsPublicKey::aggregate(&pk_refs).unwrap();
+    let pk_refs: Vec<&Bls12PublicKey<S>> = member_pks.iter().collect();
+    let agg_pk = Bls12PublicKey::aggregate(&pk_refs).unwrap();
     assert_eq!(agg_pk.to_bytes().to_lower_hex_string(), expected_qpk);
   }
 
@@ -877,14 +877,14 @@ mod tests {
     for (member_idx, c) in f["commit"].as_array().unwrap().iter().enumerate() {
       let expected_share = c["sk_share"].as_str().unwrap();
 
-      let mut received: Vec<BlsSecretKey<S>> = Vec::new();
+      let mut received: Vec<Bls12SecretKey<S>> = Vec::new();
       for contrib in f["contribute"].as_array().unwrap() {
         let sk_hex = contrib["sk_shares"][member_idx].as_str().unwrap();
-        received.push(BlsSecretKey::<S>::from_bytes(&arr_from_hex(sk_hex)).unwrap());
+        received.push(Bls12SecretKey::<S>::from_bytes(&arr_from_hex(sk_hex)).unwrap());
       }
 
-      let refs: Vec<&BlsSecretKey<S>> = received.iter().collect();
-      let agg = BlsSecretKey::aggregate(&refs).unwrap();
+      let refs: Vec<&Bls12SecretKey<S>> = received.iter().collect();
+      let agg = Bls12SecretKey::aggregate(&refs).unwrap();
       assert_eq!(
         agg.to_bytes().to_lower_hex_string(),
         expected_share,
@@ -907,7 +907,7 @@ mod tests {
       .into_value();
 
     for c in f["commit"].as_array().unwrap() {
-      let sk_share = BlsSecretKey::<S>::from_bytes(&arr_from_hex(c["sk_share"].as_str().unwrap())).unwrap();
+      let sk_share = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(c["sk_share"].as_str().unwrap())).unwrap();
       let msg: [u8; 32] = arr_from_hex(c[hash_field].as_str().unwrap());
 
       let sig = sk_share.sign_digest(&msg);
@@ -951,7 +951,7 @@ mod tests {
       .map(|v| v.as_str().unwrap().to_string())
       .collect();
 
-    let sk_shares: Vec<BlsSkShare<S>> = fin["signer_ids"]
+    let sk_shares: Vec<Bls12SkShare<S>> = fin["signer_ids"]
       .as_array()
       .unwrap()
       .iter()
@@ -959,16 +959,16 @@ mod tests {
         let member_id = BlsShareId::from_bendian(arr_from_hex::<32>(sid.as_str().unwrap()));
         let sid_display = member_id.to_string();
         let idx = member_ids.iter().position(|m| *m == sid_display).unwrap();
-        let sk = BlsSecretKey::<S>::from_bytes(&arr_from_hex(commits[idx]["sk_share"].as_str().unwrap())).unwrap();
-        BlsSkShare::new(member_id, sk)
+        let sk = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(commits[idx]["sk_share"].as_str().unwrap())).unwrap();
+        Bls12SkShare::new(member_id, sk)
       })
       .collect();
 
-    let share_refs: Vec<&BlsSkShare<S>> = sk_shares.iter().collect();
-    let recovered = BlsSecretKey::<S>::recover_shares(&share_refs).unwrap();
+    let share_refs: Vec<&Bls12SkShare<S>> = sk_shares.iter().collect();
+    let recovered = Bls12SecretKey::<S>::recover_shares(&share_refs).unwrap();
 
     let quorum_pk =
-      BlsPublicKey::<S>::from_bytes(&arr_from_hex(commits[0]["quorum_public_key"].as_str().unwrap())).unwrap();
+      Bls12PublicKey::<S>::from_bytes(&arr_from_hex(commits[0]["quorum_public_key"].as_str().unwrap())).unwrap();
     assert_eq!(recovered.public_key(), quorum_pk);
   }
 
@@ -1001,22 +1001,22 @@ mod tests {
       .collect();
 
     let quorum_hash: [u8; 32] = arr_from_hex(fin["quorum_hash"].as_str().unwrap());
-    let sig_shares: Vec<BlsSigShare<S>> = signer_ids
+    let sig_shares: Vec<Bls12SigShare<S>> = signer_ids
       .iter()
       .map(|sid| {
         let member_id = BlsShareId::from_bendian(arr_from_hex::<32>(sid));
         let sid_display = member_id.to_string();
         let idx = member_ids.iter().position(|m| *m == sid_display).unwrap();
-        let sk = BlsSecretKey::<S>::from_bytes(&arr_from_hex(commits[idx]["sk_share"].as_str().unwrap())).unwrap();
-        BlsSkShare::new(member_id, sk).sign_digest(&quorum_hash)
+        let sk = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(commits[idx]["sk_share"].as_str().unwrap())).unwrap();
+        Bls12SkShare::new(member_id, sk).sign_digest(&quorum_hash)
       })
       .collect();
 
-    let share_refs: Vec<&BlsSigShare<S>> = sig_shares.iter().collect();
-    let recovered = BlsSignature::recover_shares(&share_refs).unwrap();
+    let share_refs: Vec<&Bls12SigShare<S>> = sig_shares.iter().collect();
+    let recovered = Bls12Signature::recover_shares(&share_refs).unwrap();
 
     let quorum_pk =
-      BlsPublicKey::<S>::from_bytes(&arr_from_hex(commits[0]["quorum_public_key"].as_str().unwrap())).unwrap();
+      Bls12PublicKey::<S>::from_bytes(&arr_from_hex(commits[0]["quorum_public_key"].as_str().unwrap())).unwrap();
     assert!(
       quorum_pk.verify_digest(&quorum_hash, &recovered).is_ok(),
       "recovered quorum sig failed verification"
@@ -1027,16 +1027,16 @@ mod tests {
       .iter()
       .map(|mid| BlsShareId::from_hex(mid).unwrap())
       .collect();
-    let all_shares: Vec<BlsSigShare<S>> = commits
+    let all_shares: Vec<Bls12SigShare<S>> = commits
       .iter()
       .zip(all_ids.iter())
       .map(|(c, id)| {
-        let sk = BlsSecretKey::<S>::from_bytes(&arr_from_hex(c["sk_share"].as_str().unwrap())).unwrap();
-        BlsSkShare::new(*id, sk).sign_digest(&quorum_hash)
+        let sk = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(c["sk_share"].as_str().unwrap())).unwrap();
+        Bls12SkShare::new(*id, sk).sign_digest(&quorum_hash)
       })
       .collect();
-    let all_refs: Vec<&BlsSigShare<S>> = all_shares.iter().collect();
-    let recovered_all = BlsSignature::recover_shares(&all_refs).unwrap();
+    let all_refs: Vec<&Bls12SigShare<S>> = all_shares.iter().collect();
+    let recovered_all = Bls12Signature::recover_shares(&all_refs).unwrap();
     assert_eq!(
       recovered.to_bytes(),
       recovered_all.to_bytes(),
@@ -1060,24 +1060,24 @@ mod tests {
     // Re-sign the commitment hash with each member's sk_share, then aggregate.
     let commitment_hash: [u8; 32] = arr_from_hex(commits[0]["commitment_hash"].as_str().unwrap());
 
-    let member_sigs: Vec<BlsSignature<S>> = commits
+    let member_sigs: Vec<Bls12Signature<S>> = commits
       .iter()
       .map(|c| {
-        let sk = BlsSecretKey::<S>::from_bytes(&arr_from_hex(c["sk_share"].as_str().unwrap())).unwrap();
+        let sk = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(c["sk_share"].as_str().unwrap())).unwrap();
         sk.sign_digest(&commitment_hash)
       })
       .collect();
-    let sig_refs: Vec<&BlsSignature<S>> = member_sigs.iter().collect();
-    let agg_sig = BlsSignature::aggregate(&sig_refs).unwrap();
+    let sig_refs: Vec<&Bls12Signature<S>> = member_sigs.iter().collect();
+    let agg_sig = Bls12Signature::aggregate(&sig_refs).unwrap();
 
-    let member_pks: Vec<BlsPublicKey<S>> = commits
+    let member_pks: Vec<Bls12PublicKey<S>> = commits
       .iter()
       .map(|c| {
-        let sk = BlsSecretKey::<S>::from_bytes(&arr_from_hex(c["sk_share"].as_str().unwrap())).unwrap();
+        let sk = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(c["sk_share"].as_str().unwrap())).unwrap();
         sk.public_key()
       })
       .collect();
-    let pk_refs: Vec<&BlsPublicKey<S>> = member_pks.iter().collect();
+    let pk_refs: Vec<&Bls12PublicKey<S>> = member_pks.iter().collect();
 
     assert!(
       agg_sig
@@ -1120,17 +1120,17 @@ mod tests {
   /// quietly dropping a field. Shares agreeing on id and signature compare and
   /// hash alike; changing either separates them.
   fn assert_share_eq_and_hash<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
-    let other_sk = BlsSecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let other_sk = Bls12SecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
     let msg = &MSG_DEADBEEF;
 
-    let share = BlsSkShare::new(make_id(1), sk.clone()).sign_digest(msg);
-    let same = BlsSkShare::new(make_id(1), sk.clone()).sign_digest(msg);
+    let share = Bls12SkShare::new(make_id(1), sk.clone()).sign_digest(msg);
+    let same = Bls12SkShare::new(make_id(1), sk.clone()).sign_digest(msg);
 
     // One field varies at a time, or a dropped field would hide behind the other
     // still differing.
-    let other_id = BlsSkShare::new(make_id(2), sk).sign_digest(msg);
-    let other_sig = BlsSkShare::new(make_id(1), other_sk).sign_digest(msg);
+    let other_id = Bls12SkShare::new(make_id(2), sk).sign_digest(msg);
+    let other_sig = Bls12SkShare::new(make_id(1), other_sk).sign_digest(msg);
 
     assert_eq!(share, same);
     assert_eq!(hash_of(&share), hash_of(&same));
@@ -1154,8 +1154,8 @@ mod tests {
       use dash_dev::assert_json_rt;
 
       fn assert_share_serde_roundtrip<S: BlsScheme>() {
-        let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
-        assert_json_rt(&BlsSkShare::new(make_id(1), sk).sign_digest(&MSG_DEADBEEF));
+        let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+        assert_json_rt(&Bls12SkShare::new(make_id(1), sk).sign_digest(&MSG_DEADBEEF));
       }
 
       #[rstest]

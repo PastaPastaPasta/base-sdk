@@ -6,14 +6,14 @@
 
 //! Threshold signature shares and their recovery.
 
-use super::share_ops::BlsSigShare;
-use super::sig_basic::BlsSignature;
+use super::share_ops::Bls12SigShare;
+use super::sig_basic::Bls12Signature;
 use crate::bls::scheme_ops::BlsScheme;
 use crate::bls::BlsError;
 use crate::bls::BlsShareId;
 use crate::prelude::*;
 
-impl<S: BlsScheme> BlsSignature<S> {
+impl<S: BlsScheme> Bls12Signature<S> {
   /// Derive a signature share by evaluating the master signature polynomial
   /// at the given participant id.
   ///
@@ -27,7 +27,7 @@ impl<S: BlsScheme> BlsSignature<S> {
   /// when a coefficient or the result fails to decode.
   pub fn derive_share(master_sigs: &[&Self], id: &BlsShareId) -> Result<Self, BlsError> {
     let inner_refs: Vec<&S::InnerSig> = master_sigs.iter().map(|sig| &sig.0).collect();
-    S::derive_sig_share(&inner_refs, id).map(BlsSignature::from_inner)
+    S::derive_sig_share(&inner_refs, id).map(Bls12Signature::from_inner)
   }
 
   /// Recover a full signature from threshold signature shares via Lagrange
@@ -41,11 +41,11 @@ impl<S: BlsScheme> BlsSignature<S> {
   ///
   /// Under Ietf it also returns `InvalidSignature` when the shares recover the
   /// identity, which Chia returns encoded as the infinity marker.
-  pub fn recover_shares(shares: &[&BlsSigShare<S>]) -> Result<Self, BlsError> {
+  pub fn recover_shares(shares: &[&Bls12SigShare<S>]) -> Result<Self, BlsError> {
     let ids: Vec<&BlsShareId> = shares.iter().map(|s| s.id()).collect();
     let sigs: Vec<&S::InnerSig> = shares.iter().map(|s| &s.signature().0).collect();
 
-    S::recover_sig_shares(&ids, &sigs).map(BlsSignature::from_inner)
+    S::recover_sig_shares(&ids, &sigs).map(Bls12Signature::from_inner)
   }
 }
 
@@ -54,7 +54,7 @@ impl<S: BlsScheme> BlsSignature<S> {
 mod tests {
   use crate::bls::scheme_ops::BlsScheme;
   use crate::bls::{BlsError, BlsScChia, BlsScIetf, BlsShareId};
-  use crate::bls12::{BlsSecretKey, BlsSigShare, BlsSignature, BlsSkShare};
+  use crate::bls12::{Bls12SecretKey, Bls12SigShare, Bls12Signature, Bls12SkShare};
   use crate::prelude::*;
   use crate::tests::bls12::{make_id, sequential_ids, MSG_DEADBEEF, RSEED};
 
@@ -65,7 +65,7 @@ mod tests {
   use rstest::rstest;
 
   fn assert_threshold_split_recover<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let pk = sk.public_key();
     let ids = sequential_ids(5);
 
@@ -76,16 +76,16 @@ mod tests {
     // against the master's own signature, not just verifying, is what pins
     // interpolation to the right point rather than to a self-consistent one.
     let msg = &MSG_DEADBEEF;
-    let sig_shares: Vec<BlsSigShare<S>> = shares[..3].iter().map(|s| s.sign_digest(msg)).collect();
-    let refs: Vec<&BlsSigShare<S>> = sig_shares.iter().collect();
-    let recovered = BlsSignature::<S>::recover_shares(&refs).unwrap();
+    let sig_shares: Vec<Bls12SigShare<S>> = shares[..3].iter().map(|s| s.sign_digest(msg)).collect();
+    let refs: Vec<&Bls12SigShare<S>> = sig_shares.iter().collect();
+    let recovered = Bls12Signature::<S>::recover_shares(&refs).unwrap();
     assert!(pk.verify_digest(msg, &recovered).is_ok());
     assert_eq!(recovered.to_bytes(), sk.sign_digest(msg).to_bytes());
 
     // A different subset recovers the identical signature.
-    let sig_shares2: Vec<BlsSigShare<S>> = shares[2..5].iter().map(|s| s.sign_digest(msg)).collect();
-    let refs2: Vec<&BlsSigShare<S>> = sig_shares2.iter().collect();
-    let recovered2 = BlsSignature::<S>::recover_shares(&refs2).unwrap();
+    let sig_shares2: Vec<Bls12SigShare<S>> = shares[2..5].iter().map(|s| s.sign_digest(msg)).collect();
+    let refs2: Vec<&Bls12SigShare<S>> = sig_shares2.iter().collect();
+    let recovered2 = Bls12Signature::<S>::recover_shares(&refs2).unwrap();
     assert_eq!(recovered.to_bytes(), recovered2.to_bytes());
   }
 
@@ -100,24 +100,27 @@ mod tests {
   /// share derived at that id makes, which ties the G2 evaluation to the
   /// scalar one rather than to itself.
   fn assert_derived_sig_share_matches_sk_share<S: BlsScheme>() {
-    let master: Vec<BlsSecretKey<S>> = RSEED[..3].iter().map(|s| BlsSecretKey::from_ikm(s).unwrap()).collect();
-    let master_refs: Vec<&BlsSecretKey<S>> = master.iter().collect();
-    let sigs: Vec<BlsSignature<S>> = master.iter().map(|sk| sk.sign_digest(&MSG_DEADBEEF)).collect();
-    let sig_refs: Vec<&BlsSignature<S>> = sigs.iter().collect();
+    let master: Vec<Bls12SecretKey<S>> = RSEED[..3]
+      .iter()
+      .map(|s| Bls12SecretKey::from_ikm(s).unwrap())
+      .collect();
+    let master_refs: Vec<&Bls12SecretKey<S>> = master.iter().collect();
+    let sigs: Vec<Bls12Signature<S>> = master.iter().map(|sk| sk.sign_digest(&MSG_DEADBEEF)).collect();
+    let sig_refs: Vec<&Bls12Signature<S>> = sigs.iter().collect();
 
     for n in 1..=4 {
       let id = make_id(n);
-      let sk_share = BlsSecretKey::<S>::derive_share(&master_refs, &id).unwrap();
-      let sig_share = BlsSignature::<S>::derive_share(&sig_refs, &id).unwrap();
+      let sk_share = Bls12SecretKey::<S>::derive_share(&master_refs, &id).unwrap();
+      let sig_share = Bls12Signature::<S>::derive_share(&sig_refs, &id).unwrap();
       assert_eq!(sig_share.to_bytes(), sk_share.sign_digest(&MSG_DEADBEEF).to_bytes());
     }
 
     assert!(matches!(
-      BlsSignature::<S>::derive_share(&sig_refs[..1], &make_id(1)),
+      Bls12Signature::<S>::derive_share(&sig_refs[..1], &make_id(1)),
       Err(BlsError::InsufficientCoefficients)
     ));
     assert!(matches!(
-      BlsSignature::<S>::derive_share(&sig_refs, &BlsShareId::from_lendian([0u8; 32])),
+      Bls12Signature::<S>::derive_share(&sig_refs, &BlsShareId::from_lendian([0u8; 32])),
       Err(BlsError::ZeroScalar)
     ));
   }
@@ -130,11 +133,11 @@ mod tests {
   }
 
   /// Signatures by `sk` and `-sk` cancel at id 1.
-  fn derive_cancelling_sig_share<S: BlsScheme>() -> Result<BlsSignature<S>, BlsError> {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+  fn derive_cancelling_sig_share<S: BlsScheme>() -> Result<Bls12Signature<S>, BlsError> {
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let sig = sk.sign_digest(&MSG_DEADBEEF);
     let neg = sk.negate().unwrap().sign_digest(&MSG_DEADBEEF);
-    BlsSignature::<S>::derive_share(&[&sig, &neg], &make_id(1))
+    Bls12Signature::<S>::derive_share(&[&sig, &neg], &make_id(1))
   }
 
   /// Chia returns the identity a share reaches, encoded as the infinity
@@ -158,16 +161,16 @@ mod tests {
   /// Interpolating fewer than `threshold` shares still yields a point, so the
   /// guard against a short quorum is that the result fails verification.
   fn assert_sub_threshold_does_not_verify<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let pk = sk.public_key();
     let shares = sk.split(3, &sequential_ids(5), &mut SeededRng(2)).unwrap();
     let msg = &MSG_DEADBEEF;
-    let signed: Vec<BlsSigShare<S>> = shares.iter().map(|s| s.sign_digest(msg)).collect();
+    let signed: Vec<Bls12SigShare<S>> = shares.iter().map(|s| s.sign_digest(msg)).collect();
 
-    let below = BlsSignature::<S>::recover_shares(&[&signed[0], &signed[1]]).unwrap();
+    let below = Bls12Signature::<S>::recover_shares(&[&signed[0], &signed[1]]).unwrap();
     assert!(pk.verify_digest(msg, &below).is_err());
 
-    let at = BlsSignature::<S>::recover_shares(&[&signed[0], &signed[2], &signed[4]]).unwrap();
+    let at = Bls12Signature::<S>::recover_shares(&[&signed[0], &signed[2], &signed[4]]).unwrap();
     assert!(pk.verify_digest(msg, &at).is_ok());
   }
 
@@ -180,16 +183,16 @@ mod tests {
 
   fn assert_insufficient_shares_rejected<S: BlsScheme>() {
     assert!(matches!(
-      BlsSignature::<S>::recover_shares(&[]),
+      Bls12Signature::<S>::recover_shares(&[]),
       Err(BlsError::InsufficientShares)
     ));
 
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let ids = sequential_ids(3);
     let shares = sk.split(2, &ids, &mut SeededRng(3)).unwrap();
     let one = shares[0].sign_digest(&MSG_DEADBEEF);
     assert!(matches!(
-      BlsSignature::<S>::recover_shares(&[&one]),
+      Bls12Signature::<S>::recover_shares(&[&one]),
       Err(BlsError::InsufficientShares)
     ));
   }
@@ -204,10 +207,10 @@ mod tests {
   /// The two slices are paired, so a length mismatch is a fault of its own
   /// rather than a short quorum.
   fn assert_mismatched_id_count_rejected<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let ids = sequential_ids(3);
     let shares = sk.split(2, &ids, &mut SeededRng(4)).unwrap();
-    let signed: Vec<BlsSigShare<S>> = shares.iter().map(|s| s.sign_digest(&MSG_DEADBEEF)).collect();
+    let signed: Vec<Bls12SigShare<S>> = shares.iter().map(|s| s.sign_digest(&MSG_DEADBEEF)).collect();
 
     let id_refs: Vec<&BlsShareId> = ids.iter().collect();
     let sig_refs: Vec<&S::InnerSig> = signed[..2].iter().map(|s| &s.signature().0).collect();
@@ -235,7 +238,7 @@ mod tests {
     let msg: [u8; 32] = arr_from_hex(inputs["msg"].as_str().unwrap());
 
     // The polynomial's constant term is the master secret key.
-    let master = BlsSecretKey::<S>::from_bytes(&arr_from_hex(inputs["master_sks"][0].as_str().unwrap())).unwrap();
+    let master = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(inputs["master_sks"][0].as_str().unwrap())).unwrap();
 
     for out in case["outputs"].as_array().unwrap() {
       let sk_shares = out["sk_shares"].as_array().unwrap();
@@ -245,8 +248,8 @@ mod tests {
 
       // Each share key signs the message to its recorded signature share.
       for (i, (sk_hex, sig_hex)) in sk_shares.iter().zip(sig_shares).enumerate() {
-        let sk = BlsSecretKey::<S>::from_bytes(&arr_from_hex(sk_hex.as_str().unwrap())).unwrap();
-        let share = BlsSkShare::new(make_id(i as u32 + 1), sk);
+        let sk = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(sk_hex.as_str().unwrap())).unwrap();
+        let share = Bls12SkShare::new(make_id(i as u32 + 1), sk);
         let signed = share.sign_digest(&msg);
         assert_eq!(
           signed.signature().to_bytes().to_lower_hex_string(),
@@ -258,16 +261,16 @@ mod tests {
       // share signing were to regress.
       let ids = out["recover_ids"].as_array().unwrap();
       assert_eq!(ids.len(), threshold);
-      let picked: Vec<BlsSigShare<S>> = ids
+      let picked: Vec<Bls12SigShare<S>> = ids
         .iter()
         .map(|id| {
           let i = id.as_u64().unwrap() as usize;
-          let sig = BlsSignature::<S>::from_bytes(&arr_from_hex(sig_shares[i - 1].as_str().unwrap())).unwrap();
-          BlsSigShare::new(make_id(i as u32), sig)
+          let sig = Bls12Signature::<S>::from_bytes(&arr_from_hex(sig_shares[i - 1].as_str().unwrap())).unwrap();
+          Bls12SigShare::new(make_id(i as u32), sig)
         })
         .collect();
-      let refs: Vec<&BlsSigShare<S>> = picked.iter().collect();
-      let recovered = BlsSignature::<S>::recover_shares(&refs).unwrap();
+      let refs: Vec<&Bls12SigShare<S>> = picked.iter().collect();
+      let recovered = Bls12Signature::<S>::recover_shares(&refs).unwrap();
 
       let expected = out["recovered_sig"].as_str().unwrap();
       assert_eq!(recovered.to_bytes().to_lower_hex_string(), expected);

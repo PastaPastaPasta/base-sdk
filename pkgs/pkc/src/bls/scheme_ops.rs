@@ -13,7 +13,7 @@ use crate::aes::{self, AES_BLOCK_LEN, AES_KEY_LEN};
 use crate::bls12::blst_ffi;
 use crate::bls12::group::{G1Affine, G2Affine, Point, G1, G2};
 use crate::bls12::scalar::{Fr, FR_BITS};
-use crate::dh::BlsShared;
+use crate::dh::Bls12Shared;
 use crate::prelude::*;
 use crate::sealed::Sealed;
 
@@ -182,9 +182,9 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
   /// # Errors
   ///
   /// Returns `InvalidPublicKey` when the shared secret cannot be derived.
-  fn dh_bytes(sk: &Self::InnerSk, peer_pk: &Self::InnerPk) -> Result<BlsShared, BlsError> {
+  fn dh_bytes(sk: &Self::InnerSk, peer_pk: &Self::InnerPk) -> Result<Bls12Shared, BlsError> {
     let shared = Self::dh_exchange(sk, peer_pk)?;
-    Ok(BlsShared::from_bytes(Self::pk_to_bytes(&shared)))
+    Ok(Bls12Shared::from_bytes(Self::pk_to_bytes(&shared)))
   }
 
   /// Serialize a Diffie-Hellman product in the 48-byte layout of scheme `T`.
@@ -192,9 +192,9 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
   /// # Errors
   ///
   /// Returns `InvalidPublicKey` when the shared secret cannot be derived.
-  fn dh_bytes_as<T: BlsScheme>(sk: &Self::InnerSk, peer_pk: &Self::InnerPk) -> Result<BlsShared, BlsError> {
+  fn dh_bytes_as<T: BlsScheme>(sk: &Self::InnerSk, peer_pk: &Self::InnerPk) -> Result<Bls12Shared, BlsError> {
     let shared = Self::pk_to_g1(&Self::dh_exchange(sk, peer_pk)?)?;
-    Ok(BlsShared::from_bytes(T::g1_bytes(&shared.to_affine())))
+    Ok(Bls12Shared::from_bytes(T::g1_bytes(&shared.to_affine())))
   }
 
   /// Derive the AES-256 key of an ephemeral-static envelope from a
@@ -202,7 +202,7 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
   ///
   /// The key is the leading 32 bytes of the shared point's serialization, so
   /// it depends on the layout the point is written in.
-  fn rawdh_key(shared: &BlsShared) -> Zeroizing<[u8; AES_KEY_LEN]> {
+  fn rawdh_key(shared: &Bls12Shared) -> Zeroizing<[u8; AES_KEY_LEN]> {
     let mut key = Zeroizing::new([0u8; AES_KEY_LEN]);
     key.copy_from_slice(&shared.as_bytes()[..AES_KEY_LEN]);
     key

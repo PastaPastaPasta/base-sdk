@@ -30,12 +30,16 @@ cfg_if::cfg_if! {
 
 #[doc(hidden)]
 mod alias {
+  // TODO(kwvg): retire aliases after downstream migration.
   pub use crate::bls12::{
-    BlsPkBytes, BlsPkHash, BlsSigBytes, BlsSkBytes, BLS_PK_HASH_LEN, BLS_PK_LEN, BLS_SIG_LEN, BLS_SK_LEN,
+    Bls12PkBytes as BlsPkBytes, Bls12PkHash as BlsPkHash, Bls12SigBytes as BlsSigBytes, Bls12SkBytes as BlsSkBytes,
+    BLS12_PK_HASH_LEN as BLS_PK_HASH_LEN, BLS12_PK_LEN as BLS_PK_LEN, BLS12_SIG_LEN as BLS_SIG_LEN,
+    BLS12_SK_LEN as BLS_SK_LEN,
   };
   #[cfg(feature = "bls")]
   pub use crate::bls12::{
-    BlsPkShare, BlsPointRepr, BlsPublicKey, BlsSecretKey, BlsSigShare, BlsSignature, BlsSkShare, Fr, G1Affine,
-    G2Affine, G1, G2,
+    Bls12PkShare as BlsPkShare, Bls12PointRepr as BlsPointRepr, Bls12PublicKey as BlsPublicKey,
+    Bls12SecretKey as BlsSecretKey, Bls12SigShare as BlsSigShare, Bls12Signature as BlsSignature,
+    Bls12SkShare as BlsSkShare, Fr, G1Affine, G2Affine, G1, G2,
   };
 }

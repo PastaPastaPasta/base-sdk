@@ -6,40 +6,40 @@
 
 //! BLS (shared) key and signature byte bags.
 
-use super::public_hash::BlsPkHash;
+use super::public_hash::Bls12PkHash;
 
 use bitcoin_hashes::sha256d::Hash as Sha256d;
 use dash_num::Hash256;
 use dash_types::{make_bytes, make_sbytes, Hashable, Numeric};
 
 /// Raw BLS public key length (G1 compressed).
-pub const BLS_PK_LEN: usize = 48;
+pub const BLS12_PK_LEN: usize = 48;
 
 /// Raw BLS signature length (G2 compressed).
-pub const BLS_SIG_LEN: usize = 96;
+pub const BLS12_SIG_LEN: usize = 96;
 
 /// Raw BLS secret key length (scalar).
-pub const BLS_SK_LEN: usize = 32;
+pub const BLS12_SK_LEN: usize = 32;
 
 make_bytes! {
   /// BLS public key bytes (48 bytes, unvalidated).
-  BlsPkBytes, BLS_PK_LEN
+  Bls12PkBytes, BLS12_PK_LEN
 }
 
-impl Hashable for BlsPkBytes {
-  type Hash = BlsPkHash;
+impl Hashable for Bls12PkBytes {
+  type Hash = Bls12PkHash;
 
   fn hash(&self) -> Self::Hash {
-    BlsPkHash::from_bytes(Sha256d::hash(self.as_bytes()).to_byte_array())
+    Bls12PkHash::from_bytes(Sha256d::hash(self.as_bytes()).to_byte_array())
   }
 }
 
 make_bytes! {
   /// BLS signature bytes (96 bytes, unvalidated).
-  BlsSigBytes, BLS_SIG_LEN
+  Bls12SigBytes, BLS12_SIG_LEN
 }
 
-impl Hashable for BlsSigBytes {
+impl Hashable for Bls12SigBytes {
   type Hash = Hash256;
 
   fn hash(&self) -> Self::Hash {
@@ -49,10 +49,10 @@ impl Hashable for BlsSigBytes {
 
 make_sbytes! {
   /// BLS secret key bytes (32 bytes, zeroized on drop).
-  BlsSkBytes, BLS_SK_LEN
+  Bls12SkBytes, BLS12_SK_LEN
 }
 
-impl Hashable for BlsSkBytes {
+impl Hashable for Bls12SkBytes {
   type Hash = Hash256;
 
   fn hash(&self) -> Self::Hash {

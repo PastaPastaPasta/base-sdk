@@ -7,7 +7,7 @@
 //! Shallue-van de Woestijne hash-to-G2 for legacy BLS.
 
 use super::curve_consts::{
-  BLS_X_BITS, BLS_X_LE, MONT_R_MOD_P, PSI_COEFF_X_C1, PSI_COEFF_Y_C0, PSI_COEFF_Y_C1, S3, S32,
+  BLS12_X_BITS, BLS12_X_LE, MONT_R_MOD_P, PSI_COEFF_X_C1, PSI_COEFF_Y_C0, PSI_COEFF_Y_C1, S3, S32,
 };
 use super::group::{G2Affine, Point, G2};
 use super::scalar::{Fp, Fp2};
@@ -49,10 +49,10 @@ pub(crate) fn hash_to_g2(msg: &[u8; 32]) -> G2 {
 /// twist.
 fn mul_cof_b12(p: &G2) -> G2 {
   // t0 = x·P  (x is negative, so negate after multiplying by |x|)
-  let t0 = -p.mul_scalar(&BLS_X_LE, BLS_X_BITS);
+  let t0 = -p.mul_scalar(&BLS12_X_LE, BLS12_X_BITS);
 
   // t1 = x²·P = x·t0
-  let t1 = -t0.mul_scalar(&BLS_X_LE, BLS_X_BITS);
+  let t1 = -t0.mul_scalar(&BLS12_X_LE, BLS12_X_BITS);
 
   // t2 = (x^2 - x - 1)*P = t1 - t0 - P
   let t2 = t1 + (-t0) + (-*p);

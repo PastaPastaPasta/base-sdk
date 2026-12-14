@@ -29,8 +29,8 @@ predicate armRole(TypeItem t, string arm, string role) {
   isEnforcedCrate(fileOf(t)) and
   exists(string name |
     name = nameOf(t) and
-    arm = name.regexpCapture("^(Bls24|Bls|Ecdsa|Eddsa)([A-Z].*)$", 1) and
-    role = name.regexpCapture("^(Bls24|Bls|Ecdsa|Eddsa)([A-Z].*)$", 2)
+    arm = name.regexpCapture("^(Bls12|Bls24|Ecdsa|Eddsa)([A-Z].*)$", 1) and
+    role = name.regexpCapture("^(Bls12|Bls24|Ecdsa|Eddsa)([A-Z].*)$", 2)
   )
 }
 

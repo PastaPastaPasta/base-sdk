@@ -13,7 +13,7 @@ use crate::public::PublicKey;
 use crate::scheme::{dispatch, dispatch_as, parse_all, Rules, Scheme};
 use crate::signature::Signature;
 
-use dash_pkc::bls::{BlsSecretKey, BlsSkShare, Fr, BLS_SK_LEN};
+use dash_pkc::bls12::{Bls12SecretKey, Bls12SkShare, Fr, BLS12_SK_LEN};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use core::fmt;
@@ -23,12 +23,12 @@ use core::fmt;
 #[derive(Clone)]
 #[repr(C)]
 pub struct SecretKey {
-  bytes: [u8; BLS_SK_LEN],
+  bytes: [u8; BLS12_SK_LEN],
   scheme: i32,
 }
 
 impl SecretKey {
-  fn new<S: Rules>(sk: &BlsSecretKey<S>) -> Self {
+  fn new<S: Rules>(sk: &Bls12SecretKey<S>) -> Self {
     Self {
       bytes: *sk.to_bytes(),
       scheme: S::SCHEME.tag(),
@@ -39,9 +39,9 @@ impl SecretKey {
   ///
   /// # Errors
   ///
-  /// Fails as [`BlsSecretKey::from_bytes`] does.
-  fn parse<S: Rules>(&self) -> Result<BlsSecretKey<S>, Status> {
-    Ok(BlsSecretKey::from_bytes(&self.bytes)?)
+  /// Fails as [`Bls12SecretKey::from_bytes`] does.
+  fn parse<S: Rules>(&self) -> Result<Bls12SecretKey<S>, Status> {
+    Ok(Bls12SecretKey::from_bytes(&self.bytes)?)
   }
 
   /// Reads the scheme tag.
@@ -60,12 +60,12 @@ impl SecretKey {
   /// Returns `FfiInvalidInput` when `scheme` names no scheme, `ZeroScalar` when
   /// reduced bytes are zero, or `InvalidSecretKey` when unreduced bytes are
   /// not a nonzero scalar below the group order.
-  pub(crate) fn from_bytes(scheme: i32, bytes: &[u8; BLS_SK_LEN], mod_order: bool) -> Result<Self, Status> {
+  pub(crate) fn from_bytes(scheme: i32, bytes: &[u8; BLS12_SK_LEN], mod_order: bool) -> Result<Self, Status> {
     dispatch!(Scheme::try_from(scheme)?, S => {
       let sk = if mod_order {
-        BlsSecretKey::<S>::try_from(Fr::from_bendian_reduce(bytes)?)?
+        Bls12SecretKey::<S>::try_from(Fr::from_bendian_reduce(bytes)?)?
       } else {
-        BlsSecretKey::<S>::from_bytes(bytes)?
+        Bls12SecretKey::<S>::from_bytes(bytes)?
       };
       Ok(Self::new(&sk))
     })
@@ -76,9 +76,9 @@ impl SecretKey {
   /// # Errors
   ///
   /// Returns `FfiInvalidInput` when `scheme` names no scheme, or fails as
-  /// [`BlsSecretKey::from_ikm`] does.
+  /// [`Bls12SecretKey::from_ikm`] does.
   pub(crate) fn from_seed(scheme: i32, seed: &[u8]) -> Result<Self, Status> {
-    dispatch!(Scheme::try_from(scheme)?, S => Ok(Self::new(&BlsSecretKey::<S>::from_ikm(seed)?)))
+    dispatch!(Scheme::try_from(scheme)?, S => Ok(Self::new(&Bls12SecretKey::<S>::from_ikm(seed)?)))
   }
 
   /// Derives the public key under the key's scheme.
@@ -86,7 +86,7 @@ impl SecretKey {
   /// # Errors
   ///
   /// Returns `FfiInvalidInput` when the tag names no scheme, or fails as
-  /// [`BlsSecretKey::from_bytes`] does.
+  /// [`Bls12SecretKey::from_bytes`] does.
   pub(crate) fn to_pk(&self) -> Result<PublicKey, Status> {
     dispatch!(self.scheme()?, S => Ok(PublicKey::new(&self.parse::<S>()?.public_key())))
   }
@@ -96,12 +96,12 @@ impl SecretKey {
   /// # Errors
   ///
   /// Returns `FfiInvalidInput` when the tags differ or name no scheme, or
-  /// fails as [`BlsSecretKey::aggregate`] does.
+  /// fails as [`Bls12SecretKey::aggregate`] does.
   pub(crate) fn aggregate(sks: &[Self]) -> Result<Self, Status> {
     dispatch!(Scheme::of_list(sks.iter().map(|sk| sk.scheme))?, S => {
       let keys = parse_all(sks, Self::parse::<S>)?;
-      let refs: Vec<&BlsSecretKey<S>> = keys.iter().collect();
-      Ok(Self::new(&BlsSecretKey::aggregate(&refs)?))
+      let refs: Vec<&Bls12SecretKey<S>> = keys.iter().collect();
+      Ok(Self::new(&Bls12SecretKey::aggregate(&refs)?))
     })
   }
 
@@ -110,12 +110,12 @@ impl SecretKey {
   /// # Errors
   ///
   /// Returns `FfiInvalidInput` when the tags differ or name no scheme, or
-  /// fails as [`BlsSecretKey::derive_share`] does.
+  /// fails as [`Bls12SecretKey::derive_share`] does.
   pub(crate) fn share(sks: &[Self], id: &ShareId) -> Result<Self, Status> {
     dispatch!(Scheme::of_list(sks.iter().map(|sk| sk.scheme))?, S => {
       let keys = parse_all(sks, Self::parse::<S>)?;
-      let refs: Vec<&BlsSecretKey<S>> = keys.iter().collect();
-      Ok(Self::new(&BlsSecretKey::derive_share(&refs, &id.to_pkc())?))
+      let refs: Vec<&Bls12SecretKey<S>> = keys.iter().collect();
+      Ok(Self::new(&Bls12SecretKey::derive_share(&refs, &id.to_pkc())?))
     })
   }
 
@@ -124,16 +124,16 @@ impl SecretKey {
   /// # Errors
   ///
   /// Returns `FfiInvalidInput` when the tags differ or name no scheme, or
-  /// fails as [`BlsSecretKey::recover_shares`] does.
+  /// fails as [`Bls12SecretKey::recover_shares`] does.
   pub(crate) fn recover(sks: &[Self], ids: &[ShareId]) -> Result<Self, Status> {
     dispatch!(Scheme::of_list(sks.iter().map(|sk| sk.scheme))?, S => {
       let shares = sks
         .iter()
         .zip(ids)
-        .map(|(sk, id)| Ok(BlsSkShare::new(id.to_pkc(), sk.parse::<S>()?)))
+        .map(|(sk, id)| Ok(Bls12SkShare::new(id.to_pkc(), sk.parse::<S>()?)))
         .collect::<Result<Vec<_>, Status>>()?;
-      let refs: Vec<&BlsSkShare<S>> = shares.iter().collect();
-      Ok(Self::new(&BlsSecretKey::recover_shares(&refs)?))
+      let refs: Vec<&Bls12SkShare<S>> = shares.iter().collect();
+      Ok(Self::new(&Bls12SecretKey::recover_shares(&refs)?))
     })
   }
 

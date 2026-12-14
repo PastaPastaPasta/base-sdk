@@ -49,7 +49,7 @@ predicate isSecretType(TypeItem t) {
   (
     nameOf(t).regexpMatch(".*(Secret|Private|Seed|Password|Mnemonic|SkBytes|DkBytes|DecapKey).*")
     or
-    // A secret share (BlsSkShare) or shared secret (BlsShared), not "Shared" qualifying a word
+    // A secret share (Bls12SkShare) or shared secret (Bls12Shared), not "Shared" qualifying a word
     // (SharedState). Public shares are excluded below.
     nameOf(t).regexpMatch(".*Share.*") and
     not nameOf(t).regexpMatch(".*Shared.+")
@@ -60,12 +60,12 @@ predicate isSecretType(TypeItem t) {
   not nameOf(t) =
     [
       // A share *of a signature* is published, so it's non-secret. Excluded by exact name because
-      // `BlsSkShare` and `RawShare` match the same Share substring and do carry secret scalars.
-      "BlsSigShare",
+      // `Bls12SkShare` and `RawShare` match the same Share substring and do carry secret scalars.
+      "Bls12SigShare",
       "Bls24SigShare",
       // A share *of a public key* is the point the quorum publishes for a participant, and what it
       // recovers to is the master key, which is also public.
-      "BlsPkShare",
+      "Bls12PkShare",
       "Bls24PkShare",
       // The identifier a share is issued against is the participant's, known to every member of the
       // quorum; only the scalar the share carries is secret.

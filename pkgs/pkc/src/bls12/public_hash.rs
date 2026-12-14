@@ -9,18 +9,18 @@
 use dash_types::make_bytes;
 
 /// Length of a public key hash.
-pub const BLS_PK_HASH_LEN: usize = 32;
+pub const BLS12_PK_HASH_LEN: usize = 32;
 
 make_bytes! { // nosemgrep: bytes-rev-means-hash
   /// 32-byte public key hash.
-  BlsPkHash, BLS_PK_HASH_LEN, rev
+  Bls12PkHash, BLS12_PK_HASH_LEN, rev
 }
 
 #[cfg(all(test, feature = "bls", feature = "codec"))]
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use crate::bls::{BlsScChia, BlsScIetf};
-  use crate::bls12::{BlsPkHash, BlsSecretKey};
+  use crate::bls12::{Bls12PkHash, Bls12SecretKey};
   use crate::tests::bls12::RSEED;
 
   use dash_types::Hashable;
@@ -28,8 +28,8 @@ mod tests {
 
   #[rstest]
   fn schemes_diverge_in_pk_hash() {
-    let chia = BlsSecretKey::<BlsScChia>::from_ikm(&RSEED[0]).unwrap().public_key();
-    let ietf = BlsSecretKey::<BlsScIetf>::from_ikm(&RSEED[0]).unwrap().public_key();
+    let chia = Bls12SecretKey::<BlsScChia>::from_ikm(&RSEED[0]).unwrap().public_key();
+    let ietf = Bls12SecretKey::<BlsScIetf>::from_ikm(&RSEED[0]).unwrap().public_key();
 
     assert_ne!(chia.to_bytes(), ietf.to_bytes());
     assert_ne!(Hashable::hash(&chia).as_bytes(), Hashable::hash(&ietf).as_bytes());
@@ -39,8 +39,8 @@ mod tests {
   fn slice_conversion_checks_length() {
     let bytes = [7u8; 33];
 
-    assert_eq!(BlsPkHash::try_from(&bytes[..32]).unwrap().as_bytes(), &[7u8; 32]);
-    assert!(BlsPkHash::try_from(&bytes[..]).is_err());
-    assert!(BlsPkHash::try_from(&bytes[..31]).is_err());
+    assert_eq!(Bls12PkHash::try_from(&bytes[..32]).unwrap().as_bytes(), &[7u8; 32]);
+    assert!(Bls12PkHash::try_from(&bytes[..]).is_err());
+    assert!(Bls12PkHash::try_from(&bytes[..31]).is_err());
   }
 }

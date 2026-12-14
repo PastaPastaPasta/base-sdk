@@ -7,9 +7,9 @@
 //! Scheme-generic BLS signature.
 
 use super::group::G2;
-use super::BlsSigBytes;
+use super::Bls12SigBytes;
 #[cfg(feature = "codec")]
-use super::BLS_SIG_LEN;
+use super::BLS12_SIG_LEN;
 use crate::bls::scheme_ops::BlsScheme;
 use crate::bls::BlsError;
 
@@ -28,14 +28,14 @@ use core::hash::{Hash, Hasher};
 /// A BLS signature (96-byte compressed G2 point)
 #[cfg_attr(feature = "codec", derive(TypeId))]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(into = "BlsSigBytes", try_from = "BlsSigBytes"))]
+#[cfg_attr(feature = "serde", serde(into = "Bls12SigBytes", try_from = "Bls12SigBytes"))]
 #[cfg_attr(feature = "serde", serde(bound(serialize = "", deserialize = "")))]
-pub struct BlsSignature<S: BlsScheme>(pub(crate) S::InnerSig);
+pub struct Bls12Signature<S: BlsScheme>(pub(crate) S::InnerSig);
 
 #[cfg(feature = "codec")]
-dlgt_codec!(for[S: BlsScheme] BlsSignature<S> => BlsSigBytes, Hash256, BlsError, BLS_SIG_LEN);
+dlgt_codec!(for[S: BlsScheme] Bls12Signature<S> => Bls12SigBytes, Hash256, BlsError, BLS12_SIG_LEN);
 
-impl<S: BlsScheme> BlsSignature<S> {
+impl<S: BlsScheme> Bls12Signature<S> {
   /// Deserialize from 96 bytes.
   ///
   /// # Errors
@@ -59,8 +59,8 @@ impl<S: BlsScheme> BlsSignature<S> {
   /// # Errors
   ///
   /// Returns `InvalidSignature` when the target scheme refuses the point.
-  pub fn to_scheme<T: BlsScheme>(&self) -> Result<BlsSignature<T>, BlsError> {
-    T::g2_to_sig(S::sig_to_g2(&self.0)?).map(BlsSignature::from_inner)
+  pub fn to_scheme<T: BlsScheme>(&self) -> Result<Bls12Signature<T>, BlsError> {
+    T::g2_to_sig(S::sig_to_g2(&self.0)?).map(Bls12Signature::from_inner)
   }
 
   pub(crate) fn as_inner(&self) -> &S::InnerSig {
@@ -72,44 +72,44 @@ impl<S: BlsScheme> BlsSignature<S> {
   }
 }
 
-impl<S: BlsScheme> Clone for BlsSignature<S> {
+impl<S: BlsScheme> Clone for Bls12Signature<S> {
   fn clone(&self) -> Self {
     *self
   }
 }
 
-impl<S: BlsScheme> Copy for BlsSignature<S> {}
+impl<S: BlsScheme> Copy for Bls12Signature<S> {}
 
-impl<S: BlsScheme> Debug for BlsSignature<S> {
+impl<S: BlsScheme> Debug for Bls12Signature<S> {
   fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
     qtypestr(f, core::any::type_name::<Self>())?;
     write!(f, "({})", self.to_bytes().as_hex())
   }
 }
 
-impl<S: BlsScheme> PartialEq for BlsSignature<S> {
+impl<S: BlsScheme> PartialEq for Bls12Signature<S> {
   fn eq(&self, other: &Self) -> bool {
     self.0 == other.0
   }
 }
 
-impl<S: BlsScheme> Eq for BlsSignature<S> {}
+impl<S: BlsScheme> Eq for Bls12Signature<S> {}
 
-impl<S: BlsScheme> Hash for BlsSignature<S> {
+impl<S: BlsScheme> Hash for Bls12Signature<S> {
   fn hash<H: Hasher>(&self, state: &mut H) {
     self.to_bytes().hash(state);
   }
 }
 
-type_cvrt!(for[S: BlsScheme] From<BlsSignature<S>> for BlsSigBytes, |sig| {
+type_cvrt!(for[S: BlsScheme] From<Bls12Signature<S>> for Bls12SigBytes, |sig| {
   Self::from_bytes(sig.to_bytes())
 });
 
-type_cvrt!(for[S: BlsScheme] TryFrom<BlsSigBytes> for BlsSignature<S>, BlsError, |bytes| {
+type_cvrt!(for[S: BlsScheme] TryFrom<Bls12SigBytes> for Bls12Signature<S>, BlsError, |bytes| {
   Self::from_bytes(bytes.as_bytes())
 });
 
-impl BlsSigBytes {
+impl Bls12SigBytes {
   /// Validates the bytes as a signature under scheme `S`.
   ///
   /// # Errors
@@ -118,8 +118,8 @@ impl BlsSigBytes {
   /// That includes legacy encodings of an `x` with no point on the curve,
   /// which [`is_canonical`](Self::is_canonical) accepts; there is no point to
   /// return for them.
-  pub fn to<S: BlsScheme>(&self) -> Result<BlsSignature<S>, BlsError> {
-    BlsSignature::try_from(self)
+  pub fn to<S: BlsScheme>(&self) -> Result<Bls12Signature<S>, BlsError> {
+    Bls12Signature::try_from(self)
   }
 
   /// Whether `S` reads the bytes as a signature that re-encodes to them, or
@@ -133,11 +133,11 @@ impl BlsSigBytes {
   }
 }
 
-type_cvrt!(for[S: BlsScheme] TryFrom<BlsSignature<S>> for G2, BlsError, |sig| {
+type_cvrt!(for[S: BlsScheme] TryFrom<Bls12Signature<S>> for G2, BlsError, |sig| {
   S::sig_to_g2(&sig.0)
 });
 
-type_cvrt!(for[S: BlsScheme] TryFrom<G2> for BlsSignature<S>, BlsError, |point| {
+type_cvrt!(for[S: BlsScheme] TryFrom<G2> for Bls12Signature<S>, BlsError, |point| {
   S::g2_to_sig(*point).map(Self::from_inner)
 });
 
@@ -146,8 +146,8 @@ type_cvrt!(for[S: BlsScheme] TryFrom<G2> for BlsSignature<S>, BlsError, |point| 
 mod tests {
   use super::*;
   use crate::bls::{BlsScChia, BlsScIetf, BlsSigId};
-  use crate::bls12::public_ops::BlsPublicKey;
-  use crate::bls12::secret_ops::BlsSecretKey;
+  use crate::bls12::public_ops::Bls12PublicKey;
+  use crate::bls12::secret_ops::Bls12SecretKey;
   use crate::prelude::*;
   use crate::tests::bls12::{
     read_vectors, ser_pairs, test_ikm, test_msg, Curve, ReadOutcome, SerType, G2_OFF_SUBGROUP_CHIA,
@@ -168,14 +168,14 @@ mod tests {
   }
 
   fn assert_sign_verify<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let pk = sk.public_key();
     let sig = sk.sign_digest(&MSG_DEADBEEF);
 
     assert!(pk.verify_digest(&MSG_DEADBEEF, &sig).is_ok());
     assert!(pk.verify_digest(&MSG_8BADFOOD, &sig).is_err());
 
-    let other_pk = BlsSecretKey::<S>::from_ikm(&RSEED[1]).unwrap().public_key();
+    let other_pk = Bls12SecretKey::<S>::from_ikm(&RSEED[1]).unwrap().public_key();
     assert!(other_pk.verify_digest(&MSG_DEADBEEF, &sig).is_err());
   }
 
@@ -191,9 +191,9 @@ mod tests {
   /// and another key all fail.
   #[rstest]
   fn ietf_signature_variant_contract() {
-    let sk = BlsSecretKey::<BlsScIetf>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<BlsScIetf>::from_ikm(&RSEED[0]).unwrap();
     let pk = sk.public_key();
-    let other_pk = BlsSecretKey::<BlsScIetf>::from_ikm(&RSEED[1]).unwrap().public_key();
+    let other_pk = Bls12SecretKey::<BlsScIetf>::from_ikm(&RSEED[1]).unwrap().public_key();
     let msg = b"variant-bound message";
     let wrong_msg = b"another message";
 
@@ -207,7 +207,7 @@ mod tests {
       assert!(pk.verify_with(wrong_msg, &sig, variant).is_err());
       assert!(other_pk.verify_with(msg, &sig, variant).is_err());
 
-      let decoded = BlsSignature::<BlsScIetf>::from_bytes(&sig.to_bytes()).unwrap();
+      let decoded = Bls12Signature::<BlsScIetf>::from_bytes(&sig.to_bytes()).unwrap();
       assert!(pk.verify_with(msg, &decoded, variant).is_ok());
     }
 
@@ -221,7 +221,7 @@ mod tests {
   /// BLS signing draws no randomness, so the same key over the same message
   /// yields the same signature every time.
   fn assert_sign_is_deterministic<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let msg = &MSG_DEADBEEF;
     assert_eq!(sk.sign_digest(msg), sk.sign_digest(msg));
   }
@@ -234,18 +234,18 @@ mod tests {
   }
 
   fn assert_sig_bytes_canonical<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let clean = sk.sign_digest(&MSG_DEADBEEF).to_bytes();
-    assert!(BlsSigBytes::from_bytes(clean).is_canonical::<S>());
-    assert!(BlsSigBytes::from_bytes([0u8; 96]).is_canonical::<S>());
+    assert!(Bls12SigBytes::from_bytes(clean).is_canonical::<S>());
+    assert!(Bls12SigBytes::from_bytes([0u8; 96]).is_canonical::<S>());
 
     let mut infinity = [0u8; 96];
     infinity[0] = 0xc0;
-    assert!(!BlsSigBytes::from_bytes(infinity).is_canonical::<S>());
+    assert!(!Bls12SigBytes::from_bytes(infinity).is_canonical::<S>());
 
     let mut out_of_range = clean;
     out_of_range[48] |= 0xe0;
-    assert!(!BlsSigBytes::from_bytes(out_of_range).is_canonical::<S>());
+    assert!(!Bls12SigBytes::from_bytes(out_of_range).is_canonical::<S>());
   }
 
   #[rstest]
@@ -264,18 +264,18 @@ mod tests {
       "0097926406fa8040c0069d1b53b861b1df87e8e4c38b9b9418dd80a2fb113fdf1878624f7f624d512d56cd267360453e",
       "0e6992f1207908245f455d4d0bd6fcf0d7bb962c5f1913d4c18b8deb8c4670d233493576e8ad4ddc308fea94f8a109d7"
     ));
-    let bytes = BlsSigBytes::from_bytes(encoded);
+    let bytes = Bls12SigBytes::from_bytes(encoded);
     assert!(bytes.is_canonical::<BlsScChia>());
     assert!(bytes.to::<BlsScChia>().is_err());
 
     let mut signed = encoded;
     signed[0] |= 0x80;
-    assert!(!BlsSigBytes::from_bytes(signed).is_canonical::<BlsScChia>());
+    assert!(!Bls12SigBytes::from_bytes(signed).is_canonical::<BlsScChia>());
     for flag in [0x20, 0x40, 0x80] {
       let mut flagged = encoded;
       flagged[48] |= flag;
       assert!(
-        !BlsSigBytes::from_bytes(flagged).is_canonical::<BlsScChia>(),
+        !Bls12SigBytes::from_bytes(flagged).is_canonical::<BlsScChia>(),
         "{flag:#x}"
       );
     }
@@ -289,7 +289,7 @@ mod tests {
   fn assert_sig_reads<S: BlsScheme>(legacy: bool) {
     for v in read_vectors(SerType::Signature) {
       let label = format!("{} {}", v.class, v.input);
-      let bytes = BlsSigBytes::from_bytes(arr_from_hex(&v.input));
+      let bytes = Bls12SigBytes::from_bytes(arr_from_hex(&v.input));
       let outcome = v.outcome(legacy);
 
       assert_eq!(v.curve.is_some(), v.outcome(true) == ReadOutcome::Valid, "{label}");
@@ -323,9 +323,9 @@ mod tests {
   }
 
   fn assert_sig_roundtrip<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let bytes = sk.sign_digest(&MSG_DEADBEEF).to_bytes();
-    assert_eq!(BlsSignature::<S>::from_bytes(&bytes).unwrap().to_bytes(), bytes);
+    assert_eq!(Bls12Signature::<S>::from_bytes(&bytes).unwrap().to_bytes(), bytes);
   }
 
   #[rstest]
@@ -343,7 +343,7 @@ mod tests {
     let mut sig_signs = [false; 2];
 
     for i in 0..64 {
-      let sk = BlsSecretKey::<S>::from_ikm(&test_ikm(i)).unwrap();
+      let sk = Bls12SecretKey::<S>::from_ikm(&test_ikm(i)).unwrap();
       let pk = sk.public_key();
       let sig = sk.sign_digest(&test_msg(i));
 
@@ -352,8 +352,8 @@ mod tests {
       pk_signs[usize::from(pk_bytes[0] & sign_bit != 0)] = true;
       sig_signs[usize::from(sig_bytes[0] & sign_bit != 0)] = true;
 
-      assert_eq!(BlsPublicKey::<S>::from_bytes(&pk_bytes).unwrap(), pk);
-      assert_eq!(BlsSignature::<S>::from_bytes(&sig_bytes).unwrap(), sig);
+      assert_eq!(Bls12PublicKey::<S>::from_bytes(&pk_bytes).unwrap(), pk);
+      assert_eq!(Bls12Signature::<S>::from_bytes(&sig_bytes).unwrap(), sig);
     }
 
     assert!(pk_signs.into_iter().all(core::convert::identity));
@@ -373,8 +373,8 @@ mod tests {
   fn assert_identity_signature_rejected<S: BlsScheme>() {
     let mut infinity = [0u8; 96];
     infinity[0] = 0xc0;
-    assert!(BlsSignature::<S>::from_bytes(&infinity).is_err());
-    assert!(BlsSignature::<S>::from_bytes(&[0u8; 96]).is_err());
+    assert!(Bls12Signature::<S>::from_bytes(&infinity).is_err());
+    assert!(Bls12Signature::<S>::from_bytes(&[0u8; 96]).is_err());
   }
 
   #[rstest]
@@ -395,14 +395,14 @@ mod tests {
   #[case::sign_byte(0, 0x20)]
   #[case::swizzled_byte(48, 0x40)]
   fn chia_rejects_stray_signature_bits(#[case] index: usize, #[case] mask: u8) {
-    let clean = BlsSecretKey::<BlsScChia>::from_ikm(&RSEED[0])
+    let clean = Bls12SecretKey::<BlsScChia>::from_ikm(&RSEED[0])
       .unwrap()
       .sign_digest(&MSG_DEADBEEF)
       .to_bytes();
 
     let mut mutated = clean;
     mutated[index] |= mask;
-    assert!(BlsSignature::<BlsScChia>::from_bytes(&mutated).is_err());
+    assert!(Bls12Signature::<BlsScChia>::from_bytes(&mutated).is_err());
   }
 
   /// Rejection alone is weak evidence, since the policy test below cannot
@@ -410,7 +410,7 @@ mod tests {
   /// to a single point so that distinction is made here.
   #[rstest]
   fn off_subgroup_g2_fixtures_are_one_point() {
-    let chia = BlsSignature::<BlsScChia>::from_bytes(&G2_OFF_SUBGROUP_CHIA).unwrap();
+    let chia = Bls12Signature::<BlsScChia>::from_bytes(&G2_OFF_SUBGROUP_CHIA).unwrap();
     let point = BlsScChia::sig_to_g2(&chia.0).unwrap();
 
     assert!(!point.in_subgroup(), "fixture is not off-subgroup");
@@ -425,7 +425,7 @@ mod tests {
   /// decodes and round-trips. IETF validates and refuses the same point in
   /// its own encoding.
   fn assert_off_subgroup_signature_policy<S: BlsScheme>(encoded: &[u8; 96], accepted: bool) {
-    match BlsSignature::<S>::from_bytes(encoded) {
+    match Bls12Signature::<S>::from_bytes(encoded) {
       Ok(sig) => {
         assert!(accepted, "off-subgroup signature accepted");
         assert_eq!(sig.to_bytes(), *encoded);
@@ -450,10 +450,10 @@ mod tests {
   #[rstest]
   fn serialization_formats_match_vectors() {
     for (sig_legacy, sig_ietf) in ser_pairs(SerType::Signature) {
-      let legacy = BlsSignature::<BlsScChia>::from_bytes(&arr_from_hex(&sig_legacy)).unwrap();
+      let legacy = Bls12Signature::<BlsScChia>::from_bytes(&arr_from_hex(&sig_legacy)).unwrap();
       assert_eq!(legacy.to_bytes().to_lower_hex_string(), sig_legacy);
 
-      let ietf = BlsSignature::<BlsScIetf>::from_bytes(&arr_from_hex(&sig_ietf)).unwrap();
+      let ietf = Bls12Signature::<BlsScIetf>::from_bytes(&arr_from_hex(&sig_ietf)).unwrap();
       assert_eq!(ietf.to_bytes().to_lower_hex_string(), sig_ietf);
 
       assert_ne!(sig_legacy, sig_ietf, "legacy and ietf should differ");
@@ -467,7 +467,7 @@ mod tests {
     let vecs: Vec<SignVec> = corpus.vectors("sign");
 
     for v in &vecs {
-      let sk = BlsSecretKey::<S>::from_bytes(&arr_from_hex(&v.sk)).unwrap();
+      let sk = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(&v.sk)).unwrap();
       let sig = sk.sign_digest(&arr_from_hex(&v.msg));
       assert_eq!(sig.to_bytes().to_lower_hex_string(), v.sig);
     }
@@ -486,7 +486,7 @@ mod tests {
     assert!(!vecs.is_empty(), "corpus section is empty");
 
     for v in &vecs {
-      let sk = BlsSecretKey::<S>::from_bytes(&arr_from_hex(&v.sk)).unwrap();
+      let sk = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(&v.sk)).unwrap();
       let msg = vec_from_hex(&v.msg);
       let sig = sk.sign_message(&msg);
       assert_eq!(sig.to_bytes().to_lower_hex_string(), v.sig);
@@ -504,7 +504,7 @@ mod tests {
   /// An IETF digest is an ordinary message, so both paths sign it alike.
   #[rstest]
   fn ietf_digest_signs_as_message() {
-    let sk = BlsSecretKey::<BlsScIetf>::from_ikm(&RSEED[1]).unwrap();
+    let sk = Bls12SecretKey::<BlsScIetf>::from_ikm(&RSEED[1]).unwrap();
     let sig = sk.sign_digest(&MSG_DEADBEEF);
     assert_eq!(sk.sign_message(&MSG_DEADBEEF), sig);
     assert!(sk.public_key().verify_message(&MSG_DEADBEEF, &sig).is_ok());
@@ -515,8 +515,8 @@ mod tests {
   /// scheme mix-up cannot go unnoticed.
   #[rstest]
   fn signatures_differ_across_schemes() {
-    let chia = BlsSecretKey::<BlsScChia>::from_ikm(&RSEED[0]).unwrap();
-    let ietf = BlsSecretKey::<BlsScIetf>::from_bytes(&chia.to_bytes()).unwrap();
+    let chia = Bls12SecretKey::<BlsScChia>::from_ikm(&RSEED[0]).unwrap();
+    let ietf = Bls12SecretKey::<BlsScIetf>::from_bytes(&chia.to_bytes()).unwrap();
     assert_ne!(
       chia.sign_digest(&MSG_DEADBEEF).to_bytes(),
       ietf.sign_digest(&MSG_DEADBEEF).to_bytes()
@@ -525,7 +525,7 @@ mod tests {
 
   /// Conversion re-encodes one point, so a round trip returns the original.
   fn assert_sig_scheme_conversion_round_trips<S: BlsScheme, T: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let sig = sk.sign_digest(&MSG_DEADBEEF);
     let there = sig.to_scheme::<T>().unwrap();
 
@@ -546,7 +546,7 @@ mod tests {
   /// hash nor the target's key.
   #[rstest]
   fn sig_scheme_conversion_does_not_move_the_augmentation() {
-    let sk = BlsSecretKey::<BlsScChia>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<BlsScChia>::from_ikm(&RSEED[0]).unwrap();
     let sig = sk.sign_digest(&MSG_DEADBEEF);
 
     let converted = sig.to_scheme::<BlsScIetf>().unwrap();
@@ -558,7 +558,7 @@ mod tests {
   /// being converted.
   #[rstest]
   fn sig_scheme_conversion_applies_target_rules() {
-    let off_subgroup = BlsSignature::<BlsScChia>::from_bytes(&G2_OFF_SUBGROUP_CHIA).unwrap();
+    let off_subgroup = Bls12Signature::<BlsScChia>::from_bytes(&G2_OFF_SUBGROUP_CHIA).unwrap();
 
     assert!(off_subgroup.to_scheme::<BlsScChia>().is_ok());
     assert!(off_subgroup.to_scheme::<BlsScIetf>().is_err());
@@ -572,18 +572,18 @@ mod tests {
       /// pinned per scheme.
       #[rstest]
       fn serde_roundtrip() {
-        let chia = BlsSecretKey::<BlsScChia>::from_ikm(&RSEED[0]).unwrap();
+        let chia = Bls12SecretKey::<BlsScChia>::from_ikm(&RSEED[0]).unwrap();
         assert_json_rt(&chia.sign_digest(&MSG_DEADBEEF));
-        let ietf = BlsSecretKey::<BlsScIetf>::from_ikm(&RSEED[0]).unwrap();
+        let ietf = Bls12SecretKey::<BlsScIetf>::from_ikm(&RSEED[0]).unwrap();
         assert_json_rt(&ietf.sign_digest(&MSG_DEADBEEF));
       }
 
       #[rstest]
       fn serde_emits_hex_string() {
-        let chia = BlsSecretKey::<BlsScChia>::from_ikm(&RSEED[0])
+        let chia = Bls12SecretKey::<BlsScChia>::from_ikm(&RSEED[0])
           .unwrap()
           .sign_digest(&MSG_DEADBEEF);
-        let ietf = BlsSecretKey::<BlsScIetf>::from_ikm(&RSEED[0])
+        let ietf = Bls12SecretKey::<BlsScIetf>::from_ikm(&RSEED[0])
           .unwrap()
           .sign_digest(&MSG_DEADBEEF);
 
@@ -594,14 +594,14 @@ mod tests {
   }
 
   fn assert_to_matches_from_bytes<S: BlsScheme>() {
-    let valid = BlsSecretKey::<S>::from_ikm(&RSEED[0])
+    let valid = Bls12SecretKey::<S>::from_ikm(&RSEED[0])
       .unwrap()
       .sign_digest(&MSG_DEADBEEF)
       .to_bytes();
     for encoded in [valid, G2_OFF_SUBGROUP_CHIA, G2_OFF_SUBGROUP_IETF, [0; 96]] {
       assert_eq!(
-        BlsSigBytes::from_bytes(encoded).to::<S>(),
-        BlsSignature::<S>::from_bytes(&encoded)
+        Bls12SigBytes::from_bytes(encoded).to::<S>(),
+        Bls12Signature::<S>::from_bytes(&encoded)
       );
     }
   }

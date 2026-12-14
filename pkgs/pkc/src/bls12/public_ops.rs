@@ -8,11 +8,11 @@
 
 use super::group::G1;
 #[cfg(feature = "codec")]
-use super::public_hash::BlsPkHash;
-use super::sig_basic::BlsSignature;
-use super::BlsPkBytes;
+use super::public_hash::Bls12PkHash;
+use super::sig_basic::Bls12Signature;
+use super::Bls12PkBytes;
 #[cfg(feature = "codec")]
-use super::BLS_PK_LEN;
+use super::BLS12_PK_LEN;
 use crate::bls::scheme_ops::BlsScheme;
 use crate::bls::BlsError;
 use crate::bls::{BlsScIetf, BlsSigId};
@@ -30,14 +30,14 @@ use core::hash::{Hash, Hasher};
 /// A BLS public key (48-byte compressed G1 point)
 #[cfg_attr(feature = "codec", derive(TypeId))]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(into = "BlsPkBytes", try_from = "BlsPkBytes",))]
+#[cfg_attr(feature = "serde", serde(into = "Bls12PkBytes", try_from = "Bls12PkBytes",))]
 #[cfg_attr(feature = "serde", serde(bound(serialize = "", deserialize = "")))]
-pub struct BlsPublicKey<S: BlsScheme>(pub(crate) S::InnerPk);
+pub struct Bls12PublicKey<S: BlsScheme>(pub(crate) S::InnerPk);
 
 #[cfg(feature = "codec")]
-dlgt_codec!(for[S: BlsScheme] BlsPublicKey<S> => BlsPkBytes, BlsPkHash, BlsError, BLS_PK_LEN);
+dlgt_codec!(for[S: BlsScheme] Bls12PublicKey<S> => Bls12PkBytes, Bls12PkHash, BlsError, BLS12_PK_LEN);
 
-impl<S: BlsScheme> BlsPublicKey<S> {
+impl<S: BlsScheme> Bls12PublicKey<S> {
   /// Deserialize from 48 bytes.
   ///
   /// # Errors
@@ -60,8 +60,8 @@ impl<S: BlsScheme> BlsPublicKey<S> {
   /// # Errors
   ///
   /// Returns `InvalidPublicKey` when the target scheme refuses the point.
-  pub fn to_scheme<T: BlsScheme>(&self) -> Result<BlsPublicKey<T>, BlsError> {
-    T::g1_to_pk(S::pk_to_g1(&self.0)?).map(BlsPublicKey::from_inner)
+  pub fn to_scheme<T: BlsScheme>(&self) -> Result<Bls12PublicKey<T>, BlsError> {
+    T::g1_to_pk(S::pk_to_g1(&self.0)?).map(Bls12PublicKey::from_inner)
   }
 
   /// Add `tweak * G` to the point.
@@ -108,7 +108,7 @@ impl<S: BlsScheme> BlsPublicKey<S> {
 
   /// Aggregate public keys under secure-verification weighting.
   ///
-  /// Keys are weighted in [`BlsSignature::secure_verify_aggregates_digest`],
+  /// Keys are weighted in [`Bls12Signature::secure_verify_aggregates_digest`],
   /// sorted by encoding, so the result is order-independent and a signature
   /// passing that check verifies plainly against this key.
   ///
@@ -126,17 +126,18 @@ impl<S: BlsScheme> BlsPublicKey<S> {
   /// # Errors
   ///
   /// Returns `VerifyFailed` when the pairing check does not hold.
-  pub fn verify_digest(&self, digest: &[u8; 32], sig: &BlsSignature<S>) -> Result<(), BlsError> {
+  pub fn verify_digest(&self, digest: &[u8; 32], sig: &Bls12Signature<S>) -> Result<(), BlsError> {
     S::verify(sig.as_inner(), S::digest_msg(digest), &self.0)
   }
 
   /// Verify `sig` over an arbitrary-length message, hashed as
-  /// [`BlsSecretKey::sign_message`](super::BlsSecretKey::sign_message) does.
+  /// [`Bls12SecretKey::sign_message`](super::Bls12SecretKey::sign_message)
+  /// does.
   ///
   /// # Errors
   ///
   /// Returns `VerifyFailed` when the pairing check does not hold.
-  pub fn verify_message(&self, msg: &[u8], sig: &BlsSignature<S>) -> Result<(), BlsError> {
+  pub fn verify_message(&self, msg: &[u8], sig: &Bls12Signature<S>) -> Result<(), BlsError> {
     S::verify(sig.as_inner(), S::plaintext_msg(msg), &self.0)
   }
 
@@ -145,55 +146,55 @@ impl<S: BlsScheme> BlsPublicKey<S> {
   }
 }
 
-impl BlsPublicKey<BlsScIetf> {
+impl Bls12PublicKey<BlsScIetf> {
   /// Verify `sig` under the domain separation tag selected by `scheme`.
   ///
   /// # Errors
   ///
   /// Returns `VerifyFailed` when the pairing check does not hold.
-  pub fn verify_with(&self, msg: &[u8], sig: &BlsSignature<BlsScIetf>, scheme: BlsSigId) -> Result<(), BlsError> {
+  pub fn verify_with(&self, msg: &[u8], sig: &Bls12Signature<BlsScIetf>, scheme: BlsSigId) -> Result<(), BlsError> {
     BlsScIetf::verify_with(sig.as_inner(), msg, &self.0, scheme)
   }
 }
 
-impl<S: BlsScheme> Clone for BlsPublicKey<S> {
+impl<S: BlsScheme> Clone for Bls12PublicKey<S> {
   fn clone(&self) -> Self {
     *self
   }
 }
 
-impl<S: BlsScheme> Copy for BlsPublicKey<S> {}
+impl<S: BlsScheme> Copy for Bls12PublicKey<S> {}
 
-impl<S: BlsScheme> Debug for BlsPublicKey<S> {
+impl<S: BlsScheme> Debug for Bls12PublicKey<S> {
   fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
     qtypestr(f, type_name::<Self>())?;
     write!(f, "({})", self.to_bytes().as_hex())
   }
 }
 
-impl<S: BlsScheme> Eq for BlsPublicKey<S> {}
+impl<S: BlsScheme> Eq for Bls12PublicKey<S> {}
 
-impl<S: BlsScheme> Hash for BlsPublicKey<S> {
+impl<S: BlsScheme> Hash for Bls12PublicKey<S> {
   fn hash<H: Hasher>(&self, state: &mut H) {
     self.to_bytes().hash(state);
   }
 }
 
-impl<S: BlsScheme> PartialEq for BlsPublicKey<S> {
+impl<S: BlsScheme> PartialEq for Bls12PublicKey<S> {
   fn eq(&self, other: &Self) -> bool {
     self.0 == other.0
   }
 }
 
-type_cvrt!(for[S: BlsScheme] From<BlsPublicKey<S>> for BlsPkBytes, |pk| {
+type_cvrt!(for[S: BlsScheme] From<Bls12PublicKey<S>> for Bls12PkBytes, |pk| {
   Self::from_bytes(pk.to_bytes())
 });
 
-type_cvrt!(for[S: BlsScheme] TryFrom<BlsPkBytes> for BlsPublicKey<S>, BlsError, |bytes| {
+type_cvrt!(for[S: BlsScheme] TryFrom<Bls12PkBytes> for Bls12PublicKey<S>, BlsError, |bytes| {
   Self::from_bytes(bytes.as_bytes())
 });
 
-impl BlsPkBytes {
+impl Bls12PkBytes {
   /// Validates the bytes as a public key under scheme `S`.
   ///
   /// # Errors
@@ -202,8 +203,8 @@ impl BlsPkBytes {
   /// That includes legacy encodings of an `x` with no point on the curve,
   /// which [`is_canonical`](Self::is_canonical) accepts; there is no point to
   /// return for them.
-  pub fn to<S: BlsScheme>(&self) -> Result<BlsPublicKey<S>, BlsError> {
-    BlsPublicKey::try_from(self)
+  pub fn to<S: BlsScheme>(&self) -> Result<Bls12PublicKey<S>, BlsError> {
+    Bls12PublicKey::try_from(self)
   }
 
   /// Whether `S` reads the bytes as a key that re-encodes to them, or under
@@ -215,11 +216,11 @@ impl BlsPkBytes {
   }
 }
 
-type_cvrt!(for[S: BlsScheme] TryFrom<BlsPublicKey<S>> for G1, BlsError, |pk| {
+type_cvrt!(for[S: BlsScheme] TryFrom<Bls12PublicKey<S>> for G1, BlsError, |pk| {
   S::pk_to_g1(&pk.0)
 });
 
-type_cvrt!(for[S: BlsScheme] TryFrom<G1> for BlsPublicKey<S>, BlsError, |point| {
+type_cvrt!(for[S: BlsScheme] TryFrom<G1> for Bls12PublicKey<S>, BlsError, |point| {
   S::g1_to_pk(*point).map(Self::from_inner)
 });
 
@@ -228,7 +229,7 @@ type_cvrt!(for[S: BlsScheme] TryFrom<G1> for BlsPublicKey<S>, BlsError, |point| 
 mod tests {
   use super::*;
   use crate::bls::{BlsScChia, BlsScIetf};
-  use crate::bls12::{BlsSecretKey, BlsSignature};
+  use crate::bls12::{Bls12SecretKey, Bls12Signature};
   use crate::tests::bls12::{
     chia_pk_off_curve, ietf_g1_encoding, read_vectors, ser_pairs, Curve, ReadOutcome, SerType, G1_OFF_SUBGROUP_CHIA,
     G1_OFF_SUBGROUP_IETF, G1_X_EQ_PRIME_CHIA, G1_X_GE_PRIME_CHIA, G1_X_MAX_CHIA, MSG_8BADFOOD, RSEED,
@@ -265,8 +266,8 @@ mod tests {
     let vecs: Vec<DhVec> = corpus.vectors("dh");
 
     for v in &vecs {
-      let sk = BlsSecretKey::<S>::from_bytes(&arr_from_hex(&v.sk)).unwrap();
-      let peer = BlsPublicKey::<S>::from_bytes(&arr_from_hex(&v.peer_pk)).unwrap();
+      let sk = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(&v.sk)).unwrap();
+      let peer = Bls12PublicKey::<S>::from_bytes(&arr_from_hex(&v.peer_pk)).unwrap();
       let shared = sk.dh_exchange(&peer).unwrap();
       assert_eq!(shared.as_bytes().to_lower_hex_string(), v.shared);
     }
@@ -280,8 +281,8 @@ mod tests {
   }
 
   fn assert_dh_roundtrip<S: BlsScheme>() {
-    let sk_a = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
-    let sk_b = BlsSecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
+    let sk_a = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk_b = Bls12SecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
 
     let shared_ab = sk_a.dh_exchange(&sk_b.public_key()).unwrap();
     let shared_ba = sk_b.dh_exchange(&sk_a.public_key()).unwrap();
@@ -298,9 +299,9 @@ mod tests {
   /// In the Chia scheme, DH weighs whatever the decoder passed, which leaks
   /// the scalar mod the cofactor's small factors. IETF rejects this.
   fn assert_off_subgroup_peer_policy<S: BlsScheme>(encoded: &[u8; 48], reaches_dh: bool) {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
 
-    match BlsPublicKey::<S>::from_bytes(encoded) {
+    match Bls12PublicKey::<S>::from_bytes(encoded) {
       Ok(peer) => {
         assert!(reaches_dh, "decoder admitted an off-subgroup key");
         assert!(!S::pk_to_g1(&peer.0).unwrap().in_subgroup());
@@ -324,7 +325,7 @@ mod tests {
   /// Conversion re-encodes one point, so a round trip returns the original and
   /// the same-scheme case is a copy.
   fn assert_scheme_conversion_round_trips<S: BlsScheme, T: BlsScheme>() {
-    let pk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap().public_key();
+    let pk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap().public_key();
     let there = pk.to_scheme::<T>().unwrap();
 
     assert_eq!(there.to_scheme::<S>().unwrap().to_bytes(), pk.to_bytes());
@@ -344,7 +345,7 @@ mod tests {
   /// it at the decoder.
   #[rstest]
   fn scheme_conversion_applies_target_rules() {
-    let off_subgroup = BlsPublicKey::<BlsScChia>::from_bytes(&G1_OFF_SUBGROUP_CHIA).unwrap();
+    let off_subgroup = Bls12PublicKey::<BlsScChia>::from_bytes(&G1_OFF_SUBGROUP_CHIA).unwrap();
 
     assert!(off_subgroup.to_scheme::<BlsScChia>().is_ok());
     assert!(off_subgroup.to_scheme::<BlsScIetf>().is_err());
@@ -355,7 +356,7 @@ mod tests {
   /// to a single point so that distinction is made here.
   #[rstest]
   fn off_subgroup_g1_fixtures_are_one_point() {
-    let chia = BlsPublicKey::<BlsScChia>::from_bytes(&G1_OFF_SUBGROUP_CHIA).unwrap();
+    let chia = Bls12PublicKey::<BlsScChia>::from_bytes(&G1_OFF_SUBGROUP_CHIA).unwrap();
     let point = BlsScChia::pk_to_g1(&chia.0).unwrap();
 
     assert!(!point.in_subgroup(), "fixture is not off-subgroup");
@@ -367,9 +368,9 @@ mod tests {
   }
 
   fn assert_pk_roundtrip<S: BlsScheme>() {
-    let pk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap().public_key();
+    let pk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap().public_key();
     let bytes = pk.to_bytes();
-    assert_eq!(BlsPublicKey::<S>::from_bytes(&bytes).unwrap().to_bytes(), bytes);
+    assert_eq!(Bls12PublicKey::<S>::from_bytes(&bytes).unwrap().to_bytes(), bytes);
   }
 
   #[rstest]
@@ -385,8 +386,8 @@ mod tests {
   fn assert_identity_public_key_rejected<S: BlsScheme>() {
     let mut infinity = [0u8; 48];
     infinity[0] = 0xc0;
-    assert!(BlsPublicKey::<S>::from_bytes(&infinity).is_err());
-    assert!(BlsPublicKey::<S>::from_bytes(&[0u8; 48]).is_err());
+    assert!(Bls12PublicKey::<S>::from_bytes(&infinity).is_err());
+    assert!(Bls12PublicKey::<S>::from_bytes(&[0u8; 48]).is_err());
   }
 
   #[rstest]
@@ -400,7 +401,7 @@ mod tests {
   /// and round-trips; refusing it would diverge on a value Chia encodings
   /// already carry. IETF validates and refuses it.
   fn assert_off_subgroup_public_key_policy<S: BlsScheme>(encoded: &[u8; 48], accepted: bool) {
-    match BlsPublicKey::<S>::from_bytes(encoded) {
+    match Bls12PublicKey::<S>::from_bytes(encoded) {
       Ok(pk) => {
         assert!(accepted, "off-subgroup key accepted");
         assert_eq!(pk.to_bytes(), *encoded);
@@ -433,7 +434,7 @@ mod tests {
   /// Each case was measured, not assumed: `p`, `p + 4` and an all-ones `x`
   /// decode under Chia and are refused under IETF.
   fn assert_out_of_range_coordinate_rejected<S: BlsScheme>(encoded: [u8; 48]) {
-    assert!(BlsPublicKey::<S>::from_bytes(&encoded).is_err());
+    assert!(Bls12PublicKey::<S>::from_bytes(&encoded).is_err());
   }
 
   #[rstest]
@@ -451,14 +452,14 @@ mod tests {
   /// round-trips back to its canonical form.
   #[rstest]
   fn chia_masks_stray_public_key_bits() {
-    let clean = BlsSecretKey::<BlsScChia>::from_ikm(&RSEED[0])
+    let clean = Bls12SecretKey::<BlsScChia>::from_ikm(&RSEED[0])
       .unwrap()
       .public_key()
       .to_bytes();
 
     let mut mutated = clean;
     mutated[0] |= 0x20;
-    let decoded = BlsPublicKey::<BlsScChia>::from_bytes(&mutated).unwrap();
+    let decoded = Bls12PublicKey::<BlsScChia>::from_bytes(&mutated).unwrap();
     assert_eq!(decoded.to_bytes(), clean);
   }
 
@@ -472,12 +473,15 @@ mod tests {
     // Clear the sign bit so bit 6 is the only stray bit under test.
     let mut clean: [u8; 48] = arr_from_hex(&pk_legacy);
     clean[0] &= 0x1f;
-    assert_eq!(BlsPublicKey::<BlsScChia>::from_bytes(&clean).unwrap().to_bytes(), clean);
+    assert_eq!(
+      Bls12PublicKey::<BlsScChia>::from_bytes(&clean).unwrap().to_bytes(),
+      clean
+    );
 
     let mut stray = clean;
     stray[0] |= 0x40;
     assert_eq!(
-      BlsPublicKey::<BlsScChia>::from_bytes(&stray).unwrap().to_bytes(),
+      Bls12PublicKey::<BlsScChia>::from_bytes(&stray).unwrap().to_bytes(),
       clean,
       "bit 6 alone must be masked, not read as a flag"
     );
@@ -485,19 +489,22 @@ mod tests {
     let mut marker = clean;
     marker[0] |= 0xc0;
     assert!(
-      BlsPublicKey::<BlsScChia>::from_bytes(&marker).is_err(),
+      Bls12PublicKey::<BlsScChia>::from_bytes(&marker).is_err(),
       "bits 6 and 7 together mark infinity, which the decoder rejects"
     );
   }
 
   fn assert_pk_bytes_canonical<S: BlsScheme>() {
-    let clean = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap().public_key().to_bytes();
-    assert!(BlsPkBytes::from_bytes(clean).is_canonical::<S>());
-    assert!(BlsPkBytes::from_bytes([0u8; 48]).is_canonical::<S>());
+    let clean = Bls12SecretKey::<S>::from_ikm(&RSEED[0])
+      .unwrap()
+      .public_key()
+      .to_bytes();
+    assert!(Bls12PkBytes::from_bytes(clean).is_canonical::<S>());
+    assert!(Bls12PkBytes::from_bytes([0u8; 48]).is_canonical::<S>());
 
     let mut infinity = [0u8; 48];
     infinity[0] = 0xc0;
-    assert!(!BlsPkBytes::from_bytes(infinity).is_canonical::<S>());
+    assert!(!Bls12PkBytes::from_bytes(infinity).is_canonical::<S>());
   }
 
   #[rstest]
@@ -513,7 +520,7 @@ mod tests {
   #[case::bit_five(0x20)]
   #[case::bit_six(0x40)]
   fn chia_pk_bytes_with_stray_bits_are_not_canonical(#[case] stray: u8) {
-    let clean = BlsSecretKey::<BlsScChia>::from_ikm(&RSEED[0])
+    let clean = Bls12SecretKey::<BlsScChia>::from_ikm(&RSEED[0])
       .unwrap()
       .public_key()
       .to_bytes();
@@ -522,12 +529,12 @@ mod tests {
     let mut mutated = clean;
     mutated[0] |= stray;
 
-    assert!(BlsPublicKey::<BlsScChia>::from_bytes(&mutated).is_ok());
-    assert!(!BlsPkBytes::from_bytes(mutated).is_canonical::<BlsScChia>());
+    assert!(Bls12PublicKey::<BlsScChia>::from_bytes(&mutated).is_ok());
+    assert!(!Bls12PkBytes::from_bytes(mutated).is_canonical::<BlsScChia>());
   }
 
   fn assert_pk_bytes_not_canonical<S: BlsScheme>(encoded: [u8; 48]) {
-    assert!(!BlsPkBytes::from_bytes(encoded).is_canonical::<S>());
+    assert!(!Bls12PkBytes::from_bytes(encoded).is_canonical::<S>());
   }
 
   #[rstest]
@@ -546,9 +553,9 @@ mod tests {
     let mut encoded = [0u8; 48];
     encoded[0] = 0x80;
 
-    let pk = BlsPublicKey::<BlsScChia>::from_bytes(&encoded).unwrap();
+    let pk = Bls12PublicKey::<BlsScChia>::from_bytes(&encoded).unwrap();
     assert_eq!(pk.to_bytes(), encoded);
-    assert!(BlsPkBytes::from_bytes(encoded).is_canonical::<BlsScChia>());
+    assert!(Bls12PkBytes::from_bytes(encoded).is_canonical::<BlsScChia>());
   }
 
   /// With `x = 0` and the sign bit clear, stray bits 5-6 mask down to the null
@@ -561,7 +568,7 @@ mod tests {
     let mut encoded = [0u8; 48];
     encoded[0] = byte0;
 
-    let bytes = BlsPkBytes::from_bytes(encoded);
+    let bytes = Bls12PkBytes::from_bytes(encoded);
     assert!(bytes.to::<BlsScChia>().is_err());
     assert!(!bytes.is_canonical::<BlsScChia>());
   }
@@ -576,7 +583,7 @@ mod tests {
     encoded[47] -= 1;
     assert!(chia_pk_off_curve(&encoded));
 
-    let bytes = BlsPkBytes::from_bytes(encoded);
+    let bytes = Bls12PkBytes::from_bytes(encoded);
     assert!(bytes.is_canonical::<BlsScChia>());
     assert!(bytes.to::<BlsScChia>().is_err());
   }
@@ -589,7 +596,7 @@ mod tests {
   fn assert_pk_reads<S: BlsScheme>(legacy: bool) {
     for v in read_vectors(SerType::PublicKey) {
       let label = format!("{} {}", v.class, v.input);
-      let bytes = BlsPkBytes::from_bytes(arr_from_hex(&v.input));
+      let bytes = Bls12PkBytes::from_bytes(arr_from_hex(&v.input));
       let outcome = v.outcome(legacy);
 
       assert_eq!(v.curve.is_some(), v.outcome(true) == ReadOutcome::Valid, "{label}");
@@ -623,10 +630,10 @@ mod tests {
   #[rstest]
   fn serialization_formats_match_vectors() {
     for (pk_legacy, pk_ietf) in ser_pairs(SerType::PublicKey) {
-      let legacy = BlsPublicKey::<BlsScChia>::from_bytes(&arr_from_hex(&pk_legacy)).unwrap();
+      let legacy = Bls12PublicKey::<BlsScChia>::from_bytes(&arr_from_hex(&pk_legacy)).unwrap();
       assert_eq!(legacy.to_bytes().to_lower_hex_string(), pk_legacy);
 
-      let ietf = BlsPublicKey::<BlsScIetf>::from_bytes(&arr_from_hex(&pk_ietf)).unwrap();
+      let ietf = Bls12PublicKey::<BlsScIetf>::from_bytes(&arr_from_hex(&pk_ietf)).unwrap();
       assert_eq!(ietf.to_bytes().to_lower_hex_string(), pk_ietf);
 
       assert_ne!(pk_legacy, pk_ietf, "legacy and ietf should differ");
@@ -638,13 +645,13 @@ mod tests {
     let vecs: Vec<AggPkVec> = corpus.vectors("pk");
 
     for v in &vecs {
-      let pks: Vec<BlsPublicKey<S>> = v
+      let pks: Vec<Bls12PublicKey<S>> = v
         .pks
         .iter()
-        .map(|pk| BlsPublicKey::<S>::from_bytes(&arr_from_hex(pk)).unwrap())
+        .map(|pk| Bls12PublicKey::<S>::from_bytes(&arr_from_hex(pk)).unwrap())
         .collect();
-      let refs: Vec<&BlsPublicKey<S>> = pks.iter().collect();
-      let agg = BlsPublicKey::<S>::aggregate(&refs).unwrap();
+      let refs: Vec<&Bls12PublicKey<S>> = pks.iter().collect();
+      let agg = Bls12PublicKey::<S>::aggregate(&refs).unwrap();
       assert_eq!(agg.to_bytes().to_lower_hex_string(), v.agg_pk);
     }
   }
@@ -662,15 +669,15 @@ mod tests {
     assert!(!vecs.is_empty(), "corpus section is empty");
 
     for v in &vecs {
-      let pks: Vec<BlsPublicKey<S>> = v
+      let pks: Vec<Bls12PublicKey<S>> = v
         .pks
         .iter()
-        .map(|pk| BlsPublicKey::<S>::from_bytes(&arr_from_hex(pk)).unwrap())
+        .map(|pk| Bls12PublicKey::<S>::from_bytes(&arr_from_hex(pk)).unwrap())
         .collect();
-      let refs: Vec<&BlsPublicKey<S>> = pks.iter().collect();
-      let agg_pk = BlsPublicKey::<S>::secure_aggregate(&refs).unwrap();
+      let refs: Vec<&Bls12PublicKey<S>> = pks.iter().collect();
+      let agg_pk = Bls12PublicKey::<S>::secure_aggregate(&refs).unwrap();
 
-      let sig = BlsSignature::<S>::from_bytes(&arr_from_hex(&v.agg_sig_secure)).unwrap();
+      let sig = Bls12Signature::<S>::from_bytes(&arr_from_hex(&v.agg_sig_secure)).unwrap();
       let msg: [u8; 32] = arr_from_hex(&v.msg);
       assert!(agg_pk.verify_digest(&msg, &sig).is_ok());
       assert!(sig.secure_verify_aggregates_digest(&msg, &refs).is_ok());
@@ -688,16 +695,16 @@ mod tests {
   /// the order it arrives in does not. A plain sum would ignore the weights
   /// and land somewhere else entirely.
   fn assert_secure_aggregate_follows_the_set<S: BlsScheme>() {
-    let pks: Vec<BlsPublicKey<S>> = [&RSEED[0], &RSEED[1], &RSEED[2]]
+    let pks: Vec<Bls12PublicKey<S>> = [&RSEED[0], &RSEED[1], &RSEED[2]]
       .iter()
-      .map(|ikm| BlsSecretKey::<S>::from_ikm(*ikm).unwrap().public_key())
+      .map(|ikm| Bls12SecretKey::<S>::from_ikm(*ikm).unwrap().public_key())
       .collect();
 
-    let straight = BlsPublicKey::<S>::secure_aggregate(&[&pks[0], &pks[1], &pks[2]]).unwrap();
-    let rotated = BlsPublicKey::<S>::secure_aggregate(&[&pks[2], &pks[0], &pks[1]]).unwrap();
+    let straight = Bls12PublicKey::<S>::secure_aggregate(&[&pks[0], &pks[1], &pks[2]]).unwrap();
+    let rotated = Bls12PublicKey::<S>::secure_aggregate(&[&pks[2], &pks[0], &pks[1]]).unwrap();
     assert_eq!(straight, rotated);
 
-    let plain = BlsPublicKey::<S>::aggregate(&[&pks[0], &pks[1], &pks[2]]).unwrap();
+    let plain = Bls12PublicKey::<S>::aggregate(&[&pks[0], &pks[1], &pks[2]]).unwrap();
     assert_ne!(straight, plain, "the weights left no mark on the sum");
   }
 
@@ -712,19 +719,19 @@ mod tests {
   /// key; nothing is left to weight for an empty set, which is refused as it
   /// is elsewhere.
   fn assert_secure_aggregate_edges<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let pk = sk.public_key();
 
-    let alone = BlsPublicKey::<S>::secure_aggregate(&[&pk]).unwrap();
+    let alone = Bls12PublicKey::<S>::secure_aggregate(&[&pk]).unwrap();
     assert_ne!(alone, pk, "a single key went through unweighted");
 
     let sig = sk.sign_digest(&MSG_8BADFOOD);
-    let weighted = BlsSignature::<S>::secure_aggregate(&[&sig], &[&pk]).unwrap();
+    let weighted = Bls12Signature::<S>::secure_aggregate(&[&sig], &[&pk]).unwrap();
     assert!(alone.verify_digest(&MSG_8BADFOOD, &weighted).is_ok());
 
-    let none: [&BlsPublicKey<S>; 0] = [];
+    let none: [&Bls12PublicKey<S>; 0] = [];
     assert_eq!(
-      BlsPublicKey::<S>::secure_aggregate(&none),
+      Bls12PublicKey::<S>::secure_aggregate(&none),
       Err(BlsError::EmptyAggregation)
     );
   }
@@ -745,8 +752,8 @@ mod tests {
       fn serde_emits_hex_string() {
         let (pk_legacy, pk_ietf) = ser_pairs(SerType::PublicKey).swap_remove(0);
 
-        let chia = BlsPublicKey::<BlsScChia>::from_bytes(&arr_from_hex(&pk_legacy)).unwrap();
-        let ietf = BlsPublicKey::<BlsScIetf>::from_bytes(&arr_from_hex(&pk_ietf)).unwrap();
+        let chia = Bls12PublicKey::<BlsScChia>::from_bytes(&arr_from_hex(&pk_legacy)).unwrap();
+        let ietf = Bls12PublicKey::<BlsScIetf>::from_bytes(&arr_from_hex(&pk_ietf)).unwrap();
         assert_eq!(to_json(&chia), format!("\"{pk_legacy}\""));
         assert_eq!(to_json(&ietf), format!("\"{pk_ietf}\""));
       }
@@ -755,14 +762,14 @@ mod tests {
       fn serde_roundtrip() {
         let (pk_legacy, pk_ietf) = ser_pairs(SerType::PublicKey).swap_remove(0);
 
-        assert_json_rt(&BlsPublicKey::<BlsScChia>::from_bytes(&arr_from_hex(&pk_legacy)).unwrap());
-        assert_json_rt(&BlsPublicKey::<BlsScIetf>::from_bytes(&arr_from_hex(&pk_ietf)).unwrap());
+        assert_json_rt(&Bls12PublicKey::<BlsScChia>::from_bytes(&arr_from_hex(&pk_legacy)).unwrap());
+        assert_json_rt(&Bls12PublicKey::<BlsScIetf>::from_bytes(&arr_from_hex(&pk_ietf)).unwrap());
       }
 
       #[rstest]
       fn serde_carries_bytes_as_data() {
         let (pk_legacy, _) = ser_pairs(SerType::PublicKey).swap_remove(0);
-        let pk = BlsPublicKey::<BlsScChia>::from_bytes(&arr_from_hex(&pk_legacy)).unwrap();
+        let pk = Bls12PublicKey::<BlsScChia>::from_bytes(&arr_from_hex(&pk_legacy)).unwrap();
         let hash = Hashable::hash(&pk);
 
         // The hash renders reversed, but a binary format carries storage order.

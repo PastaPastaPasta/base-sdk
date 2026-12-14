@@ -79,10 +79,10 @@ pub(super) const DELTA: Fr = Fr::from_limbs([
 ///
 /// `x = -(2^63 + 2^62 + 2^60 + 2^57 + 2^48 + 2^16)`, so callers multiply by
 /// the magnitude and negate.
-pub(super) const BLS_X_LE: [u8; 8] = hex!("00000100000001d2");
+pub(super) const BLS12_X_LE: [u8; 8] = hex!("00000100000001d2");
 
-/// Bit width of [`BLS_X_LE`].
-pub(super) const BLS_X_BITS: usize = 64;
+/// Bit width of [`BLS12_X_LE`].
+pub(super) const BLS12_X_BITS: usize = 64;
 
 /// `sqrt(-3) mod p`, for the Shallue-van de Woestijne map.
 pub(super) const S3: [u8; 48] =
@@ -129,8 +129,8 @@ mod tests {
   /// magnitude the cofactor routine multiplies by.
   #[rstest]
   fn bls_x_is_the_curve_parameter() {
-    assert_eq!(u64::from_le_bytes(BLS_X_LE), 0xd201_0000_0001_0000);
-    assert_eq!(BLS_X_BITS, u64::BITS as usize);
+    assert_eq!(u64::from_le_bytes(BLS12_X_LE), 0xd201_0000_0001_0000);
+    assert_eq!(BLS12_X_BITS, u64::BITS as usize);
   }
 
   /// Stated as `2 * HALF_P + 1 == p` by way of `-1`, the largest element, since

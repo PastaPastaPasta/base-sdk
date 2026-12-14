@@ -6,16 +6,16 @@
 
 //! Scheme-generic BLS secret key.
 
-use super::public_ops::BlsPublicKey;
+use super::public_ops::Bls12PublicKey;
 use super::scalar::Fr;
-use super::sig_basic::BlsSignature;
-use super::BlsSkBytes;
+use super::sig_basic::Bls12Signature;
+use super::Bls12SkBytes;
 #[cfg(feature = "codec")]
-use super::BLS_SK_LEN;
+use super::BLS12_SK_LEN;
 use crate::bls::scheme_ops::BlsScheme;
 use crate::bls::BlsError;
 use crate::bls::{BlsScIetf, BlsSigId};
-use crate::dh::BlsShared;
+use crate::dh::Bls12Shared;
 use crate::prelude::*;
 
 #[cfg(feature = "codec")]
@@ -32,12 +32,12 @@ use core::fmt::{Debug, Formatter, Result as FmtResult};
 
 /// A BLS secret key (32-byte scalar).
 #[cfg_attr(feature = "codec", derive(TypeId))]
-pub struct BlsSecretKey<S: BlsScheme>(pub(crate) S::InnerSk);
+pub struct Bls12SecretKey<S: BlsScheme>(pub(crate) S::InnerSk);
 
 #[cfg(feature = "codec")]
-dlgt_scodec!(for[S: BlsScheme] BlsSecretKey<S> => BlsSkBytes, Hash256, BlsError, BLS_SK_LEN);
+dlgt_scodec!(for[S: BlsScheme] Bls12SecretKey<S> => Bls12SkBytes, Hash256, BlsError, BLS12_SK_LEN);
 
-impl<S: BlsScheme> BlsSecretKey<S> {
+impl<S: BlsScheme> Bls12SecretKey<S> {
   /// Derive a secret key from input keying material (>= 32 bytes).
   ///
   /// # Errors
@@ -79,13 +79,13 @@ impl<S: BlsScheme> BlsSecretKey<S> {
   ///
   /// A secret key is a scalar, so a retag re-encodes nothing; only the public
   /// key it derives changes encoding rather than value. The secret-side
-  /// companion to [`BlsPublicKey::to_scheme`], for a holder typed to one arm.
+  /// companion to [`Bls12PublicKey::to_scheme`], for a holder typed to one arm.
   ///
   /// # Errors
   ///
   /// Returns `InvalidSecretKey` when the target scheme refuses the scalar.
-  pub fn to_scheme<T: BlsScheme>(&self) -> Result<BlsSecretKey<T>, BlsError> {
-    BlsSecretKey::<T>::from_bytes(&self.to_bytes())
+  pub fn to_scheme<T: BlsScheme>(&self) -> Result<Bls12SecretKey<T>, BlsError> {
+    Bls12SecretKey::<T>::from_bytes(&self.to_bytes())
   }
 
   /// Add `tweak` to the secret scalar, modulo the group order.
@@ -121,18 +121,18 @@ impl<S: BlsScheme> BlsSecretKey<S> {
   }
 
   /// Derive the corresponding public key.
-  pub fn public_key(&self) -> BlsPublicKey<S> {
-    BlsPublicKey(S::derive_pk(&self.0))
+  pub fn public_key(&self) -> Bls12PublicKey<S> {
+    Bls12PublicKey(S::derive_pk(&self.0))
   }
 
   /// Whether `pubkey` is this key's public counterpart.
-  pub fn verify_pubkey(&self, pubkey: &BlsPublicKey<S>) -> bool {
+  pub fn verify_pubkey(&self, pubkey: &Bls12PublicKey<S>) -> bool {
     self.public_key() == *pubkey
   }
 
   /// Sign a 32-byte hashed message.
-  pub fn sign_digest(&self, digest: &[u8; 32]) -> BlsSignature<S> {
-    BlsSignature::from_inner(S::sign(&self.0, S::digest_msg(digest)))
+  pub fn sign_digest(&self, digest: &[u8; 32]) -> Bls12Signature<S> {
+    Bls12Signature::from_inner(S::sign(&self.0, S::digest_msg(digest)))
   }
 
   /// Sign an arbitrary-length message.
@@ -140,8 +140,8 @@ impl<S: BlsScheme> BlsSecretKey<S> {
   /// The legacy scheme signs the SHA-256 digest of `msg`, which equals
   /// [`Self::sign_digest`] over that digest. The IETF scheme hashes `msg` to
   /// the curve directly.
-  pub fn sign_message(&self, msg: &[u8]) -> BlsSignature<S> {
-    BlsSignature::from_inner(S::sign(&self.0, S::plaintext_msg(msg)))
+  pub fn sign_message(&self, msg: &[u8]) -> Bls12Signature<S> {
+    Bls12Signature::from_inner(S::sign(&self.0, S::plaintext_msg(msg)))
   }
 
   /// Compute a DH shared key: `self * peer_pk`.
@@ -150,7 +150,7 @@ impl<S: BlsScheme> BlsSecretKey<S> {
   ///
   /// Returns `InvalidPublicKey` when the peer key or the product point
   /// is invalid.
-  pub fn dh_exchange(&self, peer_pk: &BlsPublicKey<S>) -> Result<BlsShared, BlsError> {
+  pub fn dh_exchange(&self, peer_pk: &Bls12PublicKey<S>) -> Result<Bls12Shared, BlsError> {
     S::dh_bytes(&self.0, &peer_pk.0)
   }
 
@@ -170,65 +170,65 @@ impl<S: BlsScheme> BlsSecretKey<S> {
   }
 }
 
-impl BlsSecretKey<BlsScIetf> {
+impl Bls12SecretKey<BlsScIetf> {
   /// Sign under the domain separation tag selected by `scheme`.
-  pub fn sign_with(&self, msg: &[u8], scheme: BlsSigId) -> BlsSignature<BlsScIetf> {
-    BlsSignature::from_inner(BlsScIetf::sign_with(&self.0, msg, scheme))
+  pub fn sign_with(&self, msg: &[u8], scheme: BlsSigId) -> Bls12Signature<BlsScIetf> {
+    Bls12Signature::from_inner(BlsScIetf::sign_with(&self.0, msg, scheme))
   }
 }
 
-impl<S: BlsScheme> Clone for BlsSecretKey<S> {
+impl<S: BlsScheme> Clone for Bls12SecretKey<S> {
   fn clone(&self) -> Self {
     Self(self.0.clone())
   }
 }
 
-impl<S: BlsScheme> Drop for BlsSecretKey<S> {
+impl<S: BlsScheme> Drop for Bls12SecretKey<S> {
   fn drop(&mut self) {
     self.zeroize();
   }
 }
 
-impl<S: BlsScheme> Debug for BlsSecretKey<S> {
+impl<S: BlsScheme> Debug for Bls12SecretKey<S> {
   fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
     qtypestr(f, core::any::type_name::<Self>())?;
     f.write_str("(..)")
   }
 }
 
-impl<S: BlsScheme> Eq for BlsSecretKey<S> {}
+impl<S: BlsScheme> Eq for Bls12SecretKey<S> {}
 
-impl<S: BlsScheme> PartialEq for BlsSecretKey<S> {
+impl<S: BlsScheme> PartialEq for Bls12SecretKey<S> {
   fn eq(&self, other: &Self) -> bool {
     use subtle::ConstantTimeEq;
     (*self.to_bytes()).ct_eq(&*other.to_bytes()).into()
   }
 }
 
-impl<S: BlsScheme> Zeroize for BlsSecretKey<S> {
+impl<S: BlsScheme> Zeroize for Bls12SecretKey<S> {
   fn zeroize(&mut self) {
     S::zeroize_sk(&mut self.0);
   }
 }
 
-impl<S: BlsScheme> ZeroizeOnDrop for BlsSecretKey<S> {}
+impl<S: BlsScheme> ZeroizeOnDrop for Bls12SecretKey<S> {}
 
-type_cvrt!(for[S: BlsScheme] From<BlsSecretKey<S>> for BlsSkBytes, |sk| {
+type_cvrt!(for[S: BlsScheme] From<Bls12SecretKey<S>> for Bls12SkBytes, |sk| {
   Self::from_bytes(*sk.to_bytes())
 });
 
-type_cvrt!(for[S: BlsScheme] TryFrom<BlsSkBytes> for BlsSecretKey<S>, BlsError, |bytes| {
+type_cvrt!(for[S: BlsScheme] TryFrom<Bls12SkBytes> for Bls12SecretKey<S>, BlsError, |bytes| {
   Self::from_bytes(bytes.as_bytes())
 });
 
-impl BlsSkBytes {
+impl Bls12SkBytes {
   /// Validates the bytes as a secret key under scheme `S`.
   ///
   /// # Errors
   ///
   /// Returns `InvalidSecretKey` when the bytes are not a valid scalar.
-  pub fn to<S: BlsScheme>(&self) -> Result<BlsSecretKey<S>, BlsError> {
-    BlsSecretKey::try_from(self)
+  pub fn to<S: BlsScheme>(&self) -> Result<Bls12SecretKey<S>, BlsError> {
+    Bls12SecretKey::try_from(self)
   }
 
   /// Whether `S` decodes the bytes to a secret key that re-encodes to them.
@@ -239,11 +239,11 @@ impl BlsSkBytes {
   }
 }
 
-type_cvrt!(for[S: BlsScheme] TryFrom<BlsSecretKey<S>> for Zeroizing<Fr>, BlsError, |sk| {
+type_cvrt!(for[S: BlsScheme] TryFrom<Bls12SecretKey<S>> for Zeroizing<Fr>, BlsError, |sk| {
   Fr::from_bendian_reduce(&sk.to_bytes()).map(Zeroizing::new)
 });
 
-type_cvrt!(for[S: BlsScheme] TryFrom<Fr> for BlsSecretKey<S>, BlsError, |scalar| {
+type_cvrt!(for[S: BlsScheme] TryFrom<Fr> for Bls12SecretKey<S>, BlsError, |scalar| {
   Self::from_bytes(&scalar.to_bendian())
 });
 
@@ -276,7 +276,7 @@ mod tests {
   type CanonicalFn = fn([u8; 32], bool);
 
   fn assert_sk_bytes_canonical<S: BlsScheme>(bytes: [u8; 32], canonical: bool) {
-    assert_eq!(BlsSkBytes::from_bytes(bytes).is_canonical::<S>(), canonical);
+    assert_eq!(Bls12SkBytes::from_bytes(bytes).is_canonical::<S>(), canonical);
   }
 
   #[rstest]
@@ -297,22 +297,22 @@ mod tests {
   /// Bytes from every constructor parse back to the key they came from, which
   /// lets `is_canonical` skip a re-encoding comparison.
   fn assert_constructed_sk_is_canonical<S: BlsScheme>() {
-    let base = BlsSecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
-    let other = BlsSecretKey::<S>::from_ikm(&RSEED[2]).unwrap();
+    let base = Bls12SecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
+    let other = Bls12SecretKey::<S>::from_ikm(&RSEED[2]).unwrap();
     let tweak = small_scalar(7);
     let keys = [
-      BlsSecretKey::<S>::try_from(Fr::from_bendian_reduce(&order_plus(1)).unwrap()).unwrap(),
-      BlsSecretKey::<S>::try_from(Fr::from_bendian_reduce(&[0xFF; 32]).unwrap()).unwrap(),
-      BlsSecretKey::<S>::from_bytes(&order_plus(-1)).unwrap(),
+      Bls12SecretKey::<S>::try_from(Fr::from_bendian_reduce(&order_plus(1)).unwrap()).unwrap(),
+      Bls12SecretKey::<S>::try_from(Fr::from_bendian_reduce(&[0xFF; 32]).unwrap()).unwrap(),
+      Bls12SecretKey::<S>::from_bytes(&order_plus(-1)).unwrap(),
       base.add_tweak(&tweak).unwrap(),
       base.mul_tweak(&tweak).unwrap(),
       base.negate().unwrap(),
-      BlsSecretKey::aggregate(&[&base, &other]).unwrap(),
+      Bls12SecretKey::aggregate(&[&base, &other]).unwrap(),
       base.to_scheme::<BlsScIetf>().unwrap().to_scheme::<S>().unwrap(),
       base,
     ];
     for sk in keys {
-      let bytes = BlsSkBytes::from(sk.clone());
+      let bytes = Bls12SkBytes::from(sk.clone());
       assert!(bytes.is_canonical::<S>());
       assert_eq!(*bytes.to::<S>().unwrap().to_bytes(), *sk.to_bytes());
     }
@@ -333,7 +333,7 @@ mod tests {
   }
 
   impl Tweak {
-    fn on_sk<S: BlsScheme>(self, sk: &BlsSecretKey<S>, tweak: &[u8; 32]) -> BlsSecretKey<S> {
+    fn on_sk<S: BlsScheme>(self, sk: &Bls12SecretKey<S>, tweak: &[u8; 32]) -> Bls12SecretKey<S> {
       match self {
         Tweak::Add => sk.add_tweak(tweak).unwrap(),
         Tweak::Mul => sk.mul_tweak(tweak).unwrap(),
@@ -341,7 +341,7 @@ mod tests {
       }
     }
 
-    fn on_pk<S: BlsScheme>(self, pk: &BlsPublicKey<S>, tweak: &[u8; 32]) -> BlsPublicKey<S> {
+    fn on_pk<S: BlsScheme>(self, pk: &Bls12PublicKey<S>, tweak: &[u8; 32]) -> Bls12PublicKey<S> {
       match self {
         Tweak::Add => pk.add_tweak(tweak).unwrap(),
         Tweak::Mul => pk.mul_tweak(tweak).unwrap(),
@@ -353,8 +353,8 @@ mod tests {
   /// A tweak on `a` has to land on the matching tweak on `aG`, or the same
   /// tweak applied to the two halves of a key pair would part them.
   fn assert_tweak_agrees_on_both_sides<S: BlsScheme>(op: Tweak) {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
-    let tweak = *BlsSecretKey::<S>::from_ikm(&RSEED[1]).unwrap().to_bytes();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let tweak = *Bls12SecretKey::<S>::from_ikm(&RSEED[1]).unwrap().to_bytes();
 
     let tweaked_sk = op.on_sk(&sk, &tweak);
     let tweaked_pk = op.on_pk(&sk.public_key(), &tweak);
@@ -374,7 +374,7 @@ mod tests {
   }
 
   fn assert_tweak_add_refuses_order_or_above<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
 
     assert_eq!(sk.add_tweak(&GROUP_ORDER), Err(BlsError::InvalidTweak));
     assert_eq!(sk.add_tweak(&[0xff; 32]), Err(BlsError::InvalidTweak));
@@ -391,7 +391,7 @@ mod tests {
   /// `order - a`, so `a + t == 0`. Whoever picks the tweak can compute it
   /// from `aG` alone, so the sum has to be refused rather than handed back.
   fn assert_tweak_add_refuses_zero_sum<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let tweak = negate_scalar(&sk.to_bytes());
 
     assert_eq!(sk.add_tweak(&tweak), Err(BlsError::InvalidTweak));
@@ -408,8 +408,8 @@ mod tests {
 
   /// `at == ta`, so `t(aG) == a(tG)`.
   fn assert_tweak_mul_commutes<S: BlsScheme>() {
-    let a = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
-    let t = BlsSecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
+    let a = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let t = Bls12SecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
 
     assert_eq!(a.mul_tweak(&t.to_bytes()).unwrap(), t.mul_tweak(&a.to_bytes()).unwrap());
     assert_eq!(
@@ -426,7 +426,7 @@ mod tests {
   }
 
   fn assert_tweak_mul_by_one_is_identity<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let mut one = [0u8; 32];
     one[31] = 1;
 
@@ -442,7 +442,7 @@ mod tests {
   }
 
   fn assert_tweak_mul_refuses_bad_factor<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let zero = [0u8; 32];
 
     assert_eq!(sk.mul_tweak(&zero), Err(BlsError::InvalidTweak));
@@ -459,7 +459,7 @@ mod tests {
   }
 
   fn assert_tweak_neg_is_order_minus_scalar<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
 
     assert_eq!(*sk.negate().unwrap().to_bytes(), negate_scalar(&sk.to_bytes()));
   }
@@ -472,7 +472,7 @@ mod tests {
   }
 
   fn assert_tweak_neg_twice_is_identity<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let negated = sk.negate().unwrap();
 
     assert_ne!(negated, sk);
@@ -503,7 +503,7 @@ mod tests {
   /// A retag moves no scalar, so the bytes survive and the derived public key
   /// is the converted one rather than a different key.
   fn assert_scheme_retag_keeps_the_scalar<S: BlsScheme, T: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let there = sk.to_scheme::<T>().unwrap();
 
     assert_eq!(*there.to_bytes(), *sk.to_bytes());
@@ -519,9 +519,9 @@ mod tests {
   }
 
   fn assert_roundtrip<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let bytes = sk.to_bytes();
-    let decoded = BlsSecretKey::<S>::from_bytes(&bytes).unwrap();
+    let decoded = Bls12SecretKey::<S>::from_bytes(&bytes).unwrap();
     assert_eq!(decoded.to_bytes(), bytes);
   }
 
@@ -536,7 +536,7 @@ mod tests {
     let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_keygen").scope(scheme);
     let vecs: Vec<KeygenVec> = corpus.vectors("derive_pk");
     for v in &vecs {
-      let sk = BlsSecretKey::<S>::from_bytes(&arr_from_hex(&v.sk)).unwrap();
+      let sk = Bls12SecretKey::<S>::from_bytes(&arr_from_hex(&v.sk)).unwrap();
       assert_eq!(sk.public_key().to_bytes().to_lower_hex_string(), v.pk);
     }
   }
@@ -551,7 +551,7 @@ mod tests {
   /// Key generation follows the KeyGen of draft-irtf-cfrg-bls-signature-03
   /// for both schemes; another variant would change these bytes.
   fn assert_keygen_draft03<S: BlsScheme>(ikm: &[u8], expected: &str) {
-    let sk = BlsSecretKey::<S>::from_ikm(ikm).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(ikm).unwrap();
     assert_eq!(sk.to_bytes().to_lower_hex_string(), expected);
   }
 
@@ -567,7 +567,7 @@ mod tests {
   /// The keygen variant requires at least 32 bytes of input key material.
   fn assert_short_ikm_rejected<S: BlsScheme>() {
     assert_eq!(
-      BlsSecretKey::<S>::from_ikm(&[0u8; 31]).map(|_| ()),
+      Bls12SecretKey::<S>::from_ikm(&[0u8; 31]).map(|_| ()),
       Err(BlsError::InvalidKeyMaterial)
     );
   }
@@ -583,8 +583,8 @@ mod tests {
   /// scheme mix-up cannot go unnoticed.
   #[rstest]
   fn public_key_formats_differ() {
-    let chia = BlsSecretKey::<BlsScChia>::from_ikm(&RSEED[0]).unwrap();
-    let ietf = BlsSecretKey::<BlsScIetf>::from_bytes(&chia.to_bytes()).unwrap();
+    let chia = Bls12SecretKey::<BlsScChia>::from_ikm(&RSEED[0]).unwrap();
+    let ietf = Bls12SecretKey::<BlsScIetf>::from_bytes(&chia.to_bytes()).unwrap();
     assert_ne!(chia.public_key().to_bytes(), ietf.public_key().to_bytes());
   }
 
@@ -592,13 +592,13 @@ mod tests {
   fn assert_codec_roundtrip<S: BlsScheme>() {
     use dash_types::codec::BaseCodec;
 
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let mut buf = Vec::new();
     sk.encode(&mut buf);
     assert_eq!(buf.len(), 32);
 
     let mut slice = buf.as_slice();
-    let decoded = BlsSecretKey::<S>::decode(&mut slice).unwrap();
+    let decoded = Bls12SecretKey::<S>::decode(&mut slice).unwrap();
     assert_eq!(decoded.to_bytes(), sk.to_bytes());
     assert!(slice.is_empty());
   }
@@ -617,13 +617,13 @@ mod tests {
     let vecs: Vec<AggSkVec> = corpus.vectors("sk");
 
     for v in &vecs {
-      let sks: Vec<BlsSecretKey<S>> = v
+      let sks: Vec<Bls12SecretKey<S>> = v
         .sks
         .iter()
-        .map(|sk| BlsSecretKey::<S>::from_bytes(&arr_from_hex(sk)).unwrap())
+        .map(|sk| Bls12SecretKey::<S>::from_bytes(&arr_from_hex(sk)).unwrap())
         .collect();
-      let refs: Vec<&BlsSecretKey<S>> = sks.iter().collect();
-      let agg = BlsSecretKey::<S>::aggregate(&refs).unwrap();
+      let refs: Vec<&Bls12SecretKey<S>> = sks.iter().collect();
+      let agg = Bls12SecretKey::<S>::aggregate(&refs).unwrap();
       assert_eq!(agg.to_bytes().to_lower_hex_string(), v.agg_sk);
     }
   }

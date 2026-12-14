@@ -262,7 +262,7 @@ type_cvrt!(From<blst_fp2> for Fp2, |raw| Self(*raw));
 mod tests {
   use super::*;
   use crate::bls::{BlsScChia, BlsScIetf, BlsScheme};
-  use crate::bls12::BlsSecretKey;
+  use crate::bls12::Bls12SecretKey;
   use crate::prelude::*;
   use crate::tests::bls12::{make_id, GROUP_ORDER, RSEED};
 
@@ -364,7 +364,7 @@ mod tests {
 
   /// Read a secret key back as the field element it is: the wire form is
   /// big-endian and `from_repr` wants the canonical little-endian one.
-  fn scalar_of<S: BlsScheme>(sk: &BlsSecretKey<S>) -> Fr {
+  fn scalar_of<S: BlsScheme>(sk: &Bls12SecretKey<S>) -> Fr {
     let mut le = *sk.to_bytes();
     le.reverse();
     Fr::from_repr(le).unwrap()
@@ -374,11 +374,11 @@ mod tests {
   /// share is the master polynomial evaluated at the scalar it yields. A
   /// reversed byte order or a refusing parse would part the two.
   fn assert_share_id_matches_the_engine<S: BlsScheme>() {
-    let master: Vec<BlsSecretKey<S>> = RSEED[..3]
+    let master: Vec<Bls12SecretKey<S>> = RSEED[..3]
       .iter()
-      .map(|ikm| BlsSecretKey::<S>::from_ikm(ikm).unwrap())
+      .map(|ikm| Bls12SecretKey::<S>::from_ikm(ikm).unwrap())
       .collect();
-    let refs: Vec<&BlsSecretKey<S>> = master.iter().collect();
+    let refs: Vec<&Bls12SecretKey<S>> = master.iter().collect();
     let coeffs: Vec<Fr> = master.iter().map(scalar_of).collect();
 
     for i in 1..=4u32 {
@@ -386,7 +386,7 @@ mod tests {
       let x = Fr::from_bendian_reduce(id.as_bytes()).unwrap();
       let evaluated = coeffs[0] + coeffs[1] * x + coeffs[2] * x * x;
 
-      let share = BlsSecretKey::<S>::derive_share(&refs, &id).unwrap();
+      let share = Bls12SecretKey::<S>::derive_share(&refs, &id).unwrap();
       assert_eq!(scalar_of(&share), evaluated);
     }
   }

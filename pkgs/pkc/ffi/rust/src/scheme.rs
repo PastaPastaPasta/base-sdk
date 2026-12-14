@@ -9,7 +9,8 @@
 use crate::error::Status;
 use crate::prelude::*;
 
-use dash_pkc::bls::{BlsPublicKey, BlsScChia, BlsScIetf, BlsScheme, BlsSecretKey, BlsSignature};
+use dash_pkc::bls::{BlsScChia, BlsScIetf, BlsScheme};
+use dash_pkc::bls12::{Bls12PublicKey, Bls12SecretKey, Bls12Signature};
 
 /// A scheme, which C names by its `dashpkc_bls_scheme` tag.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -92,7 +93,7 @@ pub(crate) trait Rules: BlsScheme {
   /// # Errors
   ///
   /// Returns `FfiInvalidInput` when the rules refuse a message of its length.
-  fn sign(sk: &BlsSecretKey<Self>, msg: &[u8]) -> Result<BlsSignature<Self>, Status>;
+  fn sign(sk: &Bls12SecretKey<Self>, msg: &[u8]) -> Result<Bls12Signature<Self>, Status>;
 
   /// Verifies `sig` by `pk` over `msg` under the scheme's rules.
   ///
@@ -100,7 +101,7 @@ pub(crate) trait Rules: BlsScheme {
   ///
   /// Returns `VerifyFailed` when `sig` does not verify, or `FfiInvalidInput`
   /// when the rules refuse a message of its length.
-  fn verify(pk: &BlsPublicKey<Self>, msg: &[u8], sig: &BlsSignature<Self>) -> Result<(), Status>;
+  fn verify(pk: &Bls12PublicKey<Self>, msg: &[u8], sig: &Bls12Signature<Self>) -> Result<(), Status>;
 
   /// Verifies `sig` aggregates one signature per key, each over the message at
   /// that key's index.
@@ -110,22 +111,22 @@ pub(crate) trait Rules: BlsScheme {
   /// Returns `CountMismatch` when the key and message counts differ,
   /// `EmptyAggregation` when no keys are given, `DuplicateMessage` when the
   /// rules need distinct messages, or fails as [`Self::verify`] does.
-  fn verify_aggregate(sig: &BlsSignature<Self>, msgs: &[&[u8]], pks: &[&BlsPublicKey<Self>]) -> Result<(), Status>;
+  fn verify_aggregate(sig: &Bls12Signature<Self>, msgs: &[&[u8]], pks: &[&Bls12PublicKey<Self>]) -> Result<(), Status>;
 }
 
 impl Rules for BlsScIetf {
   const SCHEME: Scheme = Scheme::Basic;
   const IDENTITY: Identity = Identity::Refused;
 
-  fn sign(sk: &BlsSecretKey<Self>, msg: &[u8]) -> Result<BlsSignature<Self>, Status> {
+  fn sign(sk: &Bls12SecretKey<Self>, msg: &[u8]) -> Result<Bls12Signature<Self>, Status> {
     Ok(sk.sign_message(msg))
   }
 
-  fn verify(pk: &BlsPublicKey<Self>, msg: &[u8], sig: &BlsSignature<Self>) -> Result<(), Status> {
+  fn verify(pk: &Bls12PublicKey<Self>, msg: &[u8], sig: &Bls12Signature<Self>) -> Result<(), Status> {
     Ok(pk.verify_message(msg, sig)?)
   }
 
-  fn verify_aggregate(sig: &BlsSignature<Self>, msgs: &[&[u8]], pks: &[&BlsPublicKey<Self>]) -> Result<(), Status> {
+  fn verify_aggregate(sig: &Bls12Signature<Self>, msgs: &[&[u8]], pks: &[&Bls12PublicKey<Self>]) -> Result<(), Status> {
     Ok(sig.verify_aggregates_messages(msgs, pks)?)
   }
 }
@@ -134,15 +135,15 @@ impl Rules for BlsScChia {
   const SCHEME: Scheme = Scheme::Legacy;
   const IDENTITY: Identity = Identity::Returned;
 
-  fn sign(sk: &BlsSecretKey<Self>, msg: &[u8]) -> Result<BlsSignature<Self>, Status> {
+  fn sign(sk: &Bls12SecretKey<Self>, msg: &[u8]) -> Result<Bls12Signature<Self>, Status> {
     Ok(sk.sign_digest(digest(msg)?))
   }
 
-  fn verify(pk: &BlsPublicKey<Self>, msg: &[u8], sig: &BlsSignature<Self>) -> Result<(), Status> {
+  fn verify(pk: &Bls12PublicKey<Self>, msg: &[u8], sig: &Bls12Signature<Self>) -> Result<(), Status> {
     Ok(pk.verify_digest(digest(msg)?, sig)?)
   }
 
-  fn verify_aggregate(sig: &BlsSignature<Self>, msgs: &[&[u8]], pks: &[&BlsPublicKey<Self>]) -> Result<(), Status> {
+  fn verify_aggregate(sig: &Bls12Signature<Self>, msgs: &[&[u8]], pks: &[&Bls12PublicKey<Self>]) -> Result<(), Status> {
     let digests = msgs
       .iter()
       .map(|msg| digest(msg).copied())

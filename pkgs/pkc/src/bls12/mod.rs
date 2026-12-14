@@ -9,8 +9,8 @@
 mod byte_bags;
 mod public_hash;
 
-pub use byte_bags::{BlsPkBytes, BlsSigBytes, BlsSkBytes, BLS_PK_LEN, BLS_SIG_LEN, BLS_SK_LEN};
-pub use public_hash::{BlsPkHash, BLS_PK_HASH_LEN};
+pub use byte_bags::{Bls12PkBytes, Bls12SigBytes, Bls12SkBytes, BLS12_PK_LEN, BLS12_SIG_LEN, BLS12_SK_LEN};
+pub use public_hash::{Bls12PkHash, BLS12_PK_HASH_LEN};
 
 cfg_if::cfg_if! {
   if #[cfg(feature = "bls")] {
@@ -30,11 +30,11 @@ cfg_if::cfg_if! {
     pub(crate) mod group;
     pub(crate) mod scalar;
 
-    pub use public_ops::BlsPublicKey;
-    pub use group::{BlsPointRepr, G1Affine, G2Affine, G1, G2};
+    pub use public_ops::Bls12PublicKey;
+    pub use group::{Bls12PointRepr, G1Affine, G2Affine, G1, G2};
     pub use scalar::Fr;
-    pub use secret_ops::BlsSecretKey;
-    pub use share_ops::{BlsPkShare, BlsSigShare, BlsSkShare};
-    pub use sig_basic::BlsSignature;
+    pub use secret_ops::Bls12SecretKey;
+    pub use share_ops::{Bls12PkShare, Bls12SigShare, Bls12SkShare};
+    pub use sig_basic::Bls12Signature;
   }
 }

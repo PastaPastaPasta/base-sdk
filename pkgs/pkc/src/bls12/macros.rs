@@ -44,7 +44,7 @@ macro_rules! impl_group {
     }
 
     impl GroupEncoding for $name {
-      type Repr = BlsPointRepr<$len>;
+      type Repr = Bls12PointRepr<$len>;
 
       fn from_bytes(bytes: &Self::Repr) -> CtOption<Self> {
         // The subgroup check is the difference from `from_bytes_unchecked`:
@@ -68,7 +68,7 @@ macro_rules! impl_group {
       }
 
       fn to_bytes(&self) -> Self::Repr {
-        BlsPointRepr(self.to_affine().compress())
+        Bls12PointRepr(self.to_affine().compress())
       }
     }
 

@@ -37,34 +37,34 @@ pub(crate) trait Point: Copy + Default + Add<Output = Self> {
 /// The compressed encoding of a group element, `N` bytes wide.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[cfg_attr(feature = "codec", derive(Unencodable))]
-pub struct BlsPointRepr<const N: usize>([u8; N]);
+pub struct Bls12PointRepr<const N: usize>([u8; N]);
 
-impl<const N: usize> BlsPointRepr<N> {
+impl<const N: usize> Bls12PointRepr<N> {
   /// Borrows the encoding as a fixed-width array.
   pub(crate) fn as_bytes(&self) -> &[u8; N] {
     &self.0
   }
 }
 
-impl<const N: usize> AsMut<[u8]> for BlsPointRepr<N> {
+impl<const N: usize> AsMut<[u8]> for Bls12PointRepr<N> {
   fn as_mut(&mut self) -> &mut [u8] {
     &mut self.0
   }
 }
 
-impl<const N: usize> AsRef<[u8]> for BlsPointRepr<N> {
+impl<const N: usize> AsRef<[u8]> for Bls12PointRepr<N> {
   fn as_ref(&self) -> &[u8] {
     &self.0
   }
 }
 
-impl<const N: usize> Default for BlsPointRepr<N> {
+impl<const N: usize> Default for Bls12PointRepr<N> {
   fn default() -> Self {
     Self([0u8; N])
   }
 }
 
-impl<const N: usize> From<[u8; N]> for BlsPointRepr<N> {
+impl<const N: usize> From<[u8; N]> for Bls12PointRepr<N> {
   fn from(bytes: [u8; N]) -> Self {
     Self(bytes)
   }

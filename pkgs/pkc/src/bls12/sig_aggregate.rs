@@ -6,13 +6,13 @@
 
 //! BLS signature aggregation and aggregate verification.
 
-use super::public_ops::BlsPublicKey;
-use super::sig_basic::BlsSignature;
+use super::public_ops::Bls12PublicKey;
+use super::sig_basic::Bls12Signature;
 use crate::bls::scheme_ops::BlsScheme;
 use crate::bls::BlsError;
 use crate::prelude::*;
 
-impl<S: BlsScheme> BlsSignature<S> {
+impl<S: BlsScheme> Bls12Signature<S> {
   /// Aggregate multiple signatures into one.
   ///
   /// # Errors
@@ -49,7 +49,7 @@ impl<S: BlsScheme> BlsSignature<S> {
   ///
   /// Returns `EmptyAggregation` when no keys are given, or `VerifyFailed` on
   /// mismatch.
-  pub fn fast_verify_aggregates_digest(&self, digest: &[u8; 32], pks: &[&BlsPublicKey<S>]) -> Result<(), BlsError> {
+  pub fn fast_verify_aggregates_digest(&self, digest: &[u8; 32], pks: &[&Bls12PublicKey<S>]) -> Result<(), BlsError> {
     let inner_pks: Vec<&S::InnerPk> = pks.iter().map(|k| &k.0).collect();
     S::fast_verify_aggregates(&self.0, S::digest_msg(digest), &inner_pks)
   }
@@ -64,7 +64,7 @@ impl<S: BlsScheme> BlsSignature<S> {
   ///
   /// Returns `EmptyAggregation` when no keys are given, or `VerifyFailed` on
   /// mismatch.
-  pub fn fast_verify_aggregates_message(&self, msg: &[u8], pks: &[&BlsPublicKey<S>]) -> Result<(), BlsError> {
+  pub fn fast_verify_aggregates_message(&self, msg: &[u8], pks: &[&Bls12PublicKey<S>]) -> Result<(), BlsError> {
     let inner_pks: Vec<&S::InnerPk> = pks.iter().map(|k| &k.0).collect();
     S::fast_verify_aggregates(&self.0, S::plaintext_msg(msg), &inner_pks)
   }
@@ -78,7 +78,7 @@ impl<S: BlsScheme> BlsSignature<S> {
   /// Returns `CountMismatch` when the signature and key counts differ,
   /// `EmptyAggregation` when nothing is given, or `InvalidSignature` when a
   /// signature or the weighted sum fails to decode.
-  pub fn secure_aggregate(sigs: &[&Self], pks: &[&BlsPublicKey<S>]) -> Result<Self, BlsError> {
+  pub fn secure_aggregate(sigs: &[&Self], pks: &[&Bls12PublicKey<S>]) -> Result<Self, BlsError> {
     let inner_sigs: Vec<&S::InnerSig> = sigs.iter().map(|sig| &sig.0).collect();
     let inner_pks: Vec<&S::InnerPk> = pks.iter().map(|pk| &pk.0).collect();
     S::secure_aggregate_sig(&inner_sigs, &inner_pks).map(Self::from_inner)
@@ -90,7 +90,7 @@ impl<S: BlsScheme> BlsSignature<S> {
   ///
   /// Returns `EmptyAggregation` when no keys are given, `InvalidPublicKey`
   /// when a key fails to decode, or `VerifyFailed` on mismatch.
-  pub fn secure_verify_aggregates_digest(&self, digest: &[u8; 32], pks: &[&BlsPublicKey<S>]) -> Result<(), BlsError> {
+  pub fn secure_verify_aggregates_digest(&self, digest: &[u8; 32], pks: &[&Bls12PublicKey<S>]) -> Result<(), BlsError> {
     let inner_pks: Vec<&S::InnerPk> = pks.iter().map(|k| &k.0).collect();
     S::secure_verify_aggregates(&self.0, S::digest_msg(digest), &inner_pks)
   }
@@ -101,13 +101,13 @@ impl<S: BlsScheme> BlsSignature<S> {
   ///
   /// Returns `EmptyAggregation` when no keys are given, `InvalidPublicKey`
   /// when a key fails to decode, or `VerifyFailed` on mismatch.
-  pub fn secure_verify_aggregates_message(&self, msg: &[u8], pks: &[&BlsPublicKey<S>]) -> Result<(), BlsError> {
+  pub fn secure_verify_aggregates_message(&self, msg: &[u8], pks: &[&Bls12PublicKey<S>]) -> Result<(), BlsError> {
     let inner_pks: Vec<&S::InnerPk> = pks.iter().map(|k| &k.0).collect();
     S::secure_verify_aggregates(&self.0, S::plaintext_msg(msg), &inner_pks)
   }
 }
 
-impl<S: BlsScheme> BlsSignature<S> {
+impl<S: BlsScheme> Bls12Signature<S> {
   /// Verify an aggregate carrying one 32-byte hashed message per signer.
   ///
   /// # Errors
@@ -115,7 +115,7 @@ impl<S: BlsScheme> BlsSignature<S> {
   /// Returns `CountMismatch` when the digest and key counts differ,
   /// `EmptyAggregation` when no keys are given, `DuplicateMessage` where the
   /// scheme refuses a repeat, or `VerifyFailed` on mismatch.
-  pub fn verify_aggregates_digests(&self, digests: &[[u8; 32]], pks: &[&BlsPublicKey<S>]) -> Result<(), BlsError> {
+  pub fn verify_aggregates_digests(&self, digests: &[[u8; 32]], pks: &[&Bls12PublicKey<S>]) -> Result<(), BlsError> {
     let msgs: Vec<S::Msg<'_>> = digests.iter().map(S::digest_msg).collect();
     let inner_pks: Vec<_> = pks.iter().map(|k| &k.0).collect();
     S::verify_aggregates(&self.0, &msgs, &inner_pks)
@@ -128,7 +128,7 @@ impl<S: BlsScheme> BlsSignature<S> {
   /// Returns `CountMismatch` when the message and key counts differ,
   /// `EmptyAggregation` when no keys are given, `DuplicateMessage` where the
   /// scheme refuses a repeat, or `VerifyFailed` on mismatch.
-  pub fn verify_aggregates_messages(&self, msgs: &[&[u8]], pks: &[&BlsPublicKey<S>]) -> Result<(), BlsError> {
+  pub fn verify_aggregates_messages(&self, msgs: &[&[u8]], pks: &[&Bls12PublicKey<S>]) -> Result<(), BlsError> {
     let msgs: Vec<S::Msg<'_>> = msgs.iter().map(|msg| S::plaintext_msg(msg)).collect();
     let inner_pks: Vec<_> = pks.iter().map(|k| &k.0).collect();
     S::verify_aggregates(&self.0, &msgs, &inner_pks)
@@ -140,7 +140,7 @@ impl<S: BlsScheme> BlsSignature<S> {
 mod tests {
   use super::*;
   use crate::bls::{BlsScChia, BlsScIetf};
-  use crate::bls12::secret_ops::BlsSecretKey;
+  use crate::bls12::secret_ops::Bls12SecretKey;
   use crate::tests::bls12::{MSG_8BADFOOD, MSG_DEADBEEF, RSEED};
 
   use dash_dev::{arr_from_hex, vec_from_hex, Corpus};
@@ -171,19 +171,19 @@ mod tests {
   }
 
   fn assert_aggregate_same_message<S: BlsScheme>() {
-    let sk1 = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
-    let sk2 = BlsSecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
+    let sk1 = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk2 = Bls12SecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
     let sig1 = sk1.sign_digest(&MSG_DEADBEEF);
     let sig2 = sk2.sign_digest(&MSG_DEADBEEF);
 
-    let agg = BlsSignature::<S>::aggregate(&[&sig1, &sig2]).unwrap();
+    let agg = Bls12Signature::<S>::aggregate(&[&sig1, &sig2]).unwrap();
     let pk1 = sk1.public_key();
     let pk2 = sk2.public_key();
 
     let msg = &MSG_DEADBEEF;
     assert!(agg.fast_verify_aggregates_digest(msg, &[&pk1, &pk2]).is_ok());
     // A key not in the set must make verification fail.
-    let pk3 = BlsSecretKey::<S>::from_ikm(&RSEED[2]).unwrap().public_key();
+    let pk3 = Bls12SecretKey::<S>::from_ikm(&RSEED[2]).unwrap().public_key();
     assert!(agg.fast_verify_aggregates_digest(msg, &[&pk1, &pk3]).is_err());
     // Rogue-key resistance: a naive aggregate must not pass weighted verify.
     assert!(agg.secure_verify_aggregates_digest(msg, &[&pk1, &pk2]).is_err());
@@ -199,13 +199,13 @@ mod tests {
   /// Subtraction is the inverse of aggregation, so taking one signature back
   /// out of the pair leaves the other exactly as it was signed.
   fn assert_sub_insecure_undoes_aggregation<S: BlsScheme>() {
-    let sk1 = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
-    let sk2 = BlsSecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
+    let sk1 = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk2 = Bls12SecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
     let msg = &MSG_DEADBEEF;
 
     let sig1 = sk1.sign_digest(msg);
     let sig2 = sk2.sign_digest(msg);
-    let agg = BlsSignature::<S>::aggregate(&[&sig1, &sig2]).unwrap();
+    let agg = Bls12Signature::<S>::aggregate(&[&sig1, &sig2]).unwrap();
 
     assert_eq!(agg.sub_insecure(&sig1).unwrap(), sig2);
     assert_eq!(agg.sub_insecure(&sig2).unwrap(), sig1);
@@ -226,7 +226,7 @@ mod tests {
   /// Only the IETF decoder refuses identities, so a check is added to ensure
   /// rejection under both schemes.
   fn assert_sub_insecure_rejects_the_identity<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let sig = sk.sign_digest(&MSG_DEADBEEF);
 
     assert_eq!(sig.sub_insecure(&sig), Err(BlsError::InvalidSignature));
@@ -243,13 +243,13 @@ mod tests {
     let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_secure_aggregate").scope(scheme);
     let vecs: Vec<SecureVec> = corpus.vectors("verify");
     for v in &vecs {
-      let pks: Vec<BlsPublicKey<S>> = v
+      let pks: Vec<Bls12PublicKey<S>> = v
         .pks
         .iter()
-        .map(|pk| BlsPublicKey::<S>::from_bytes(&arr_from_hex(pk)).unwrap())
+        .map(|pk| Bls12PublicKey::<S>::from_bytes(&arr_from_hex(pk)).unwrap())
         .collect();
-      let pk_refs: Vec<&BlsPublicKey<S>> = pks.iter().collect();
-      let agg = BlsSignature::<S>::from_bytes(&arr_from_hex(&v.agg_sig_secure)).unwrap();
+      let pk_refs: Vec<&Bls12PublicKey<S>> = pks.iter().collect();
+      let agg = Bls12Signature::<S>::from_bytes(&arr_from_hex(&v.agg_sig_secure)).unwrap();
       let msg: [u8; 32] = arr_from_hex(&v.msg);
       assert!(agg.secure_verify_aggregates_digest(&msg, &pk_refs).is_ok());
     }
@@ -266,14 +266,14 @@ mod tests {
   /// the two fails. Both schemes agree here, along with the count and
   /// emptiness contracts.
   fn assert_distinct_messages_verify<S: BlsScheme>() {
-    let sk1 = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
-    let sk2 = BlsSecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
+    let sk1 = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk2 = Bls12SecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
 
     let msg1 = &MSG_8BADFOOD;
     let msg2 = &MSG_DEADBEEF;
     let sig1 = sk1.sign_digest(msg1);
     let sig2 = sk2.sign_digest(msg2);
-    let agg = BlsSignature::<S>::aggregate(&[&sig1, &sig2]).unwrap();
+    let agg = Bls12Signature::<S>::aggregate(&[&sig1, &sig2]).unwrap();
 
     let pk1 = sk1.public_key();
     let pk2 = sk2.public_key();
@@ -298,13 +298,13 @@ mod tests {
   /// which either could have picked to cancel the other. IETF refuses it; Chia
   /// accepts.
   fn assert_duplicate_message_policy<S: BlsScheme>(accepted: bool) {
-    let sk1 = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
-    let sk2 = BlsSecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
+    let sk1 = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk2 = Bls12SecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
 
     let msg = &MSG_DEADBEEF;
     let sig1 = sk1.sign_digest(msg);
     let sig2 = sk2.sign_digest(msg);
-    let agg = BlsSignature::<S>::aggregate(&[&sig1, &sig2]).unwrap();
+    let agg = Bls12Signature::<S>::aggregate(&[&sig1, &sig2]).unwrap();
 
     let pk1 = sk1.public_key();
     let pk2 = sk2.public_key();
@@ -332,14 +332,14 @@ mod tests {
     assert!(!vecs.is_empty(), "corpus section is empty");
 
     for v in &vecs {
-      let pks: Vec<BlsPublicKey<S>> = v
+      let pks: Vec<Bls12PublicKey<S>> = v
         .pks
         .iter()
-        .map(|pk| BlsPublicKey::<S>::from_bytes(&arr_from_hex(pk)).unwrap())
+        .map(|pk| Bls12PublicKey::<S>::from_bytes(&arr_from_hex(pk)).unwrap())
         .collect();
-      let pk_refs: Vec<&BlsPublicKey<S>> = pks.iter().collect();
+      let pk_refs: Vec<&Bls12PublicKey<S>> = pks.iter().collect();
       let msgs: Vec<[u8; 32]> = v.msgs.iter().map(|m| arr_from_hex(m)).collect();
-      let agg = BlsSignature::<S>::from_bytes(&arr_from_hex(&v.agg_sig)).unwrap();
+      let agg = Bls12Signature::<S>::from_bytes(&arr_from_hex(&v.agg_sig)).unwrap();
       assert_eq!(agg.to_bytes().to_lower_hex_string(), v.agg_sig);
 
       assert_eq!(
@@ -364,15 +364,15 @@ mod tests {
     assert!(!vecs.is_empty(), "corpus section is empty");
 
     for v in &vecs {
-      let pks: Vec<BlsPublicKey<S>> = v
+      let pks: Vec<Bls12PublicKey<S>> = v
         .pks
         .iter()
-        .map(|pk| BlsPublicKey::from_bytes(&arr_from_hex(pk)).unwrap())
+        .map(|pk| Bls12PublicKey::from_bytes(&arr_from_hex(pk)).unwrap())
         .collect();
-      let pk_refs: Vec<&BlsPublicKey<S>> = pks.iter().collect();
+      let pk_refs: Vec<&Bls12PublicKey<S>> = pks.iter().collect();
       let msgs: Vec<Vec<u8>> = v.msgs.iter().map(|m| vec_from_hex(m)).collect();
       let msg_refs: Vec<&[u8]> = msgs.iter().map(Vec::as_slice).collect();
-      let agg = BlsSignature::<S>::from_bytes(&arr_from_hex(&v.agg_sig)).unwrap();
+      let agg = Bls12Signature::<S>::from_bytes(&arr_from_hex(&v.agg_sig)).unwrap();
 
       assert_eq!(
         agg.verify_aggregates_messages(&msg_refs, &pk_refs).is_ok(),
@@ -397,13 +397,13 @@ mod tests {
     assert!(!vecs.is_empty(), "corpus section is empty");
 
     for v in &vecs {
-      let pks: Vec<BlsPublicKey<BlsScChia>> = v
+      let pks: Vec<Bls12PublicKey<BlsScChia>> = v
         .pks
         .iter()
-        .map(|pk| BlsPublicKey::from_bytes(&arr_from_hex(pk)).unwrap())
+        .map(|pk| Bls12PublicKey::from_bytes(&arr_from_hex(pk)).unwrap())
         .collect();
-      let pk_refs: Vec<&BlsPublicKey<BlsScChia>> = pks.iter().collect();
-      let agg = BlsSignature::<BlsScChia>::from_bytes(&arr_from_hex(&v.agg_sig_secure)).unwrap();
+      let pk_refs: Vec<&Bls12PublicKey<BlsScChia>> = pks.iter().collect();
+      let agg = Bls12Signature::<BlsScChia>::from_bytes(&arr_from_hex(&v.agg_sig_secure)).unwrap();
       let msg = vec_from_hex(&v.msg);
       assert!(agg.secure_verify_aggregates_message(&msg, &pk_refs).is_ok());
     }
@@ -413,8 +413,8 @@ mod tests {
   /// weights follow the sorted keys rather than the caller's order, so the
   /// same set aggregates alike however it is presented.
   fn assert_secure_aggregate_round_trips<S: BlsScheme>() {
-    let sk1 = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
-    let sk2 = BlsSecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
+    let sk1 = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk2 = Bls12SecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
     let msg = &MSG_DEADBEEF;
 
     let sig1 = sk1.sign_digest(msg);
@@ -422,22 +422,22 @@ mod tests {
     let pk1 = sk1.public_key();
     let pk2 = sk2.public_key();
 
-    let agg = BlsSignature::<S>::secure_aggregate(&[&sig1, &sig2], &[&pk1, &pk2]).unwrap();
+    let agg = Bls12Signature::<S>::secure_aggregate(&[&sig1, &sig2], &[&pk1, &pk2]).unwrap();
     assert!(agg.secure_verify_aggregates_digest(msg, &[&pk1, &pk2]).is_ok());
 
-    let swapped = BlsSignature::<S>::secure_aggregate(&[&sig2, &sig1], &[&pk2, &pk1]).unwrap();
+    let swapped = Bls12Signature::<S>::secure_aggregate(&[&sig2, &sig1], &[&pk2, &pk1]).unwrap();
     assert_eq!(agg, swapped, "weights follow the keys, not the argument order");
 
     // A plain aggregate carries no weights, so the weighted check rejects it.
-    let plain = BlsSignature::<S>::aggregate(&[&sig1, &sig2]).unwrap();
+    let plain = Bls12Signature::<S>::aggregate(&[&sig1, &sig2]).unwrap();
     assert!(plain.secure_verify_aggregates_digest(msg, &[&pk1, &pk2]).is_err());
 
     assert_eq!(
-      BlsSignature::<S>::secure_aggregate(&[&sig1], &[&pk1, &pk2]),
+      Bls12Signature::<S>::secure_aggregate(&[&sig1], &[&pk1, &pk2]),
       Err(BlsError::CountMismatch)
     );
     assert_eq!(
-      BlsSignature::<S>::secure_aggregate(&[], &[]),
+      Bls12Signature::<S>::secure_aggregate(&[], &[]),
       Err(BlsError::EmptyAggregation)
     );
   }
@@ -449,20 +449,20 @@ mod tests {
     let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_secure_aggregate").scope(scheme);
     let vecs: Vec<SecureVec> = corpus.vectors("verify");
     for v in &vecs {
-      let pks: Vec<BlsPublicKey<S>> = v
+      let pks: Vec<Bls12PublicKey<S>> = v
         .pks
         .iter()
-        .map(|pk| BlsPublicKey::<S>::from_bytes(&arr_from_hex(pk)).unwrap())
+        .map(|pk| Bls12PublicKey::<S>::from_bytes(&arr_from_hex(pk)).unwrap())
         .collect();
-      let sigs: Vec<BlsSignature<S>> = v
+      let sigs: Vec<Bls12Signature<S>> = v
         .sigs
         .iter()
-        .map(|sig| BlsSignature::<S>::from_bytes(&arr_from_hex(sig)).unwrap())
+        .map(|sig| Bls12Signature::<S>::from_bytes(&arr_from_hex(sig)).unwrap())
         .collect();
-      let pk_refs: Vec<&BlsPublicKey<S>> = pks.iter().collect();
-      let sig_refs: Vec<&BlsSignature<S>> = sigs.iter().collect();
+      let pk_refs: Vec<&Bls12PublicKey<S>> = pks.iter().collect();
+      let sig_refs: Vec<&Bls12Signature<S>> = sigs.iter().collect();
 
-      let agg = BlsSignature::<S>::secure_aggregate(&sig_refs, &pk_refs).unwrap();
+      let agg = Bls12Signature::<S>::secure_aggregate(&sig_refs, &pk_refs).unwrap();
       assert_eq!(agg.to_bytes().to_lower_hex_string(), v.agg_sig_secure);
     }
   }
@@ -491,14 +491,14 @@ mod tests {
   /// [`secure_aggregate_round_trips`] holds the distinct-key case, where the
   /// keys give a total order and the argument order stops mattering.
   fn assert_duplicate_key_pairing_is_order_bound<S: BlsScheme>() {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let pk = sk.public_key();
 
     let sig_a = sk.sign_digest(&MSG_8BADFOOD);
     let sig_b = sk.sign_digest(&MSG_DEADBEEF);
 
-    let ab = BlsSignature::<S>::secure_aggregate(&[&sig_a, &sig_b], &[&pk, &pk]).unwrap();
-    let ba = BlsSignature::<S>::secure_aggregate(&[&sig_b, &sig_a], &[&pk, &pk]).unwrap();
+    let ab = Bls12Signature::<S>::secure_aggregate(&[&sig_a, &sig_b], &[&pk, &pk]).unwrap();
+    let ba = Bls12Signature::<S>::secure_aggregate(&[&sig_b, &sig_a], &[&pk, &pk]).unwrap();
     assert_ne!(ab, ba, "a repeated key leaves the pairing to the caller's order");
   }
 
@@ -512,10 +512,10 @@ mod tests {
   /// An empty aggregate has no signers to bind, so both aggregation entry
   /// points reject it rather than returning the identity.
   fn assert_empty_aggregation_rejected<S: BlsScheme>() {
-    let pks: [&BlsPublicKey<S>; 0] = [];
-    let sigs: [&BlsSignature<S>; 0] = [];
-    assert!(BlsPublicKey::<S>::aggregate(&pks).is_err());
-    assert!(BlsSignature::<S>::aggregate(&sigs).is_err());
+    let pks: [&Bls12PublicKey<S>; 0] = [];
+    let sigs: [&Bls12Signature<S>; 0] = [];
+    assert!(Bls12PublicKey::<S>::aggregate(&pks).is_err());
+    assert!(Bls12Signature::<S>::aggregate(&sigs).is_err());
   }
 
   #[rstest]
@@ -528,15 +528,15 @@ mod tests {
   /// Aggregation is a group sum, so neither the aggregate nor the verification
   /// may depend on the order the caller supplies.
   fn assert_order_independent<S: BlsScheme>() {
-    let sks: Vec<BlsSecretKey<S>> = [RSEED[0], RSEED[1], RSEED[2]]
+    let sks: Vec<Bls12SecretKey<S>> = [RSEED[0], RSEED[1], RSEED[2]]
       .iter()
-      .map(|seed| BlsSecretKey::<S>::from_ikm(seed).unwrap())
+      .map(|seed| Bls12SecretKey::<S>::from_ikm(seed).unwrap())
       .collect();
-    let sigs: Vec<BlsSignature<S>> = sks.iter().map(|sk| sk.sign_digest(&MSG_DEADBEEF)).collect();
-    let pks: Vec<BlsPublicKey<S>> = sks.iter().map(BlsSecretKey::public_key).collect();
+    let sigs: Vec<Bls12Signature<S>> = sks.iter().map(|sk| sk.sign_digest(&MSG_DEADBEEF)).collect();
+    let pks: Vec<Bls12PublicKey<S>> = sks.iter().map(Bls12SecretKey::public_key).collect();
 
-    let straight = BlsSignature::<S>::aggregate(&[&sigs[0], &sigs[1], &sigs[2]]).unwrap();
-    let rotated = BlsSignature::<S>::aggregate(&[&sigs[2], &sigs[0], &sigs[1]]).unwrap();
+    let straight = Bls12Signature::<S>::aggregate(&[&sigs[0], &sigs[1], &sigs[2]]).unwrap();
+    let rotated = Bls12Signature::<S>::aggregate(&[&sigs[2], &sigs[0], &sigs[1]]).unwrap();
     assert_eq!(straight, rotated);
 
     let msg = &MSG_DEADBEEF;
@@ -560,13 +560,13 @@ mod tests {
     let vecs: Vec<AggSigVec> = corpus.vectors("sig");
 
     for v in &vecs {
-      let sigs: Vec<BlsSignature<S>> = v
+      let sigs: Vec<Bls12Signature<S>> = v
         .sigs
         .iter()
-        .map(|sig| BlsSignature::<S>::from_bytes(&arr_from_hex(sig)).unwrap())
+        .map(|sig| Bls12Signature::<S>::from_bytes(&arr_from_hex(sig)).unwrap())
         .collect();
-      let refs: Vec<&BlsSignature<S>> = sigs.iter().collect();
-      let agg = BlsSignature::<S>::aggregate(&refs).unwrap();
+      let refs: Vec<&Bls12Signature<S>> = sigs.iter().collect();
+      let agg = Bls12Signature::<S>::aggregate(&refs).unwrap();
       assert_eq!(agg.to_bytes().to_lower_hex_string(), v.agg_sig);
     }
   }
@@ -583,20 +583,20 @@ mod tests {
   /// and consensus depends on it continuing to; the IETF scheme rejects it.
   /// The sign bit sits at bit 7 for legacy and bit 5 for IETF.
   fn assert_identity_cancellation<S: BlsScheme>(sign_bit: u8, accepted: bool) {
-    let sk = BlsSecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<S>::from_ikm(&RSEED[0]).unwrap();
     let signed = MSG_8BADFOOD;
     let sig = sk.sign_digest(&signed);
     let pk = sk.public_key();
 
     let mut neg_sig_bytes = sig.to_bytes();
     neg_sig_bytes[0] ^= sign_bit;
-    let neg_sig = BlsSignature::<S>::from_bytes(&neg_sig_bytes).unwrap();
+    let neg_sig = Bls12Signature::<S>::from_bytes(&neg_sig_bytes).unwrap();
 
     let mut neg_pk_bytes = pk.to_bytes();
     neg_pk_bytes[0] ^= sign_bit;
-    let neg_pk = BlsPublicKey::<S>::from_bytes(&neg_pk_bytes).unwrap();
+    let neg_pk = Bls12PublicKey::<S>::from_bytes(&neg_pk_bytes).unwrap();
 
-    let identity = BlsSignature::<S>::aggregate(&[&sig, &neg_sig]).unwrap();
+    let identity = Bls12Signature::<S>::aggregate(&[&sig, &neg_sig]).unwrap();
     // The outcome must not depend on the message, signed or otherwise.
     for msg in [signed, MSG_DEADBEEF] {
       let res = identity.fast_verify_aggregates_digest(&msg, &[&pk, &neg_pk]);
@@ -609,18 +609,18 @@ mod tests {
   /// by computation, not off the wire.
   #[rstest]
   fn chia_identity_encodes_canonically() {
-    let sk = BlsSecretKey::<BlsScChia>::from_ikm(&RSEED[0]).unwrap();
+    let sk = Bls12SecretKey::<BlsScChia>::from_ikm(&RSEED[0]).unwrap();
     let sig = sk.sign_digest(&MSG_8BADFOOD);
 
     let mut neg_bytes = sig.to_bytes();
     neg_bytes[0] ^= 0x80;
-    let neg_sig = BlsSignature::<BlsScChia>::from_bytes(&neg_bytes).unwrap();
-    let identity = BlsSignature::<BlsScChia>::aggregate(&[&sig, &neg_sig]).unwrap();
+    let neg_sig = Bls12Signature::<BlsScChia>::from_bytes(&neg_bytes).unwrap();
+    let identity = Bls12Signature::<BlsScChia>::aggregate(&[&sig, &neg_sig]).unwrap();
 
     let mut expected = [0u8; 96];
     expected[0] = 0xc0;
     assert_eq!(identity.to_bytes(), expected);
-    assert!(BlsSignature::<BlsScChia>::from_bytes(&expected).is_err());
+    assert!(Bls12Signature::<BlsScChia>::from_bytes(&expected).is_err());
   }
 
   #[rstest]
