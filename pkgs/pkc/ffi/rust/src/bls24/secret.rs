@@ -7,6 +7,7 @@
 //! Secret keys and the operations they start.
 
 use crate::bls24::public::PublicKey;
+use crate::bls24::signature::Signature;
 use crate::status::Status;
 
 use dash_pkc::bls24::{Bls24SecretKey, BLS24_SK_LEN};
@@ -79,6 +80,33 @@ impl SecretKey {
     } else {
       Err(Status::VerifyFailed)
     }
+  }
+
+  /// Signs a 32-byte digest.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24SecretKey::from_bytes`] does.
+  pub(crate) fn sign_digest(&self, digest: &[u8; 32]) -> Result<Signature, Status> {
+    Ok(Signature::new(&self.parse()?.sign_digest(digest)))
+  }
+
+  /// Signs `msg`, hashed to the curve.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24SecretKey::from_bytes`] does.
+  pub(crate) fn sign_message(&self, msg: &[u8]) -> Result<Signature, Status> {
+    Ok(Signature::new(&self.parse()?.sign_message(msg)))
+  }
+
+  /// Proves possession of the key.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24SecretKey::from_bytes`] does.
+  pub(crate) fn prove_possession(&self) -> Result<Signature, Status> {
+    Ok(Signature::new(&self.parse()?.prove_possession()))
   }
 }
 

@@ -16,11 +16,13 @@
 extern "C" {
 #endif // defined(__cplusplus)
 /** Bytes in a secret key, a big-endian scalar. */
-#define DASHPKC_BLS24_SK_SIZE  52
+#define DASHPKC_BLS24_SK_SIZE     52
 /** Bytes in a compressed public key, a point in G2. */
-#define DASHPKC_BLS24_PK_SIZE  256
+#define DASHPKC_BLS24_PK_SIZE     256
 /** Bytes in a compressed signature, a point in G1. */
-#define DASHPKC_BLS24_SIG_SIZE 64
+#define DASHPKC_BLS24_SIG_SIZE    64
+/** Bytes in a digest the digest operations take. */
+#define DASHPKC_BLS24_DIGEST_SIZE 32
 
 /** A secret key. */
 typedef struct dashpkc_bls24_sk {
@@ -121,6 +123,85 @@ dashpkc_bls24_pk_from_bytes(const uint8_t* bytes, dashpkc_bls24_pk* out);
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
 dashpkc_bls24_sig_from_bytes(const uint8_t* bytes, dashpkc_bls24_sig* out);
+
+/**
+ * Signs a digest.
+ *
+ * @param[in]  sk     The signing key.
+ * @param[in]  digest DASHPKC_BLS24_DIGEST_SIZE bytes.
+ * @param[out] out    The signature.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sk_sign_digest(
+  const dashpkc_bls24_sk* sk, const uint8_t* digest, dashpkc_bls24_sig* out
+);
+
+/**
+ * Signs a message of any length, hashed to the curve.
+ *
+ * @param[in]  sk  The signing key.
+ * @param[in]  msg The message, NULL only when @p len is zero.
+ * @param[in]  len The length of @p msg.
+ * @param[out] out The signature.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sk_sign_message(
+  const dashpkc_bls24_sk* sk, const uint8_t* msg, size_t len, dashpkc_bls24_sig* out
+);
+
+/**
+ * Proves possession of a secret key by signing its public key.
+ *
+ * @param[in]  sk  The key to prove.
+ * @param[out] out The proof.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_sk_prove_possession(const dashpkc_bls24_sk* sk, dashpkc_bls24_sig* out);
+
+/**
+ * Verifies a signature over a digest.
+ *
+ * @param[in] pk     The signer's public key.
+ * @param[in] digest DASHPKC_BLS24_DIGEST_SIZE bytes.
+ * @param[in] sig    The signature.
+ *
+ * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
+ *         does not.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_pk_verify_digest(
+  const dashpkc_bls24_pk* pk, const uint8_t* digest, const dashpkc_bls24_sig* sig
+);
+
+/**
+ * Verifies a signature over a message of any length.
+ *
+ * @param[in] pk  The signer's public key.
+ * @param[in] msg The message, NULL only when @p len is zero.
+ * @param[in] len The length of @p msg.
+ * @param[in] sig The signature.
+ *
+ * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
+ *         does not.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_pk_verify_message(
+  const dashpkc_bls24_pk* pk, const uint8_t* msg, size_t len, const dashpkc_bls24_sig* sig
+);
+
+/**
+ * Verifies a proof of possession of the secret key behind a public key.
+ *
+ * @param[in] pk  The public key.
+ * @param[in] pop The proof.
+ *
+ * @return DASHPKC_OK when @p pop verifies, DASHPKC_ERR_VERIFY_FAILED when it
+ *         does not.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_pk_verify_possession(const dashpkc_bls24_pk* pk, const dashpkc_bls24_sig* pop);
 #if defined(__cplusplus)
 }
 #endif // defined(__cplusplus)

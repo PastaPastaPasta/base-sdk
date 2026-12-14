@@ -22,6 +22,15 @@ impl Signature {
     Self { bytes: sig.to_bytes() }
   }
 
+  /// Decodes the signature bytes.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24Signature::from_bytes`] does.
+  pub(crate) fn parse(&self) -> Result<Bls24Signature, Status> {
+    Ok(Bls24Signature::from_bytes(&self.bytes)?)
+  }
+
   /// Parses `bytes`.
   ///
   /// # Errors

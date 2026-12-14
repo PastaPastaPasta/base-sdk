@@ -66,3 +66,29 @@ export! {
     emit(out, Signature::from_bytes(array(bytes)?)?)
   }
 }
+
+export! {
+  fn dashpkc_bls24_sk_sign_digest(sk: *const SecretKey, digest: *const u8, out: *mut Signature) {
+    emit(out, one(sk)?.sign_digest(array(digest)?)?)
+  }
+
+  fn dashpkc_bls24_sk_sign_message(sk: *const SecretKey, msg: *const u8, len: usize, out: *mut Signature) {
+    emit(out, one(sk)?.sign_message(many(msg, len)?)?)
+  }
+
+  fn dashpkc_bls24_sk_prove_possession(sk: *const SecretKey, out: *mut Signature) {
+    emit(out, one(sk)?.prove_possession()?)
+  }
+
+  fn dashpkc_bls24_pk_verify_digest(pk: *const PublicKey, digest: *const u8, sig: *const Signature) {
+    one(pk)?.verify_digest(array(digest)?, one(sig)?)
+  }
+
+  fn dashpkc_bls24_pk_verify_message(pk: *const PublicKey, msg: *const u8, len: usize, sig: *const Signature) {
+    one(pk)?.verify_message(many(msg, len)?, one(sig)?)
+  }
+
+  fn dashpkc_bls24_pk_verify_possession(pk: *const PublicKey, pop: *const Signature) {
+    one(pk)?.verify_possession(one(pop)?)
+  }
+}
