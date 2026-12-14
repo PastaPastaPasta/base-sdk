@@ -10,11 +10,11 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/dashpay/base-sdk/pkgs/pkc/ffi/go/pkgs/bls"
+	"github.com/dashpay/base-sdk/pkgs/pkc/ffi/go/pkgs/bls12"
 )
 
 var _ = Describe("Verify", func() {
-	scheme := bls.NewBasicSchemeMPL()
+	scheme := bls12.NewBasicSchemeMPL()
 	msg := []byte{100, 2, 254, 88, 90, 45, 23}
 
 	It("accepts a signature over its own message only", func() {
@@ -33,12 +33,12 @@ var _ = Describe("Verify", func() {
 		sk := keyGen(seed(4))
 		pk := pubKey(sk)
 		hash := hashOf(9)
-		legacy := bls.ThresholdSign(sk, hash)
+		legacy := bls12.ThresholdSign(sk, hash)
 		basic := scheme.Sign(sk, hash[:])
 
-		Expect(bls.ThresholdVerify(pk, hash, legacy)).To(BeTrue())
+		Expect(bls12.ThresholdVerify(pk, hash, legacy)).To(BeTrue())
 		Expect(scheme.Verify(pk, hash[:], legacy)).To(BeFalse())
 		Expect(scheme.Verify(pk, hash[:], basic)).To(BeTrue())
-		Expect(bls.ThresholdVerify(pk, hash, basic)).To(BeFalse())
+		Expect(bls12.ThresholdVerify(pk, hash, basic)).To(BeFalse())
 	})
 })

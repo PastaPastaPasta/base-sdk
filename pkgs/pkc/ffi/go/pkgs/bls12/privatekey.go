@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-package bls
+package bls12
 
 // #include <dashpay/pkc.h>
 import "C"
@@ -79,7 +79,7 @@ func (sk *PrivateKey) Destroy() {
 
 // Format prints a placeholder for every verb, so formatting never leaks sk.
 func (PrivateKey) Format(f fmt.State, _ rune) {
-	_, _ = io.WriteString(f, "bls.PrivateKey(..)")
+	_, _ = io.WriteString(f, "bls12.PrivateKey(..)")
 }
 
 func (sk *PrivateKey) bytes() []byte {

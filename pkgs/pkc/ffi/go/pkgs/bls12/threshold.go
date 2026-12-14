@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-package bls
+package bls12
 
 // #include <dashpay/pkc.h>
 import "C"
@@ -28,7 +28,7 @@ func HashFromString(hexString string) (Hash, error) {
 	var hash Hash
 	data, err := hex.DecodeString(hexString)
 	if err != nil {
-		return hash, fmt.Errorf("bls: %w", err)
+		return hash, fmt.Errorf("bls12: %w", err)
 	}
 	if len(data) != HashSize {
 		return hash, ErrInvalidSize

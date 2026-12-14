@@ -14,7 +14,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/dashpay/base-sdk/pkgs/pkc/ffi/go/pkgs/bls"
+	"github.com/dashpay/base-sdk/pkgs/pkc/ffi/go/pkgs/bls12"
 )
 
 func TestBLS12(t *testing.T) {
@@ -32,8 +32,8 @@ func seed(v byte) []byte {
 	return filled(v, 32)
 }
 
-func hashOf(v byte) bls.Hash {
-	var h bls.Hash
+func hashOf(v byte) bls12.Hash {
+	var h bls12.Hash
 	copy(h[:], seed(v))
 	return h
 }
@@ -44,27 +44,27 @@ func unhex(s string) []byte {
 	return b
 }
 
-func keyGen(s []byte) *bls.PrivateKey {
-	sk, err := bls.NewBasicSchemeMPL().KeyGen(s)
+func keyGen(s []byte) *bls12.PrivateKey {
+	sk, err := bls12.NewBasicSchemeMPL().KeyGen(s)
 	Expect(err).NotTo(HaveOccurred())
 	return sk
 }
 
-func pubKey(sk *bls.PrivateKey) *bls.G1Element {
+func pubKey(sk *bls12.PrivateKey) *bls12.G1Element {
 	pk, err := sk.G1Element()
 	Expect(err).NotTo(HaveOccurred())
 	return pk
 }
 
 // keyFromBytes parses a key, reducing it with modOrder.
-func keyFromBytes(b []byte, modOrder bool) *bls.PrivateKey {
-	sk, err := bls.PrivateKeyFromBytes(b, modOrder)
+func keyFromBytes(b []byte, modOrder bool) *bls12.PrivateKey {
+	sk, err := bls12.PrivateKeyFromBytes(b, modOrder)
 	Expect(err).NotTo(HaveOccurred())
 	return sk
 }
 
 // referenceKeys are the two keys the reference signature vectors use.
-func referenceKeys() (*bls.PrivateKey, *bls.PrivateKey) {
+func referenceKeys() (*bls12.PrivateKey, *bls12.PrivateKey) {
 	secret2 := make([]byte, 32)
 	for i := range secret2 {
 		secret2[i] = byte(i * 314159 % 256)

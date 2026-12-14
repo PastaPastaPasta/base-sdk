@@ -12,7 +12,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/dashpay/base-sdk/pkgs/pkc/ffi/go/pkgs/bls"
+	"github.com/dashpay/base-sdk/pkgs/pkc/ffi/go/pkgs/bls12"
 )
 
 // One invalid encoding per type, from github.com/algorand/bls_sigs_ref,
@@ -20,24 +20,24 @@ import (
 var _ = Describe("G1ElementFromBytes", func() {
 	DescribeTable("refuses",
 		func(in string, want error) {
-			pk, err := bls.G1ElementFromBytes(unhex(in))
+			pk, err := bls12.G1ElementFromBytes(unhex(in))
 			Expect(pk).To(BeNil())
 			Expect(err).To(MatchError(want))
 		},
 		Entry("a bad tag",
 			"3a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaaa",
-			bls.ErrInvalidPublicKey),
+			bls12.ErrInvalidPublicKey),
 		Entry("a short encoding",
 			"9a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaa",
-			bls.ErrInvalidSize),
+			bls12.ErrInvalidSize),
 		Entry("a long encoding",
 			"9a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaaaaa",
-			bls.ErrInvalidSize),
+			bls12.ErrInvalidSize),
 	)
 
 	It("round trips a public key", func() {
 		pk := pubKey(keyGen(seed(3)))
-		back, err := bls.G1ElementFromBytes(pk.Serialize())
+		back, err := bls12.G1ElementFromBytes(pk.Serialize())
 		Expect(err).NotTo(HaveOccurred())
 		Expect(back.EqualTo(pk)).To(BeTrue())
 	})
@@ -46,21 +46,21 @@ var _ = Describe("G1ElementFromBytes", func() {
 var _ = Describe("G2ElementFromBytes", func() {
 	DescribeTable("refuses",
 		func(in string, want error) {
-			sig, err := bls.G2ElementFromBytes(unhex(in))
+			sig, err := bls12.G2ElementFromBytes(unhex(in))
 			Expect(sig).To(BeNil())
 			Expect(err).To(MatchError(want))
 		},
 		Entry("a bad tag",
 			"3a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaaa000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-			bls.ErrInvalidSignature),
+			bls12.ErrInvalidSignature),
 		Entry("a short identity",
 			"c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-			bls.ErrInvalidSize),
+			bls12.ErrInvalidSize),
 	)
 
 	It("round trips a signature", func() {
-		sig := bls.NewBasicSchemeMPL().Sign(keyGen(seed(3)), []byte{1, 2, 3})
-		back, err := bls.G2ElementFromBytes(sig.Serialize())
+		sig := bls12.NewBasicSchemeMPL().Sign(keyGen(seed(3)), []byte{1, 2, 3})
+		back, err := bls12.G2ElementFromBytes(sig.Serialize())
 		Expect(err).NotTo(HaveOccurred())
 		Expect(back.EqualTo(sig)).To(BeTrue())
 	})
@@ -73,15 +73,15 @@ var _ = Describe("PrivateKeyFromBytes", func() {
 
 	It("refuses input other than 32 bytes", func() {
 		for _, in := range [][]byte{nil, {}, filled(1, 31), filled(1, 33)} {
-			sk, err := bls.PrivateKeyFromBytes(in, false)
+			sk, err := bls12.PrivateKeyFromBytes(in, false)
 			Expect(sk).To(BeNil())
-			Expect(err).To(MatchError(bls.ErrInvalidSize))
+			Expect(err).To(MatchError(bls12.ErrInvalidSize))
 		}
 	})
 
 	It("refuses a scalar at or above the order unless reducing", func() {
-		_, err := bls.PrivateKeyFromBytes(orderPlusOne, false)
-		Expect(err).To(MatchError(bls.ErrInvalidSecretKey))
+		_, err := bls12.PrivateKeyFromBytes(orderPlusOne, false)
+		Expect(err).To(MatchError(bls12.ErrInvalidSecretKey))
 		Expect(keyFromBytes(orderPlusOne, true).Serialize()).To(Equal(one))
 	})
 
@@ -91,27 +91,27 @@ var _ = Describe("PrivateKeyFromBytes", func() {
 	})
 
 	It("refuses a key that reduces to zero", func() {
-		_, err := bls.PrivateKeyFromBytes(order, true)
-		Expect(err).To(MatchError(bls.ErrZeroScalar))
-		_, err = bls.PrivateKeyFromBytes(filled(0, 32), false)
-		Expect(err).To(MatchError(bls.ErrInvalidSecretKey))
+		_, err := bls12.PrivateKeyFromBytes(order, true)
+		Expect(err).To(MatchError(bls12.ErrZeroScalar))
+		_, err = bls12.PrivateKeyFromBytes(filled(0, 32), false)
+		Expect(err).To(MatchError(bls12.ErrInvalidSecretKey))
 	})
 })
 
 // Vectors from the bls-signatures Go bindings, TestHashFromString.
 var _ = Describe("HashFromString", func() {
 	It("reads the bytes in reverse", func() {
-		hash, err := bls.HashFromString("0000000000000000000000000000000000000000000000000000000000000001")
+		hash, err := bls12.HashFromString("0000000000000000000000000000000000000000000000000000000000000001")
 		Expect(err).NotTo(HaveOccurred())
-		Expect(hash).To(Equal(bls.Hash{1}))
+		Expect(hash).To(Equal(bls12.Hash{1}))
 	})
 
 	It("refuses input other than 32 bytes, or non-hex input", func() {
-		_, err := bls.HashFromString("")
-		Expect(err).To(MatchError(bls.ErrInvalidSize))
-		_, err = bls.HashFromString("000000000000000000000000000000000000000000000000000000000000000000")
-		Expect(err).To(MatchError(bls.ErrInvalidSize))
-		_, err = bls.HashFromString("_+")
+		_, err := bls12.HashFromString("")
+		Expect(err).To(MatchError(bls12.ErrInvalidSize))
+		_, err = bls12.HashFromString("000000000000000000000000000000000000000000000000000000000000000000")
+		Expect(err).To(MatchError(bls12.ErrInvalidSize))
+		_, err = bls12.HashFromString("_+")
 		Expect(err).To(MatchError(ContainSubstring("invalid byte")))
 	})
 })

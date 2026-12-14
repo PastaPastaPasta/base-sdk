@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-package bls
+package bls12
 
 // #cgo CFLAGS: -I${SRCDIR}/../../../c/include -I${SRCDIR}/../../../../../../meta/ffi/include -DDASHPAY_STATIC
 // #cgo LDFLAGS: ${SRCDIR}/../../../../../../target/release/libdashpkc.a
@@ -76,13 +76,13 @@ var messages = map[Error]string{
 // Error describes the failure.
 func (e Error) Error() string {
 	if msg, ok := messages[e]; ok {
-		return "bls: " + msg
+		return "bls12: " + msg
 	}
-	return "bls: unknown native error"
+	return "bls12: unknown native error"
 }
 
 // ErrInvalidSize reports input bytes of the wrong length for their type.
-var ErrInvalidSize = errors.New("bls: input has the wrong size")
+var ErrInvalidSize = errors.New("bls12: input has the wrong size")
 
 // Sizes of the serialized values.
 const (

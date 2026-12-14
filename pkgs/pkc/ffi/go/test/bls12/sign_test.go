@@ -10,11 +10,11 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/dashpay/base-sdk/pkgs/pkc/ffi/go/pkgs/bls"
+	"github.com/dashpay/base-sdk/pkgs/pkc/ffi/go/pkgs/bls12"
 )
 
 var _ = Describe("Sign", func() {
-	scheme := bls.NewBasicSchemeMPL()
+	scheme := bls12.NewBasicSchemeMPL()
 
 	It("matches the reference signatures of fixed keys", func() {
 		sk1, sk2 := referenceKeys()

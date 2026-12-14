@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-package bls
+package bls12
 
 // #include <dashpay/pkc.h>
 import "C"

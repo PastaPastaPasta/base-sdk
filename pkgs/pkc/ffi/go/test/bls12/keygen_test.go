@@ -12,15 +12,15 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/dashpay/base-sdk/pkgs/pkc/ffi/go/pkgs/bls"
+	"github.com/dashpay/base-sdk/pkgs/pkc/ffi/go/pkgs/bls12"
 )
 
 var _ = Describe("KeyGen", func() {
-	scheme := bls.NewBasicSchemeMPL()
+	scheme := bls12.NewBasicSchemeMPL()
 
 	It("refuses a seed shorter than 32 bytes", func() {
 		_, err := scheme.KeyGen(filled(8, 31))
-		Expect(err).To(MatchError(bls.ErrInvalidKeyMaterial))
+		Expect(err).To(MatchError(bls12.ErrInvalidKeyMaterial))
 		_, err = scheme.KeyGen(filled(8, 32))
 		Expect(err).NotTo(HaveOccurred())
 	})
@@ -37,9 +37,9 @@ var _ = Describe("PrivateKey", func() {
 		sk := keyGen(seed(0))
 		for _, out := range []string{
 			fmt.Sprintf("%v", sk), fmt.Sprintf("%+v", *sk), fmt.Sprintf("%#v", sk),
-			fmt.Sprintf("%x", sk), fmt.Sprintf("%d", *sk), fmt.Sprint([]*bls.PrivateKey{sk}),
+			fmt.Sprintf("%x", sk), fmt.Sprintf("%d", *sk), fmt.Sprint([]*bls12.PrivateKey{sk}),
 		} {
-			Expect(out).To(ContainSubstring("bls.PrivateKey(..)"))
+			Expect(out).To(ContainSubstring("bls12.PrivateKey(..)"))
 		}
 	})
 
@@ -48,6 +48,6 @@ var _ = Describe("PrivateKey", func() {
 		sk.Destroy()
 		Expect(sk.Serialize()).To(Equal(filled(0, 32)))
 		_, err := sk.G1Element()
-		Expect(err).To(MatchError(bls.ErrInvalidSecretKey))
+		Expect(err).To(MatchError(bls12.ErrInvalidSecretKey))
 	})
 })
