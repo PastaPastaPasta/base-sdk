@@ -27,6 +27,20 @@ license = "MIT"
 repository = "https://github.com/dashpay/base-sdk"
 rust-version = "1.89.0"
 
+# The harness tests replay the corpora in the dev profile, so the fuzzers and
+# the crates under test build optimised there.
+[profile.dev.package.bells]
+opt-level = 3
+
+[profile.dev.package.bells-fuzz]
+opt-level = 3
+
+[profile.dev.package.dash-pow]
+opt-level = 3
+
+[profile.dev.package.dash-pow-fuzz]
+opt-level = 3
+
 # Overflows and failed debug assertions must panic so the fuzzer sees them,
 # even when the targets are built without `cargo afl`.
 [profile.release]
