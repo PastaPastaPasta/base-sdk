@@ -535,7 +535,7 @@ mod tests {
   }
 
   fn load_kat<S: BlsScheme>(scheme: &str) -> Kat<S> {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_dh").scope(scheme);
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_dh").scope(scheme);
     let v: EnvelopeVec = corpus.value("envelope");
 
     Kat {

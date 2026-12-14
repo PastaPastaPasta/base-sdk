@@ -532,7 +532,7 @@ mod tests {
   }
 
   fn assert_derive_pk<S: BlsScheme>(scheme: &str) {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_keygen").scope(scheme);
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_keygen").scope(scheme);
     let vecs: Vec<KeygenVec> = corpus.vectors("derive_pk");
     for v in &vecs {
       let sk = BlsSecretKey::<S>::from_bytes(&arr_from_hex(&v.sk)).unwrap();
@@ -612,7 +612,7 @@ mod tests {
 
   /// Summing scalars is scheme-independent, so one corpus serves both.
   fn assert_aggregate_vectors<S: BlsScheme>() {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_aggregate").scope("base");
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_aggregate").scope("base");
     let vecs: Vec<AggSkVec> = corpus.vectors("sk");
 
     for v in &vecs {

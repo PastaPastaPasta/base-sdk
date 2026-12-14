@@ -240,7 +240,7 @@ mod tests {
   }
 
   fn assert_secure_verify<S: BlsScheme>(scheme: &str) {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_secure_aggregate").scope(scheme);
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_secure_aggregate").scope(scheme);
     let vecs: Vec<SecureVec> = corpus.vectors("verify");
     for v in &vecs {
       let pks: Vec<BlsPublicKey<S>> = v
@@ -327,7 +327,7 @@ mod tests {
   }
 
   fn assert_aggregate_verify_matches_vectors<S: BlsScheme>(scheme: &str) {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_aggregate").scope(scheme);
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_aggregate").scope(scheme);
     let vecs: Vec<AggVerifyVec> = corpus.vectors("verify");
     assert!(!vecs.is_empty(), "corpus section is empty");
 
@@ -359,7 +359,7 @@ mod tests {
   }
 
   fn assert_aggregate_verify_messages_matches_vectors<S: BlsScheme>(scheme: &str) {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_aggregate").scope(scheme);
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_aggregate").scope(scheme);
     let vecs: Vec<AggVerifyVec> = corpus.vectors("verify_message");
     assert!(!vecs.is_empty(), "corpus section is empty");
 
@@ -392,7 +392,7 @@ mod tests {
 
   #[rstest]
   fn chia_secure_verify_message_matches_vectors() {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_secure_aggregate").scope("chia");
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_secure_aggregate").scope("chia");
     let vecs: Vec<SecureVec> = corpus.vectors("verify_message");
     assert!(!vecs.is_empty(), "corpus section is empty");
 
@@ -446,7 +446,7 @@ mod tests {
   /// own verifier above, so only the recorded aggregate can catch a convention
   /// that is self-consistent and still not canonical.
   fn assert_secure_aggregate_matches_vectors<S: BlsScheme>(scheme: &str) {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_secure_aggregate").scope(scheme);
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_secure_aggregate").scope(scheme);
     let vecs: Vec<SecureVec> = corpus.vectors("verify");
     for v in &vecs {
       let pks: Vec<BlsPublicKey<S>> = v
@@ -556,7 +556,7 @@ mod tests {
   }
 
   fn assert_aggregate_vectors<S: BlsScheme>(scheme: &str) {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_aggregate").scope(scheme);
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_aggregate").scope(scheme);
     let vecs: Vec<AggSigVec> = corpus.vectors("sig");
 
     for v in &vecs {

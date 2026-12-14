@@ -281,7 +281,7 @@ mod tests {
     }
   }
 
-  /// Every `bls_read` input reads as in the reference implementation.
+  /// Every `bls12_read` input reads as in the reference implementation.
   ///
   /// `is_canonical` follows its outcome. A valid input decodes to a signature
   /// that encodes back to it, except a legacy encoding whose `x` the corpus
@@ -463,7 +463,7 @@ mod tests {
   /// The scheme-level KAT pins `BlsScheme::sign`; this pins that the wrapper's
   /// byte-oriented bridge is still wired to it, message length checks included.
   fn assert_signing_matches_vectors<S: BlsScheme>(scheme: &str) {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_sign").scope(scheme);
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_sign").scope(scheme);
     let vecs: Vec<SignVec> = corpus.vectors("sign");
 
     for v in &vecs {
@@ -481,7 +481,7 @@ mod tests {
   }
 
   fn assert_message_signing_matches_vectors<S: BlsScheme>(scheme: &str) {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_sign").scope(scheme);
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_sign").scope(scheme);
     let vecs: Vec<SignVec> = corpus.vectors("sign_message");
     assert!(!vecs.is_empty(), "corpus section is empty");
 

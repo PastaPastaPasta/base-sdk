@@ -281,7 +281,7 @@ mod tests {
 
   #[test]
   fn dh_exchange_matches_vectors() {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_dh").scope("ietf");
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_dh").scope("ietf");
     let vecs: Vec<DhVector> = corpus.vectors("dh");
 
     for v in &vecs {
@@ -345,7 +345,7 @@ mod tests {
 
   #[test]
   fn signing_matches_vectors() {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_sign").scope("ietf");
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_sign").scope("ietf");
     let vecs: Vec<SignVector> = corpus.vectors("sign");
 
     for v in &vecs {

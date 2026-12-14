@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-// Writes bls_aggregate.json5, aggregates and their verdicts.
+// Writes bls12_aggregate.json5, aggregates and their verdicts.
 
 #include "util/common.hpp"
 

@@ -200,7 +200,7 @@ mod tests {
   const BASIC: i32 = Scheme::Basic.tag();
   const LEGACY: i32 = Scheme::Legacy.tag();
 
-  // The key, digest and signature come from the dash-pkc `bls_sign` corpus.
+  // The key, digest and signature come from the dash-pkc `bls12_sign` corpus.
   const SK: &str = "0101010101010101010101010101010101010101010101010101010101010101";
   const DIGEST: &str = "289e5175e02c788c2d442cfe81d6be0533d8c13e253ef763fda45d37accfe4d4";
   const LEGACY_SIG: &str = concat!(

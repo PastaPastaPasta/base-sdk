@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-// Writes bls_secure_aggregate.json5, secure aggregates of signatures.
+// Writes bls12_secure_aggregate.json5, secure aggregates of signatures.
 
 #include "util/common.hpp"
 

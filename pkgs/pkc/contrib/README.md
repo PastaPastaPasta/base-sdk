@@ -11,16 +11,16 @@ published test suite.
 | Corpus | Generator | Dash Core | dashj | ELIP-0222 | NIST | Wycheproof |
 | --- | --- | --- | --- | --- | --- | --- |
 | `aes_cbc_pkcs5.json5` | _Not applicable_ | | | | | ✅ |
-| `bls_aggregate.json5` | `gen_aggregate.cpp` | ✅ | | | | |
-| `bls_envelope.json5` | `gen_envelope.cpp` | ✅ | | | | |
-| `bls_hash.json5` | `gen_hash.cpp` | ✅ | | | | |
-| `bls_keygen.json5` | `gen_keygen.cpp` | ✅ | | | | |
-| `bls_llmq_100.json5` | `gen_llmq_100.cpp` | ✅ | | | | |
-| `bls_read.json5` | `gen_read.cpp` | ✅ | | | | |
-| `bls_secure_aggregate.json5` | `gen_secure_aggregate.cpp` | ✅ | | | | |
-| `bls_serialize.json5` | `gen_serialize.cpp` | ✅ | | | | |
-| `bls_sign.json5` | `gen_sign.cpp` | ✅ | | | | |
-| `bls_threshold.json5` | `gen_threshold.cpp` | ✅ | | | | |
+| `bls12_aggregate.json5` | `gen_aggregate.cpp` | ✅ | | | | |
+| `bls12_envelope.json5` | `gen_envelope.cpp` | ✅ | | | | |
+| `bls12_hash.json5` | `gen_hash.cpp` | ✅ | | | | |
+| `bls12_keygen.json5` | `gen_keygen.cpp` | ✅ | | | | |
+| `bls12_llmq_100.json5` | `gen_llmq_100.cpp` | ✅ | | | | |
+| `bls12_read.json5` | `gen_read.cpp` | ✅ | | | | |
+| `bls12_secure_aggregate.json5` | `gen_secure_aggregate.cpp` | ✅ | | | | |
+| `bls12_serialize.json5` | `gen_serialize.cpp` | ✅ | | | | |
+| `bls12_sign.json5` | `gen_sign.cpp` | ✅ | | | | |
+| `bls12_threshold.json5` | `gen_threshold.cpp` | ✅ | | | | |
 | `ecdh_secp256k1.json5` | _Not applicable_ | | | | | ✅ |
 | `ecdsa_envelope.json5` | _Not applicable_ | | ✅ | | | |
 | `hke_elip0222.json5` | _Not applicable_ | | | ✅ | | |
@@ -37,17 +37,17 @@ published test suite.
 The programs here write the BLS corpora from libraries used by the release implementation. Each program prints its
 corpus on stdout.
 
-`bls_llmq_100.json5`'s `member_pks` and `member_sig` values are fixed inputs derived from a LLMQ session conducted on
+`bls12_llmq_100.json5`'s `member_pks` and `member_sig` values are fixed inputs derived from a LLMQ session conducted on
 regtest, which the program checks against the commitment hash it computes.
 
-`bls_hash.json5` repeats the legacy map's hashing and reduction steps with `relic`, which the library does not expose.
+`bls12_hash.json5` repeats the legacy map's hashing and reduction steps with `relic`, which the library does not expose.
 It then runs the map's own encoding and cofactor steps on the field elements it writes, and stops unless they give the
 library's point. That ties every value but the order of the two pairs of tags, which the sum of their encodings do not
 show.
 
-`bls_read.json5` records how the library reads key and signature bytes under each scheme, as `gen_read.cpp` describes.
+`bls12_read.json5` records how the library reads key and signature bytes under each scheme, as `gen_read.cpp` describes.
 
-`bls_envelope.json5` records envelopes keyed by each encoding of the shared point. The release's ephemeral-static
+`bls12_envelope.json5` records envelopes keyed by each encoding of the shared point. The release's ephemeral-static
 encryption keys each envelope with the point's basic encoding, so `gen_envelope.cpp` builds the envelopes keyed by its
 legacy encoding from the release's key exchange, serialization and AES, which reproduce the release's envelopes under
 the basic encoding.

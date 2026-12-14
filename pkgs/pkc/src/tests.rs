@@ -159,14 +159,14 @@ pub mod bls {
     /// silently instead of failing.
     pub fn ser_pairs(kind: SerType) -> Vec<(String, String)> {
       let section = kind.to_string();
-      let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_serialize");
+      let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_serialize");
       let legacy: Vec<String> = corpus.scope("chia").vectors(&section);
       let ietf: Vec<String> = corpus.scope("ietf").vectors(&section);
-      assert_eq!(legacy.len(), ietf.len(), "bls_serialize: {section} arms must pair by index");
+      assert_eq!(legacy.len(), ietf.len(), "bls12_serialize: {section} arms must pair by index");
       legacy.into_iter().zip(ietf).collect()
     }
 
-    /// The reference implementation's outcome for one `bls_read` input.
+    /// The reference implementation's outcome for one `bls12_read` input.
     #[derive(Clone, Copy, Debug, Eq, PartialEq, ::serde::Deserialize)]
     #[serde(rename_all = "lowercase")]
     pub enum ReadOutcome {
@@ -184,7 +184,7 @@ pub mod bls {
       Off,
     }
 
-    /// One `bls_read` input, its outcome under each scheme and, when the
+    /// One `bls12_read` input, its outcome under each scheme and, when the
     /// legacy scheme reads it as valid, whether its `x` has a curve point.
     #[derive(Debug, ::serde::Deserialize)]
     pub struct ReadVector {
@@ -203,9 +203,9 @@ pub mod bls {
       }
     }
 
-    /// The `bls_read` vectors of one kind.
+    /// The `bls12_read` vectors of one kind.
     pub fn read_vectors(kind: SerType) -> Vec<ReadVector> {
-      Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_read").vectors(&kind.to_string())
+      Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_read").vectors(&kind.to_string())
     }
 
     /// Whether the legacy G1 encoding `b` holds an `x` with no point on the

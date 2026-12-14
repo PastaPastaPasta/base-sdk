@@ -532,7 +532,7 @@ mod tests {
   /// Secret key recovery over the reference implementation's shares and ids
   /// yields the master key it recorded, from every recorded subset.
   fn assert_sk_recovery_matches_vectors<S: BlsScheme>(scheme: &str) {
-    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_threshold")
+    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_threshold")
       .scope(scheme)
       .into_value();
 
@@ -725,7 +725,7 @@ mod tests {
   /// End-to-end quorum DKG validation against reference vectors, exercising the
   /// full flow: contribute -> verify -> commit -> finalize.
   fn assert_llmq_contribute_vvec<S: BlsScheme>(scheme: &str) {
-    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_llmq_100")
+    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_llmq_100")
       .scope(scheme)
       .into_value();
     let t = f["inputs"]["t"].as_u64().unwrap() as usize;
@@ -753,7 +753,7 @@ mod tests {
   }
 
   fn assert_llmq_contribute_sk_shares<S: BlsScheme>(scheme: &str) {
-    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_llmq_100")
+    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_llmq_100")
       .scope(scheme)
       .into_value();
     let n = f["inputs"]["n"].as_u64().unwrap() as usize;
@@ -775,7 +775,7 @@ mod tests {
   }
 
   fn assert_llmq_verify_contributions<S: BlsScheme>(scheme: &str) {
-    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_llmq_100")
+    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_llmq_100")
       .scope(scheme)
       .into_value();
     let member_ids: Vec<String> = f["inputs"]["member_ids"]
@@ -831,7 +831,7 @@ mod tests {
   }
 
   fn assert_llmq_commit_quorum_key<S: BlsScheme>(scheme: &str) {
-    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_llmq_100")
+    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_llmq_100")
       .scope(scheme)
       .into_value();
 
@@ -868,7 +868,7 @@ mod tests {
   }
 
   fn assert_llmq_commit_sk_share<S: BlsScheme>(scheme: &str) {
-    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_llmq_100")
+    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_llmq_100")
       .scope(scheme)
       .into_value();
 
@@ -902,7 +902,7 @@ mod tests {
   }
 
   fn assert_llmq_commit_sig<S: BlsScheme>(scheme: &str, hash_field: &str, label: &str) {
-    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_llmq_100")
+    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_llmq_100")
       .scope(scheme)
       .into_value();
 
@@ -938,7 +938,7 @@ mod tests {
   /// The quorum secret recovered from the signers' shares is the key behind
   /// the reference quorum public key.
   fn assert_llmq_finalize_recover_quorum_sk<S: BlsScheme>(scheme: &str) {
-    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_llmq_100")
+    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_llmq_100")
       .scope(scheme)
       .into_value();
     let fin = &f["finalize"];
@@ -980,7 +980,7 @@ mod tests {
   }
 
   fn assert_llmq_finalize_recover_quorum_sig<S: BlsScheme>(scheme: &str) {
-    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_llmq_100")
+    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_llmq_100")
       .scope(scheme)
       .into_value();
     let fin = &f["finalize"];
@@ -1052,7 +1052,7 @@ mod tests {
   }
 
   fn assert_llmq_finalize_aggregated_member_sigs<S: BlsScheme>(scheme: &str) {
-    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_llmq_100")
+    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_llmq_100")
       .scope(scheme)
       .into_value();
     let commits = f["commit"].as_array().unwrap();

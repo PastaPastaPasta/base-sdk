@@ -424,7 +424,7 @@ mod tests {
       }
 
       fn assert_codec_vectors<S: BlsScheme>(scheme: &str) {
-        let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_envelope").scope(scheme);
+        let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_envelope").scope(scheme);
         let eph_pk = BlsSecretKey::<S>::from_ikm(&RSEED[1]).unwrap().public_key().to_bytes();
 
         for v in corpus.vectors::<EnvelopeVec>("envelope") {
@@ -465,7 +465,7 @@ mod tests {
       /// The corpus records an empty ciphertext for an empty plaintext, which
       /// the crate neither writes nor decrypts.
       fn assert_encrypted_vectors<S: BlsScheme, T: BlsScheme, O: BlsScheme>(scheme: &str, list: &str) {
-        let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_envelope").scope(scheme);
+        let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_envelope").scope(scheme);
         let eph_sk = BlsSecretKey::<S>::from_ikm(&RSEED[1]).unwrap();
         let (mut decrypted, mut empty, mut reproduced) = (0, 0, 0);
 

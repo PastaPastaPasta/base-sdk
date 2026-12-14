@@ -245,7 +245,7 @@ mod tests {
 
   #[test]
   fn hash_to_fp_matches_vectors() {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_hash");
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_hash");
     let vecs: Vec<HashVector> = corpus.vectors("chia");
 
     for v in &vecs {

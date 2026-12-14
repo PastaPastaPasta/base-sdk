@@ -224,7 +224,7 @@ mod tests {
   /// polynomial leaves nothing to assert against but a round trip. `full_sig`
   /// cross-checks interpolation against the master's own signature.
   fn assert_recovery_matches_vectors<S: BlsScheme>(scheme: &str) {
-    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_threshold")
+    let f: Value = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_threshold")
       .scope(scheme)
       .into_value();
     let case = &f["recover_sig"];

@@ -260,7 +260,7 @@ mod tests {
   }
 
   fn assert_dh_matches_vectors<S: BlsScheme>(scheme: &str) {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_dh").scope(scheme);
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_dh").scope(scheme);
     let vecs: Vec<DhVec> = corpus.vectors("dh");
 
     for v in &vecs {
@@ -580,7 +580,7 @@ mod tests {
     assert!(bytes.to::<BlsScChia>().is_err());
   }
 
-  /// Every `bls_read` input reads as in the reference implementation.
+  /// Every `bls12_read` input reads as in the reference implementation.
   ///
   /// `is_canonical` follows its outcome. A valid input decodes to a key that
   /// encodes back to it, except a legacy encoding whose `x` the corpus marks
@@ -633,7 +633,7 @@ mod tests {
   }
 
   fn assert_aggregate_vectors<S: BlsScheme>(scheme: &str) {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_aggregate").scope(scheme);
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_aggregate").scope(scheme);
     let vecs: Vec<AggPkVec> = corpus.vectors("pk");
 
     for v in &vecs {
@@ -656,7 +656,7 @@ mod tests {
   }
 
   fn assert_secure_aggregate_is_what_verify_checks<S: BlsScheme>(scheme: &str) {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_secure_aggregate").scope(scheme);
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_secure_aggregate").scope(scheme);
     let vecs: Vec<SecureVec> = corpus.vectors("verify");
     assert!(!vecs.is_empty(), "corpus section is empty");
 
