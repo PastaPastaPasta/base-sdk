@@ -168,11 +168,13 @@ type_cvrt!(TryFrom<Bls24EsEnvelopeBytes> for Bls24EsEnvelope, Bls24Error, |bytes
 });
 
 impl Bls24EsEnvelopeBytes {
-  /// Validates the ephemeral key.
+  /// Validates the ephemeral key and the ciphertext length.
   ///
   /// # Errors
   ///
-  /// Returns `InvalidPublicKey` when the ephemeral key is not a valid point.
+  /// Returns `InvalidPublicKey` when the ephemeral key is not a valid point,
+  /// or `InvalidCiphertextLength` when the ciphertext is shorter than a
+  /// [`BLS24_TAG_LEN`]-byte tag.
   pub fn to(&self) -> Result<Bls24EsEnvelope, Bls24Error> {
     Bls24EsEnvelope::try_from(self)
   }
@@ -260,11 +262,13 @@ type_cvrt!(TryFrom<Bls24EsMultiEnvelopeBytes> for Bls24EsMultiEnvelope, Bls24Err
 });
 
 impl Bls24EsMultiEnvelopeBytes {
-  /// Validates the ephemeral key.
+  /// Validates the ephemeral key and the ciphertext lengths.
   ///
   /// # Errors
   ///
-  /// Returns `InvalidPublicKey` when the ephemeral key is not a valid point.
+  /// Returns `InvalidPublicKey` when the ephemeral key is not a valid point,
+  /// or `InvalidCiphertextLength` when a ciphertext is shorter than a
+  /// [`BLS24_TAG_LEN`]-byte tag.
   pub fn to(&self) -> Result<Bls24EsMultiEnvelope, Bls24Error> {
     Bls24EsMultiEnvelope::try_from(self)
   }
