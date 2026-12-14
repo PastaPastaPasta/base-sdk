@@ -108,6 +108,33 @@ impl SecretKey {
   pub(crate) fn prove_possession(&self) -> Result<Signature, Status> {
     Ok(Signature::new(&self.parse()?.prove_possession()))
   }
+
+  /// Adds `tweak` to the key, modulo the group order.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24SecretKey::add_tweak`] does, or as the parser does.
+  pub(crate) fn add_tweak(&self, tweak: &[u8; BLS24_SK_LEN]) -> Result<Self, Status> {
+    Ok(Self::new(&self.parse()?.add_tweak(tweak)?))
+  }
+
+  /// Multiplies the key by `tweak`, modulo the group order.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24SecretKey::mul_tweak`] does, or as the parser does.
+  pub(crate) fn mul_tweak(&self, tweak: &[u8; BLS24_SK_LEN]) -> Result<Self, Status> {
+    Ok(Self::new(&self.parse()?.mul_tweak(tweak)?))
+  }
+
+  /// Negates the key, modulo the group order.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24SecretKey::negate`] does, or as the parser does.
+  pub(crate) fn negate(&self) -> Result<Self, Status> {
+    Ok(Self::new(&self.parse()?.negate()?))
+  }
 }
 
 impl Drop for SecretKey {

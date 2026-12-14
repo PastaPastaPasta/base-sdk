@@ -202,6 +202,82 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_pk_verify_message(
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
 dashpkc_bls24_pk_verify_possession(const dashpkc_bls24_pk* pk, const dashpkc_bls24_sig* pop);
+
+/**
+ * Adds a tweak to a secret key, modulo the group order.
+ *
+ * @param[in]  sk    A secret key.
+ * @param[in]  tweak DASHPKC_BLS24_SK_SIZE bytes, a big-endian integer below
+ *                   the group order.
+ * @param[out] out   The sum.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_sk_add_tweak(const dashpkc_bls24_sk* sk, const uint8_t* tweak, dashpkc_bls24_sk* out);
+
+/**
+ * Multiplies a secret key by a tweak, modulo the group order.
+ *
+ * @param[in]  sk    A secret key.
+ * @param[in]  tweak DASHPKC_BLS24_SK_SIZE bytes, a nonzero big-endian integer
+ *                   below the group order.
+ * @param[out] out   The product.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_sk_mul_tweak(const dashpkc_bls24_sk* sk, const uint8_t* tweak, dashpkc_bls24_sk* out);
+
+/**
+ * Negates a secret key, modulo the group order.
+ *
+ * @param[in]  sk  A secret key.
+ * @param[out] out The negation.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_sk_negate(const dashpkc_bls24_sk* sk, dashpkc_bls24_sk* out);
+
+/**
+ * Adds the generator times a tweak to a public key, matching
+ * dashpkc_bls24_sk_add_tweak on its secret key.
+ *
+ * @param[in]  pk    A public key.
+ * @param[in]  tweak DASHPKC_BLS24_SK_SIZE bytes, a big-endian integer below
+ *                   the group order.
+ * @param[out] out   The sum.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_pk_add_tweak(const dashpkc_bls24_pk* pk, const uint8_t* tweak, dashpkc_bls24_pk* out);
+
+/**
+ * Multiplies a public key by a tweak, matching dashpkc_bls24_sk_mul_tweak on
+ * its secret key.
+ *
+ * @param[in]  pk    A public key.
+ * @param[in]  tweak DASHPKC_BLS24_SK_SIZE bytes, a nonzero big-endian integer
+ *                   below the group order.
+ * @param[out] out   The product.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_pk_mul_tweak(const dashpkc_bls24_pk* pk, const uint8_t* tweak, dashpkc_bls24_pk* out);
+
+/**
+ * Negates a public key, matching dashpkc_bls24_sk_negate on its secret key.
+ *
+ * @param[in]  pk  A public key.
+ * @param[out] out The negation.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_pk_negate(const dashpkc_bls24_pk* pk, dashpkc_bls24_pk* out);
 #if defined(__cplusplus)
 }
 #endif // defined(__cplusplus)

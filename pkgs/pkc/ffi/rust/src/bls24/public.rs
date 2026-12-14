@@ -9,7 +9,7 @@
 use crate::bls24::signature::Signature;
 use crate::status::Status;
 
-use dash_pkc::bls24::{Bls24PublicKey, BLS24_PK_LEN};
+use dash_pkc::bls24::{Bls24PublicKey, BLS24_PK_LEN, BLS24_SK_LEN};
 
 /// A public key, laid out as `dashpkc_bls24_pk`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -69,5 +69,32 @@ impl PublicKey {
   /// parsers do.
   pub(crate) fn verify_possession(&self, pop: &Signature) -> Result<(), Status> {
     Ok(self.parse()?.verify_possession(&pop.parse()?)?)
+  }
+
+  /// Adds the generator times `tweak` to the key.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24PublicKey::add_tweak`] does, or as the parser does.
+  pub(crate) fn add_tweak(&self, tweak: &[u8; BLS24_SK_LEN]) -> Result<Self, Status> {
+    Ok(Self::new(&self.parse()?.add_tweak(tweak)?))
+  }
+
+  /// Multiplies the key by `tweak`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24PublicKey::mul_tweak`] does, or as the parser does.
+  pub(crate) fn mul_tweak(&self, tweak: &[u8; BLS24_SK_LEN]) -> Result<Self, Status> {
+    Ok(Self::new(&self.parse()?.mul_tweak(tweak)?))
+  }
+
+  /// Negates the key.
+  ///
+  /// # Errors
+  ///
+  /// Fails as the parser does.
+  pub(crate) fn negate(&self) -> Result<Self, Status> {
+    Ok(Self::new(&self.parse()?.negate()?))
   }
 }
