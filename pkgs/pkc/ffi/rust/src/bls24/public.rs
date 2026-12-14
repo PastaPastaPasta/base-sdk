@@ -6,7 +6,9 @@
 
 //! Public keys and the operations they start.
 
+use crate::bls24::parse_all;
 use crate::bls24::signature::Signature;
+use crate::prelude::*;
 use crate::status::Status;
 
 use dash_pkc::bls24::{Bls24PublicKey, BLS24_PK_LEN, BLS24_SK_LEN};
@@ -96,5 +98,16 @@ impl PublicKey {
   /// Fails as the parser does.
   pub(crate) fn negate(&self) -> Result<Self, Status> {
     Ok(Self::new(&self.parse()?.negate()?))
+  }
+
+  /// Sums `pks`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24PublicKey::aggregate`] does, or as the parser does.
+  pub(crate) fn aggregate(pks: &[Self]) -> Result<Self, Status> {
+    let keys = parse_all(pks, Self::parse)?;
+    let refs: Vec<_> = keys.iter().collect();
+    Ok(Self::new(&Bls24PublicKey::aggregate(&refs)?))
   }
 }

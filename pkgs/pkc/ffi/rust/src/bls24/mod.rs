@@ -11,3 +11,20 @@ mod exports;
 mod public;
 mod secret;
 mod signature;
+
+use crate::prelude::*;
+use crate::status::Status;
+
+/// Parses every item of a list, for operations that take references.
+///
+/// # Errors
+///
+/// Returns the first error `parse` returns.
+fn parse_all<T, U>(items: &[T], parse: impl Fn(&T) -> Result<U, Status>) -> Result<Vec<U>, Status> {
+  // One allocation holds every item, so each is dropped where it was parsed.
+  let mut parsed = Vec::with_capacity(items.len());
+  for item in items {
+    parsed.push(parse(item)?);
+  }
+  Ok(parsed)
+}

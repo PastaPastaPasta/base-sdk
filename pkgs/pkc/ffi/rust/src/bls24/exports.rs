@@ -11,7 +11,7 @@ use crate::bls24::secret::SecretKey;
 use crate::bls24::signature::Signature;
 use crate::status::code;
 
-use dash_ffi_meta::memops::{array, emit, many, one, wipe};
+use dash_ffi_meta::memops::{array, emit, many, messages, one, wipe};
 use getrandom::SysRng;
 use rand_core::UnwrapErr;
 
@@ -116,5 +116,63 @@ export! {
 
   fn dashpkc_bls24_pk_negate(pk: *const PublicKey, out: *mut PublicKey) {
     emit(out, one(pk)?.negate()?)
+  }
+}
+
+export! {
+  fn dashpkc_bls24_sk_aggregate(sks: *const SecretKey, n: usize, out: *mut SecretKey) {
+    emit(out, SecretKey::aggregate(many(sks, n)?)?)
+  }
+
+  fn dashpkc_bls24_pk_aggregate(pks: *const PublicKey, n: usize, out: *mut PublicKey) {
+    emit(out, PublicKey::aggregate(many(pks, n)?)?)
+  }
+
+  fn dashpkc_bls24_sig_aggregate(sigs: *const Signature, n: usize, out: *mut Signature) {
+    emit(out, Signature::aggregate(many(sigs, n)?)?)
+  }
+
+  fn dashpkc_bls24_sig_sub_insecure(sig: *const Signature, other: *const Signature, out: *mut Signature) {
+    emit(out, one(sig)?.sub_insecure(one(other)?)?)
+  }
+
+  fn dashpkc_bls24_sig_verify_aggregates_digests(
+    sig: *const Signature,
+    digests: *const u8,
+    n_digests: usize,
+    pks: *const PublicKey,
+    n_pks: usize,
+  ) {
+    one(sig)?.verify_aggregates_digests(many(digests.cast::<[u8; 32]>(), n_digests)?, many(pks, n_pks)?)
+  }
+
+  fn dashpkc_bls24_sig_verify_aggregates_messages(
+    sig: *const Signature,
+    msgs: *const u8,
+    msg_lens: *const usize,
+    n_msgs: usize,
+    pks: *const PublicKey,
+    n_pks: usize,
+  ) {
+    one(sig)?.verify_aggregates_messages(&messages(msgs, msg_lens, n_msgs)?, many(pks, n_pks)?)
+  }
+
+  fn dashpkc_bls24_sig_fast_verify_aggregates_digest(
+    sig: *const Signature,
+    digest: *const u8,
+    pks: *const PublicKey,
+    n_pks: usize,
+  ) {
+    one(sig)?.fast_verify_aggregates_digest(array(digest)?, many(pks, n_pks)?)
+  }
+
+  fn dashpkc_bls24_sig_fast_verify_aggregates_message(
+    sig: *const Signature,
+    msg: *const u8,
+    len: usize,
+    pks: *const PublicKey,
+    n_pks: usize,
+  ) {
+    one(sig)?.fast_verify_aggregates_message(many(msg, len)?, many(pks, n_pks)?)
   }
 }

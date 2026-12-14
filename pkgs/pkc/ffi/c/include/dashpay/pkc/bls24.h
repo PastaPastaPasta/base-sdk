@@ -278,6 +278,142 @@ dashpkc_bls24_pk_mul_tweak(const dashpkc_bls24_pk* pk, const uint8_t* tweak, das
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
 dashpkc_bls24_pk_negate(const dashpkc_bls24_pk* pk, dashpkc_bls24_pk* out);
+
+/**
+ * Sums secret keys, modulo the group order.
+ *
+ * @param[in]  sks @p n secret keys.
+ * @param[in]  n   The number of keys.
+ * @param[out] out The sum, the key behind the sum of the keys' signatures.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_sk_aggregate(const dashpkc_bls24_sk* sks, size_t n, dashpkc_bls24_sk* out);
+
+/**
+ * Sums public keys. The sum admits rogue keys, so verify each key's proof of
+ * possession first.
+ *
+ * @param[in]  pks @p n public keys.
+ * @param[in]  n   The number of keys.
+ * @param[out] out The sum.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_pk_aggregate(const dashpkc_bls24_pk* pks, size_t n, dashpkc_bls24_pk* out);
+
+/**
+ * Sums signatures.
+ *
+ * @param[in]  sigs @p n signatures.
+ * @param[in]  n    The number of signatures.
+ * @param[out] out  The sum.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_sig_aggregate(const dashpkc_bls24_sig* sigs, size_t n, dashpkc_bls24_sig* out);
+
+/**
+ * Subtracts a signature from an aggregate, leaving the aggregate of the rest.
+ * Nothing checks that @p other is part of @p sig.
+ *
+ * @param[in]  sig   The aggregate.
+ * @param[in]  other The signature to remove.
+ * @param[out] out   The difference.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sig_sub_insecure(
+  const dashpkc_bls24_sig* sig, const dashpkc_bls24_sig* other, dashpkc_bls24_sig* out
+);
+
+/**
+ * Verifies an aggregate of signatures, each by one key over the digest at
+ * that key's index. Verify each key's proof of possession first.
+ *
+ * @param[in] sig       The aggregate signature.
+ * @param[in] digests   @p n_digests digests of DASHPKC_BLS24_DIGEST_SIZE
+ *                      bytes, laid end to end.
+ * @param[in] n_digests The number of digests.
+ * @param[in] pks       @p n_pks public keys.
+ * @param[in] n_pks     The number of keys.
+ *
+ * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
+ *         does not, or the status of another failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sig_verify_aggregates_digests(
+  const dashpkc_bls24_sig* sig,
+  const uint8_t* digests,
+  size_t n_digests,
+  const dashpkc_bls24_pk* pks,
+  size_t n_pks
+);
+
+/**
+ * Verifies an aggregate of signatures, each by one key over the message at
+ * that key's index. Messages may repeat, so verify each key's proof of
+ * possession first.
+ *
+ * @param[in] sig      The aggregate signature.
+ * @param[in] msgs     The @p n_msgs messages laid end to end.
+ * @param[in] msg_lens The length of each message.
+ * @param[in] n_msgs   The number of messages.
+ * @param[in] pks      @p n_pks public keys.
+ * @param[in] n_pks    The number of keys.
+ *
+ * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
+ *         does not, or the status of another failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sig_verify_aggregates_messages(
+  const dashpkc_bls24_sig* sig,
+  const uint8_t* msgs,
+  const size_t* msg_lens,
+  size_t n_msgs,
+  const dashpkc_bls24_pk* pks,
+  size_t n_pks
+);
+
+/**
+ * Verifies an aggregate of signatures, every one over the same digest. Only
+ * the sum of the keys is bound, so verify each key's proof of possession
+ * first.
+ *
+ * @param[in] sig    The aggregate signature.
+ * @param[in] digest DASHPKC_BLS24_DIGEST_SIZE bytes.
+ * @param[in] pks    @p n_pks public keys.
+ * @param[in] n_pks  The number of keys.
+ *
+ * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
+ *         does not, or the status of another failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sig_fast_verify_aggregates_digest(
+  const dashpkc_bls24_sig* sig, const uint8_t* digest, const dashpkc_bls24_pk* pks, size_t n_pks
+);
+
+/**
+ * Verifies an aggregate of signatures, every one over the same message. Only
+ * the sum of the keys is bound, so verify each key's proof of possession
+ * first.
+ *
+ * @param[in] sig   The aggregate signature.
+ * @param[in] msg   The message, NULL only when @p len is zero.
+ * @param[in] len   The length of @p msg.
+ * @param[in] pks   @p n_pks public keys.
+ * @param[in] n_pks The number of keys.
+ *
+ * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
+ *         does not, or the status of another failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sig_fast_verify_aggregates_message(
+  const dashpkc_bls24_sig* sig,
+  const uint8_t* msg,
+  size_t len,
+  const dashpkc_bls24_pk* pks,
+  size_t n_pks
+);
 #if defined(__cplusplus)
 }
 #endif // defined(__cplusplus)

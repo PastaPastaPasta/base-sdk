@@ -6,6 +6,9 @@
 
 //! Signatures and the operations they start.
 
+use crate::bls24::parse_all;
+use crate::bls24::public::PublicKey;
+use crate::prelude::*;
 use crate::status::Status;
 
 use dash_pkc::bls24::{Bls24Signature, BLS24_SIG_LEN};
@@ -38,5 +41,77 @@ impl Signature {
   /// Fails as [`Bls24Signature::from_bytes`] does.
   pub(crate) fn from_bytes(bytes: &[u8; BLS24_SIG_LEN]) -> Result<Self, Status> {
     Ok(Self::new(&Bls24Signature::from_bytes(bytes)?))
+  }
+
+  /// Sums `sigs`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24Signature::aggregate`] does, or as the parser does.
+  pub(crate) fn aggregate(sigs: &[Self]) -> Result<Self, Status> {
+    let all = parse_all(sigs, Self::parse)?;
+    let refs: Vec<_> = all.iter().collect();
+    Ok(Self::new(&Bls24Signature::aggregate(&refs)?))
+  }
+
+  /// Subtracts `other` from the aggregate.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24Signature::sub_insecure`] does, or as the parsers do.
+  pub(crate) fn sub_insecure(&self, other: &Self) -> Result<Self, Status> {
+    Ok(Self::new(&self.parse()?.sub_insecure(&other.parse()?)?))
+  }
+
+  /// Verifies the aggregate of one signature per key in `pks`, each over the
+  /// digest at that key's index in `digests`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24Signature::verify_aggregates_digests`] does, or as the
+  /// parsers do.
+  pub(crate) fn verify_aggregates_digests(&self, digests: &[[u8; 32]], pks: &[PublicKey]) -> Result<(), Status> {
+    let keys = parse_all(pks, PublicKey::parse)?;
+    let refs: Vec<_> = keys.iter().collect();
+    Ok(self.parse()?.verify_aggregates_digests(digests, &refs)?)
+  }
+
+  /// Verifies the aggregate of one signature per key in `pks`, each over the
+  /// message at that key's index in `msgs`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24Signature::verify_aggregates_messages`] does, or as the
+  /// parsers do.
+  pub(crate) fn verify_aggregates_messages(&self, msgs: &[&[u8]], pks: &[PublicKey]) -> Result<(), Status> {
+    let keys = parse_all(pks, PublicKey::parse)?;
+    let refs: Vec<_> = keys.iter().collect();
+    Ok(self.parse()?.verify_aggregates_messages(msgs, &refs)?)
+  }
+
+  /// Verifies the aggregate of one signature per key in `pks`, every one over
+  /// `digest`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24Signature::fast_verify_aggregates_digest`] does, or as
+  /// the parsers do.
+  pub(crate) fn fast_verify_aggregates_digest(&self, digest: &[u8; 32], pks: &[PublicKey]) -> Result<(), Status> {
+    let keys = parse_all(pks, PublicKey::parse)?;
+    let refs: Vec<_> = keys.iter().collect();
+    Ok(self.parse()?.fast_verify_aggregates_digest(digest, &refs)?)
+  }
+
+  /// Verifies the aggregate of one signature per key in `pks`, every one over
+  /// `msg`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24Signature::fast_verify_aggregates_message`] does, or as
+  /// the parsers do.
+  pub(crate) fn fast_verify_aggregates_message(&self, msg: &[u8], pks: &[PublicKey]) -> Result<(), Status> {
+    let keys = parse_all(pks, PublicKey::parse)?;
+    let refs: Vec<_> = keys.iter().collect();
+    Ok(self.parse()?.fast_verify_aggregates_message(msg, &refs)?)
   }
 }
