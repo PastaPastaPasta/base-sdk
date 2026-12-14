@@ -43,6 +43,8 @@ extensions:
       # Crate-level re-exports a macro expands into, kept out of the public API
       - ["",                 "__private", "",                  ""]
       # Emits types relying on traits defined by a dependency, part of public API
+      - ["bells",            "__deps",    "group",             ""]
+      # Emits types relying on traits defined by a dependency, part of public API
       - ["dash-num",         "__deps",    "dash_types",        ""]
       # Emits types relying on types or traits defined by a dependency, part of public API
       - ["dash-pkc",         "__deps",    "bells",             ""]

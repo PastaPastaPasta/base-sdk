@@ -18,7 +18,7 @@ mod prelude;
 pub mod util;
 
 #[doc(hidden)]
-pub mod __private {
+pub mod __deps {
   pub use group;
 }
 
