@@ -24,15 +24,15 @@ reduce_from crate target +roots:
       {{ prepend("--output ", append("/out/" + target, roots)) }} \
       {{ prepend("--binary ", append("/target/release/" + target, roots)) }}
 
-# Build `target` of `dash-<crate>-fuzz` for AFL++ in a ramdisk
+# Build `target` of the fuzz package `package` for AFL++ in a ramdisk
 [private]
-build_afl crate target flags features root: mount_ramdisk
+build_afl package target flags features root: mount_ramdisk
     RUSTFLAGS="{{ flags }}" CARGO_TARGET_DIR={{ root }}/target \
-      cargo afl build --release -p dash-{{ crate }}-fuzz --bin {{ target }} {{ features }}
+      cargo afl build --release -p {{ package }} --bin {{ target }} {{ features }}
 
-# Fuzz `target` of `dash-<crate>-fuzz` with AFL++ in a ramdisk
+# Fuzz `target` of the fuzz crate of `crate` with AFL++ in a ramdisk
 [private]
-run_afl crate target flags features root *args: (build_afl crate target flags features root)
+run_afl crate package target flags features root *args: (build_afl package target flags features root)
     mkdir -p {{ root }}/out
     AFL_AUTORESUME=1 cargo afl fuzz -i {{ quote(fuzz_dir / crate / "corpora" / target) }} -o {{ root }}/out/{{ target }} \
       -x {{ quote(fuzz_dir / "dicts/byte_patterns.dict") }} {{ args }} \
