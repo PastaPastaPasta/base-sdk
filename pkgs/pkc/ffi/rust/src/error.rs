@@ -34,6 +34,8 @@ pub(crate) enum Status {
   InvalidTweak = 18,
   VerifyFailed = 19,
   ZeroScalar = 20,
+  DecryptFailed = 21,
+  EnvelopeTooLarge = 22,
 }
 
 impl From<FfiInvalidInput> for Status {
@@ -46,9 +48,11 @@ impl From<BlsError> for Status {
   fn from(err: BlsError) -> Self {
     match err {
       BlsError::CountMismatch => Self::CountMismatch,
+      BlsError::DecryptFailed => Self::DecryptFailed,
       BlsError::DuplicateMessage => Self::DuplicateMessage,
       BlsError::DuplicateShareId => Self::DuplicateShareId,
       BlsError::EmptyAggregation => Self::EmptyAggregation,
+      BlsError::EnvelopeTooLarge => Self::EnvelopeTooLarge,
       BlsError::IndexOutOfRange => Self::IndexOutOfRange,
       BlsError::IndexTooLarge => Self::IndexTooLarge,
       BlsError::InsufficientCoefficients => Self::InsufficientCoefficients,

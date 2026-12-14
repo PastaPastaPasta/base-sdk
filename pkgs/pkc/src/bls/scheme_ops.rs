@@ -17,7 +17,7 @@ use crate::dh::BlsShared;
 use crate::prelude::*;
 use crate::sealed::Sealed;
 
-use bells::util::threshold::{self, ThresholdError};
+use bells::util::threshold;
 use blst::BLST_ERROR;
 use ff::Field;
 use sha2::{Digest, Sha256};
@@ -875,16 +875,6 @@ fn reduce_share_ids(ids: &[&BlsShareId]) -> Result<Vec<Fr>, BlsError> {
     .collect::<Result<Vec<Fr>, BlsError>>()?;
   threshold::check_ids(&fr_ids)?;
   Ok(fr_ids)
-}
-
-impl From<ThresholdError> for BlsError {
-  fn from(err: ThresholdError) -> Self {
-    match err {
-      ThresholdError::CountMismatch => Self::CountMismatch,
-      ThresholdError::DuplicateShareId => Self::DuplicateShareId,
-      ThresholdError::ZeroShareId => Self::ZeroScalar,
-    }
-  }
 }
 
 #[cfg(test)]

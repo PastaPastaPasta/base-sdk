@@ -6,11 +6,11 @@
 
 //! BLS24-509 key and signature aggregation and aggregate verification.
 
-use super::error::Bls24Error;
 use super::public_ops::Bls24PublicKey;
 use super::secret_ops::Bls24SecretKey;
 use super::sig_ops::Bls24Signature;
 use super::stack::wiped;
+use crate::bls::BlsError;
 use crate::prelude::*;
 
 use bells::p509::{B24509PublicKey, B24509SecretKey, B24509Signature, B24509G2};
@@ -26,14 +26,14 @@ impl Bls24SecretKey {
   ///
   /// Returns `EmptyAggregation` when no keys are given, or `InvalidSecretKey`
   /// when a key was zeroized or the sum is zero.
-  pub fn aggregate(keys: &[&Self]) -> Result<Self, Bls24Error> {
-    let (first, rest) = keys.split_first().ok_or(Bls24Error::EmptyAggregation)?;
+  pub fn aggregate(keys: &[&Self]) -> Result<Self, BlsError> {
+    let (first, rest) = keys.split_first().ok_or(BlsError::EmptyAggregation)?;
     wiped(|| {
       let mut sum = Zeroizing::new(*first.live_scalar()?);
       for key in rest {
         sum.add_assign(key.live_scalar()?);
       }
-      B24509SecretKey::from_scalar(&sum).map_err(|_| Bls24Error::InvalidSecretKey)
+      B24509SecretKey::from_scalar(&sum).map_err(|_| BlsError::InvalidSecretKey)
     })
     .map(Self)
   }
@@ -49,13 +49,13 @@ impl Bls24PublicKey {
   ///
   /// Returns `EmptyAggregation` when no keys are given, or `InvalidPublicKey`
   /// when the sum is the point at infinity.
-  pub fn aggregate(keys: &[&Self]) -> Result<Self, Bls24Error> {
+  pub fn aggregate(keys: &[&Self]) -> Result<Self, BlsError> {
     if keys.is_empty() {
-      return Err(Bls24Error::EmptyAggregation);
+      return Err(BlsError::EmptyAggregation);
     }
     let sum: B24509G2 = keys.iter().map(|key| *key.0.as_point()).sum();
     if sum.is_infinity() {
-      return Err(Bls24Error::InvalidPublicKey);
+      return Err(BlsError::InvalidPublicKey);
     }
     Ok(Self(B24509PublicKey::from(sum)))
   }
@@ -68,11 +68,11 @@ impl Bls24Signature {
   ///
   /// Returns `EmptyAggregation` when no signatures are given, or
   /// `InvalidSignature` when the sum is the point at infinity.
-  pub fn aggregate(sigs: &[&Self]) -> Result<Self, Bls24Error> {
+  pub fn aggregate(sigs: &[&Self]) -> Result<Self, BlsError> {
     let inner: Vec<&B24509Signature> = sigs.iter().map(|sig| &sig.0).collect();
-    let sum = B24509Signature::aggregate(&inner).map_err(|_| Bls24Error::EmptyAggregation)?;
+    let sum = B24509Signature::aggregate(&inner).map_err(|_| BlsError::EmptyAggregation)?;
     if sum.as_point().is_infinity() {
-      return Err(Bls24Error::InvalidSignature);
+      return Err(BlsError::InvalidSignature);
     }
     Ok(Self(sum))
   }
@@ -83,10 +83,10 @@ impl Bls24Signature {
   /// # Errors
   ///
   /// Returns `InvalidSignature` when the difference is the point at infinity.
-  pub fn sub_insecure(&self, other: &Self) -> Result<Self, Bls24Error> {
+  pub fn sub_insecure(&self, other: &Self) -> Result<Self, BlsError> {
     let difference = *self.0.as_point() - *other.0.as_point();
     if difference.is_infinity() {
-      return Err(Bls24Error::InvalidSignature);
+      return Err(BlsError::InvalidSignature);
     }
     Ok(Self(B24509Signature::from(difference)))
   }
@@ -101,7 +101,7 @@ impl Bls24Signature {
   /// Returns `CountMismatch` when the digest and key counts differ,
   /// `EmptyAggregation` when no keys are given, or `VerifyFailed` on
   /// mismatch.
-  pub fn verify_aggregates_digests(&self, digests: &[[u8; 32]], pks: &[&Bls24PublicKey]) -> Result<(), Bls24Error> {
+  pub fn verify_aggregates_digests(&self, digests: &[[u8; 32]], pks: &[&Bls24PublicKey]) -> Result<(), BlsError> {
     let msgs: Vec<&[u8]> = digests.iter().map(<[u8; 32]>::as_slice).collect();
     self.verify_aggregates_messages(&msgs, pks)
   }
@@ -116,7 +116,7 @@ impl Bls24Signature {
   /// Returns `CountMismatch` when the message and key counts differ,
   /// `EmptyAggregation` when no keys are given, or `VerifyFailed` on
   /// mismatch.
-  pub fn verify_aggregates_messages(&self, msgs: &[&[u8]], pks: &[&Bls24PublicKey]) -> Result<(), Bls24Error> {
+  pub fn verify_aggregates_messages(&self, msgs: &[&[u8]], pks: &[&Bls24PublicKey]) -> Result<(), BlsError> {
     let inner: Vec<&B24509PublicKey> = pks.iter().map(|pk| &pk.0).collect();
     self.0.aggregate_verify(msgs, &inner).map_err(aggregate_error)
   }
@@ -131,7 +131,7 @@ impl Bls24Signature {
   ///
   /// Returns `EmptyAggregation` when no keys are given, or `VerifyFailed` on
   /// mismatch.
-  pub fn fast_verify_aggregates_digest(&self, digest: &[u8; 32], pks: &[&Bls24PublicKey]) -> Result<(), Bls24Error> {
+  pub fn fast_verify_aggregates_digest(&self, digest: &[u8; 32], pks: &[&Bls24PublicKey]) -> Result<(), BlsError> {
     self.fast_verify_aggregates_message(digest, pks)
   }
 
@@ -145,18 +145,18 @@ impl Bls24Signature {
   ///
   /// Returns `EmptyAggregation` when no keys are given, or `VerifyFailed` on
   /// mismatch.
-  pub fn fast_verify_aggregates_message(&self, msg: &[u8], pks: &[&Bls24PublicKey]) -> Result<(), Bls24Error> {
+  pub fn fast_verify_aggregates_message(&self, msg: &[u8], pks: &[&Bls24PublicKey]) -> Result<(), BlsError> {
     let inner: Vec<&B24509PublicKey> = pks.iter().map(|pk| &pk.0).collect();
     self.0.fast_aggregate_verify(msg, &inner).map_err(aggregate_error)
   }
 }
 
 /// The error of an aggregate verification.
-fn aggregate_error(err: BellsError) -> Bls24Error {
+fn aggregate_error(err: BellsError) -> BlsError {
   match err {
-    BellsError::CountMismatch => Bls24Error::CountMismatch,
-    BellsError::EmptyInput => Bls24Error::EmptyAggregation,
-    _ => Bls24Error::VerifyFailed,
+    BellsError::CountMismatch => BlsError::CountMismatch,
+    BellsError::EmptyInput => BlsError::EmptyAggregation,
+    _ => BlsError::VerifyFailed,
   }
 }
 
@@ -202,22 +202,22 @@ mod tests {
     let neg = sk.negate().unwrap();
     let sig = sk.sign_message(b"msg");
     let neg_sig = neg.sign_message(b"msg");
-    assert_eq!(Bls24SecretKey::aggregate(&[]).err(), Some(Bls24Error::EmptyAggregation));
-    assert_eq!(Bls24PublicKey::aggregate(&[]), Err(Bls24Error::EmptyAggregation));
-    assert_eq!(Bls24Signature::aggregate(&[]), Err(Bls24Error::EmptyAggregation));
+    assert_eq!(Bls24SecretKey::aggregate(&[]).err(), Some(BlsError::EmptyAggregation));
+    assert_eq!(Bls24PublicKey::aggregate(&[]), Err(BlsError::EmptyAggregation));
+    assert_eq!(Bls24Signature::aggregate(&[]), Err(BlsError::EmptyAggregation));
     assert_eq!(
       Bls24SecretKey::aggregate(&[&sk, &neg]).err(),
-      Some(Bls24Error::InvalidSecretKey)
+      Some(BlsError::InvalidSecretKey)
     );
     assert_eq!(
       Bls24PublicKey::aggregate(&[&sk.public_key(), &neg.public_key()]),
-      Err(Bls24Error::InvalidPublicKey)
+      Err(BlsError::InvalidPublicKey)
     );
     assert_eq!(
       Bls24Signature::aggregate(&[&sig, &neg_sig]),
-      Err(Bls24Error::InvalidSignature)
+      Err(BlsError::InvalidSignature)
     );
-    assert_eq!(sig.sub_insecure(&sig), Err(Bls24Error::InvalidSignature));
+    assert_eq!(sig.sub_insecure(&sig), Err(BlsError::InvalidSignature));
   }
 
   /// A zeroized key adds nothing, so a sum with one would hand out the rest.
@@ -228,10 +228,7 @@ mod tests {
     zeroized.zeroize();
     assert!(Bls24SecretKey::aggregate(&[&live, &other]).is_ok());
     for keys in [[&live, &zeroized], [&zeroized, &live]] {
-      assert_eq!(
-        Bls24SecretKey::aggregate(&keys).err(),
-        Some(Bls24Error::InvalidSecretKey)
-      );
+      assert_eq!(Bls24SecretKey::aggregate(&keys).err(), Some(BlsError::InvalidSecretKey));
     }
   }
 
@@ -249,16 +246,13 @@ mod tests {
     assert_eq!(sum.verify_aggregates_messages(&msgs, &pk_refs), Ok(()));
     assert_eq!(
       sum.verify_aggregates_digests(&[digests[1], digests[0], digests[2]], &pk_refs),
-      Err(Bls24Error::VerifyFailed)
+      Err(BlsError::VerifyFailed)
     );
     assert_eq!(
       sum.verify_aggregates_digests(&digests[..2], &pk_refs),
-      Err(Bls24Error::CountMismatch)
+      Err(BlsError::CountMismatch)
     );
-    assert_eq!(
-      sum.verify_aggregates_digests(&[], &[]),
-      Err(Bls24Error::EmptyAggregation)
-    );
+    assert_eq!(sum.verify_aggregates_digests(&[], &[]), Err(BlsError::EmptyAggregation));
 
     let same: Vec<_> = sks.iter().map(|sk| sk.sign_digest(&digests[0])).collect();
     let same_sum = Bls24Signature::aggregate(&same.iter().collect::<Vec<_>>()).unwrap();
@@ -277,11 +271,11 @@ mod tests {
     assert_eq!(sum.fast_verify_aggregates_message(&digest, &pk_refs), Ok(()));
     assert_eq!(
       sum.fast_verify_aggregates_digest(&digest, &pk_refs[..2]),
-      Err(Bls24Error::VerifyFailed)
+      Err(BlsError::VerifyFailed)
     );
     assert_eq!(
       sum.fast_verify_aggregates_digest(&digest, &[]),
-      Err(Bls24Error::EmptyAggregation)
+      Err(BlsError::EmptyAggregation)
     );
   }
 }

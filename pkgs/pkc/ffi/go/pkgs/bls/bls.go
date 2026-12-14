@@ -44,6 +44,8 @@ const (
 	ErrInvalidTweak             Error = C.DASHPKC_ERR_INVALID_TWEAK
 	ErrVerifyFailed             Error = C.DASHPKC_ERR_VERIFY_FAILED
 	ErrZeroScalar               Error = C.DASHPKC_ERR_ZERO_SCALAR
+	ErrDecryptFailed            Error = C.DASHPKC_ERR_DECRYPT_FAILED
+	ErrEnvelopeTooLarge         Error = C.DASHPKC_ERR_ENVELOPE_TOO_LARGE
 )
 
 var messages = map[Error]string{
@@ -67,6 +69,8 @@ var messages = map[Error]string{
 	ErrInvalidTweak:             "tweak is not below the group order, or the result is the identity",
 	ErrVerifyFailed:             "signature verification failed",
 	ErrZeroScalar:               "input reduces to zero in the scalar field",
+	ErrDecryptFailed:            "envelope does not authenticate under this key",
+	ErrEnvelopeTooLarge:         "envelope encodes past its size bound",
 }
 
 // Error describes the failure.

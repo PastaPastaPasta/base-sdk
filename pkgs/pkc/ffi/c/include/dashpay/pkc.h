@@ -69,6 +69,10 @@ typedef enum dashpkc_status {
   DASHPKC_ERR_VERIFY_FAILED = 19,
   /** A participant id or secret key reduces to zero. */
   DASHPKC_ERR_ZERO_SCALAR = 20,
+  /** An envelope does not authenticate under the key. */
+  DASHPKC_ERR_DECRYPT_FAILED = 21,
+  /** An envelope encodes past its size bound. */
+  DASHPKC_ERR_ENVELOPE_TOO_LARGE = 22,
 } dashpkc_status;
 
 /** A scheme, fixing a value's encoding and the rules it signs under. */
