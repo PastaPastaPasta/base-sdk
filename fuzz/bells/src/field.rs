@@ -32,7 +32,7 @@ fn order(seed: i64) -> Int {
 }
 
 /// Returns the prime `p = (u - 1)^2 r / 3 + u` of the seed `u`.
-fn prime(seed: i64) -> Int {
+pub(crate) fn prime(seed: i64) -> Int {
   let less = i128::from(seed) - 1;
   let product = Int::from_u128((less / 3 * less).unsigned_abs()).wrapping_mul(&order(seed));
   let u = Int::from_u64(seed.unsigned_abs());

@@ -6,8 +6,10 @@
 
 //! Decoding of compressed points.
 
+use crate::field::prime;
 use crate::repr;
 
+use bells::__private::SignedField;
 use bells::{Bls24Params, Error, G1, G2};
 use group::{Group, GroupEncoding};
 use subtle::{Choice, ConditionallySelectable, ConstantTimeEq};
@@ -29,11 +31,13 @@ where
   G1<P>: Group<Scalar = P::Fr>,
   G2<P>: Group<Scalar = P::Fr>,
 {
+  let p = prime(P::SEED).to_be_bytes();
+  let modulus = &p.as_ref()[p.as_ref().len() - P::Fp::BYTES..];
   if let Some(bytes) = repr::<P::G1Repr>(data) {
-    assert_decode::<G1<P>>(&bytes, G1::<P>::decode, G1::<P>::encode);
+    assert_decode::<G1<P>>(&bytes, G1::<P>::decode, G1::<P>::encode, modulus);
   }
   if let Some(bytes) = repr::<P::G2Repr>(data) {
-    assert_decode::<G2<P>>(&bytes, G2::<P>::decode, G2::<P>::encode);
+    assert_decode::<G2<P>>(&bytes, G2::<P>::decode, G2::<P>::encode, modulus);
   }
   // Mutation rarely lands on a point of the group, so the input also picks
   // a multiple of each generator for the group laws to run on.
@@ -42,29 +46,30 @@ where
   });
   let multiple = G1::<P>::generator() * scalar;
   assert_eq!(G1::<P>::decode(&multiple.encode()), Ok(multiple), "a multiple in G1");
-  assert_decode::<G1<P>>(&multiple.encode(), G1::<P>::decode, G1::<P>::encode);
+  assert_decode::<G1<P>>(&multiple.encode(), G1::<P>::decode, G1::<P>::encode, modulus);
   let multiple = G2::<P>::generator() * scalar;
   assert_eq!(G2::<P>::decode(&multiple.encode()), Ok(multiple), "a multiple in G2");
-  assert_decode::<G2<P>>(&multiple.encode(), G2::<P>::decode, G2::<P>::encode);
+  assert_decode::<G2<P>>(&multiple.encode(), G2::<P>::decode, G2::<P>::encode, modulus);
 }
 
-/// Asserts `decode` of `bytes` refuses them as their metadata bits require,
-/// and that a point it takes lies in the group, encodes back to `bytes` by
-/// `encode`, and keeps the group laws.
-fn assert_decode<G>(bytes: &G::Repr, decode: fn(&G::Repr) -> Result<G, Error>, encode: fn(&G) -> G::Repr)
-where
+/// Asserts `decode` of `bytes` refuses them as their metadata bits and their
+/// coordinates below `modulus` require, and that a point it takes lies in the
+/// group, encodes back to `bytes` by `encode`, and keeps the group laws.
+fn assert_decode<G>(
+  bytes: &G::Repr,
+  decode: fn(&G::Repr) -> Result<G, Error>,
+  encode: fn(&G) -> G::Repr,
+  modulus: &[u8],
+) where
   G: Group + GroupEncoding + ConditionallySelectable + ConstantTimeEq,
   G::Repr: PartialEq + core::fmt::Debug,
 {
   let decoded = decode(bytes);
-  match settled::<G>(bytes.as_ref()) {
-    Some(expected) => assert_eq!(decoded, expected, "the metadata bits"),
+  match settled::<G>(bytes.as_ref(), modulus) {
+    Some(expected) => assert_eq!(decoded, expected, "the metadata bits and coordinates"),
     None => assert!(
-      matches!(
-        decoded,
-        Ok(_) | Err(Error::CoordinateNotBelowModulus | Error::NotOnCurve | Error::NotInSubgroup)
-      ),
-      "a refusal of the coordinates, {decoded:?}"
+      matches!(decoded, Ok(_) | Err(Error::NotOnCurve | Error::NotInSubgroup)),
+      "a refusal of the curve or group, {decoded:?}"
     ),
   }
   let through_group = Option::<G>::from(G::from_bytes(bytes));
@@ -86,9 +91,10 @@ where
   }
 }
 
-/// Returns the outcome of decoding `bytes` that their metadata bits settle,
-/// none when it rests on the coordinates.
-fn settled<G: Group>(bytes: &[u8]) -> Option<Result<G, Error>> {
+/// Returns the outcome of decoding `bytes` that their metadata bits and the
+/// bound of each coordinate by `modulus` settle, none when it rests on the
+/// curve and the group.
+fn settled<G: Group>(bytes: &[u8], modulus: &[u8]) -> Option<Result<G, Error>> {
   let (&first, rest) = bytes.split_first()?;
   let (compressed, infinity, larger) = (first & C_BIT != 0, first & I_BIT != 0, first & S_BIT != 0);
   if larger && (infinity || !compressed) {
@@ -98,7 +104,12 @@ fn settled<G: Group>(bytes: &[u8]) -> Option<Result<G, Error>> {
     return Some(Err(Error::NotCompressed));
   }
   if !infinity {
-    return None;
+    let mut body = bytes.to_vec();
+    if let Some(first) = body.first_mut() {
+      *first &= !(C_BIT | S_BIT);
+    }
+    let below = body.chunks(modulus.len()).all(|coordinate| coordinate < modulus);
+    return (!below).then_some(Err(Error::CoordinateNotBelowModulus));
   }
   let zero = first & !(C_BIT | I_BIT) == 0 && rest.iter().all(|byte| *byte == 0);
   Some(if zero {
