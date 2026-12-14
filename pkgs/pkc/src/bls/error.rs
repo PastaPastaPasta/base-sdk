@@ -12,6 +12,9 @@ pub enum BlsError {
   /// paired input counts do not match
   #[error("paired input counts differ")]
   CountMismatch,
+  /// envelope does not authenticate under this key
+  #[error("envelope does not authenticate under this key")]
+  DecryptFailed,
   /// repeated message in a distinct-message aggregate
   #[error("repeated message in a distinct-message aggregate")]
   DuplicateMessage,
@@ -21,6 +24,9 @@ pub enum BlsError {
   /// no items provided for aggregation
   #[error("no items provided for aggregation")]
   EmptyAggregation,
+  /// envelope encodes past its size bound
+  #[error("envelope encodes past its size bound")]
+  EnvelopeTooLarge,
   /// recipient index past the end of the message
   #[error("recipient index past the end of the message")]
   IndexOutOfRange,
@@ -33,8 +39,8 @@ pub enum BlsError {
   /// not enough shares to recover
   #[error("not enough shares to recover")]
   InsufficientShares,
-  /// ciphertext is empty or not a whole number of cipher blocks
-  #[error("ciphertext is empty or not a whole number of cipher blocks")]
+  /// ciphertext is too short or not a whole number of cipher blocks
+  #[error("ciphertext is too short or not a whole number of cipher blocks")]
   InvalidCiphertextLength,
   /// initialisation vector seed is all zeroes
   #[error("initialisation vector seed is all zeroes")]
@@ -45,13 +51,13 @@ pub enum BlsError {
   /// plaintext is empty or not a whole number of cipher blocks
   #[error("plaintext is empty or not a whole number of cipher blocks")]
   InvalidPlaintextLength,
-  /// public key bytes are not a valid G1 point
+  /// public key bytes are not a valid curve point
   #[error("invalid public key bytes")]
   InvalidPublicKey,
   /// secret key bytes are not a valid scalar
   #[error("invalid secret key bytes")]
   InvalidSecretKey,
-  /// signature bytes are not a valid G2 point
+  /// signature bytes are not a valid curve point
   #[error("invalid signature bytes")]
   InvalidSignature,
   /// threshold is below 2, exceeds id count or no ids supplied
@@ -66,4 +72,16 @@ pub enum BlsError {
   /// input reduces to zero in the scalar field
   #[error("input reduces to zero in the scalar field")]
   ZeroScalar,
+}
+
+#[cfg(any(feature = "bls", feature = "bls24"))]
+impl From<bells::util::threshold::ThresholdError> for BlsError {
+  fn from(err: bells::util::threshold::ThresholdError) -> Self {
+    use bells::util::threshold::ThresholdError;
+    match err {
+      ThresholdError::CountMismatch => Self::CountMismatch,
+      ThresholdError::DuplicateShareId => Self::DuplicateShareId,
+      ThresholdError::ZeroShareId => Self::ZeroScalar,
+    }
+  }
 }

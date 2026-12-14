@@ -64,8 +64,11 @@ _SUPPRESSIONS = "suppressions.toml"
 # program, so each unit directly in one of these is a program analysed in a
 # database of its own, with the units below it, which every program links.
 _PROGRAMS: tuple[str, ...] = (
+  "contrib/probes",
   "pkgs/bells/contrib/relic",
   "pkgs/pkc/contrib",
+  "pkgs/pkc/ffi/c/tests",
+  "pkgs/pow/ffi/c/tests",
 )
 
 # QL a run writes into the tree, relative to a language's pack directory.
@@ -282,7 +285,9 @@ def _targets(repo_root: Path, language: Language) -> dict[str, list[Path]]:
     top = repo_root / directory
     linked = [u for u in units if u.parent != top]
     for program in (u for u in units if u.parent == top):
-      targets[program.stem] = [program, *linked]
+      # Programs in different directories share stems, so the path names them.
+      name = program.relative_to(repo_root).with_suffix("").as_posix()
+      targets[name.replace("/", "-")] = [program, *linked]
   return targets
 
 

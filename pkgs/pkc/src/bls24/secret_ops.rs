@@ -6,11 +6,11 @@
 
 //! BLS24-509 secret key.
 
-use super::error::Bls24Error;
 use super::public_ops::Bls24PublicKey;
 use super::sig_ops::Bls24Signature;
 use super::stack::wiped;
 use super::{Bls24SkBytes, BLS24_SK_LEN};
+use crate::bls::BlsError;
 use crate::dh::Bls24Shared;
 
 use bells::p509::{B24509Scalar, B24509SecretKey};
@@ -34,7 +34,7 @@ use core::fmt::{Debug, Formatter, Result as FmtResult};
 pub struct Bls24SecretKey(pub(crate) B24509SecretKey);
 
 #[cfg(feature = "codec")]
-dlgt_scodec!(Bls24SecretKey => Bls24SkBytes, Hash256, Bls24Error, BLS24_SK_LEN);
+dlgt_scodec!(Bls24SecretKey => Bls24SkBytes, Hash256, BlsError, BLS24_SK_LEN);
 
 impl Bls24SecretKey {
   /// Derive a secret key from input keying material (>= 32 bytes) by KeyGen
@@ -43,10 +43,10 @@ impl Bls24SecretKey {
   /// # Errors
   ///
   /// Returns `InvalidKeyMaterial` when `ikm` is shorter than 32 bytes.
-  pub fn from_ikm(ikm: &[u8]) -> Result<Self, Bls24Error> {
+  pub fn from_ikm(ikm: &[u8]) -> Result<Self, BlsError> {
     B24509SecretKey::key_gen(ikm, None, &[])
       .map(Self)
-      .map_err(|_| Bls24Error::InvalidKeyMaterial)
+      .map_err(|_| BlsError::InvalidKeyMaterial)
   }
 
   /// Generate a new random secret key.
@@ -69,10 +69,10 @@ impl Bls24SecretKey {
   ///
   /// Returns `InvalidSecretKey` when the bytes are zero or not below the
   /// group order.
-  pub fn from_bytes(bytes: &[u8; BLS24_SK_LEN]) -> Result<Self, Bls24Error> {
+  pub fn from_bytes(bytes: &[u8; BLS24_SK_LEN]) -> Result<Self, BlsError> {
     B24509SecretKey::from_bytes(bytes)
       .map(Self)
-      .map_err(|_| Bls24Error::InvalidSecretKey)
+      .map_err(|_| BlsError::InvalidSecretKey)
   }
 
   /// Serialize to 52 bytes, wiped when the returned value drops.
@@ -88,10 +88,10 @@ impl Bls24SecretKey {
   ///
   /// Returns `InvalidSecretKey` when the scalar is zero, which only a
   /// zeroized key holds.
-  pub(super) fn live_scalar(&self) -> Result<&B24509Scalar, Bls24Error> {
+  pub(super) fn live_scalar(&self) -> Result<&B24509Scalar, BlsError> {
     let scalar = self.0.as_scalar();
     if bool::from(scalar.is_zero()) {
-      return Err(Bls24Error::InvalidSecretKey);
+      return Err(BlsError::InvalidSecretKey);
     }
     Ok(scalar)
   }
@@ -121,12 +121,12 @@ impl Bls24SecretKey {
   /// # Errors
   ///
   /// Returns `InvalidSecretKey` when this key was zeroized.
-  pub fn dh_exchange(&self, peer_pk: &Bls24PublicKey) -> Result<Bls24Shared, Bls24Error> {
+  pub fn dh_exchange(&self, peer_pk: &Bls24PublicKey) -> Result<Bls24Shared, BlsError> {
     wiped(|| {
       let point = peer_pk.0.as_point().times(self.0.as_scalar());
       (!point.is_infinity()).then(|| Bls24Shared::from_bytes(point.encode().into()))
     })
-    .ok_or(Bls24Error::InvalidSecretKey)
+    .ok_or(BlsError::InvalidSecretKey)
   }
 }
 
@@ -163,7 +163,7 @@ type_cvrt!(From<Bls24SecretKey> for Bls24SkBytes, |sk| {
   Self::from_bytes(*sk.to_bytes())
 });
 
-type_cvrt!(TryFrom<Bls24SkBytes> for Bls24SecretKey, Bls24Error, |bytes| {
+type_cvrt!(TryFrom<Bls24SkBytes> for Bls24SecretKey, BlsError, |bytes| {
   Self::from_bytes(bytes.as_bytes())
 });
 
@@ -171,10 +171,10 @@ type_cvrt!(From<Bls24SecretKey> for Zeroizing<B24509Scalar>, |sk| {
   Zeroizing::new(*sk.0.as_scalar())
 });
 
-type_cvrt!(TryFrom<B24509Scalar> for Bls24SecretKey, Bls24Error, |scalar| {
+type_cvrt!(TryFrom<B24509Scalar> for Bls24SecretKey, BlsError, |scalar| {
   B24509SecretKey::from_scalar(scalar)
     .map(Self)
-    .map_err(|_| Bls24Error::InvalidSecretKey)
+    .map_err(|_| BlsError::InvalidSecretKey)
 });
 
 impl Bls24SkBytes {
@@ -183,7 +183,7 @@ impl Bls24SkBytes {
   /// # Errors
   ///
   /// Returns `InvalidSecretKey` when the bytes are not a valid scalar.
-  pub fn to(&self) -> Result<Bls24SecretKey, Bls24Error> {
+  pub fn to(&self) -> Result<Bls24SecretKey, BlsError> {
     Bls24SecretKey::try_from(self)
   }
 
@@ -222,7 +222,7 @@ mod tests {
     assert_eq!(wrapped.to().ok().map(|sk| *sk.to_bytes()), valid.then_some(bytes));
     assert_eq!(
       Bls24SecretKey::from_bytes(&bytes).err(),
-      (!valid).then_some(Bls24Error::InvalidSecretKey)
+      (!valid).then_some(BlsError::InvalidSecretKey)
     );
   }
 
@@ -231,9 +231,9 @@ mod tests {
     hex!("00d0929e27fac8cd9888699dc7de1b54f719f5a449b7c72f3afa728add7b2d6c758497d69407778080c60ac82eac90cf22128366");
 
   #[rstest]
-  #[case::short(&SEEDS[0][..31], Err(Bls24Error::InvalidKeyMaterial))]
+  #[case::short(&SEEDS[0][..31], Err(BlsError::InvalidKeyMaterial))]
   #[case::minimum(&SEEDS[0], Ok(SK0))]
-  fn from_ikm_needs_32_bytes(#[case] ikm: &[u8], #[case] expected: Result<[u8; BLS24_SK_LEN], Bls24Error>) {
+  fn from_ikm_needs_32_bytes(#[case] ikm: &[u8], #[case] expected: Result<[u8; BLS24_SK_LEN], BlsError>) {
     assert_eq!(Bls24SecretKey::from_ikm(ikm).map(|sk| *sk.to_bytes()), expected);
   }
 
@@ -253,7 +253,7 @@ mod tests {
     assert_eq!(Bls24SecretKey::try_from(&*scalar), Ok(sk));
     assert_eq!(
       Bls24SecretKey::try_from(B24509Scalar::ZERO),
-      Err(Bls24Error::InvalidSecretKey)
+      Err(BlsError::InvalidSecretKey)
     );
   }
 
@@ -278,6 +278,6 @@ mod tests {
     let mut sk = Bls24SecretKey::from_ikm(&SEEDS[0]).unwrap();
     let peer = Bls24SecretKey::from_ikm(&SEEDS[1]).unwrap().public_key();
     sk.zeroize();
-    assert_eq!(sk.dh_exchange(&peer).err(), Some(Bls24Error::InvalidSecretKey));
+    assert_eq!(sk.dh_exchange(&peer).err(), Some(BlsError::InvalidSecretKey));
   }
 }

@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-// Writes bls_envelope.json5, envelopes as the release serializes them, and
+// Writes bls12_envelope.json5, envelopes as the release serializes them, and
 // envelopes the release encrypts and decrypts. The release keys its envelopes
 // with the shared point's basic encoding; envelopes keyed by its legacy
 // encoding are built

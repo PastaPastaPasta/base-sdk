@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-// Writes bls_serialize.json5, keys and signatures under each scheme.
+// Writes bls12_serialize.json5, keys and signatures under each scheme.
 
 #include "util/common.hpp"
 

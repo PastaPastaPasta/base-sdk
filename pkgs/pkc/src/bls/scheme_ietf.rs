@@ -7,10 +7,10 @@
 //! Basic BLS scheme implementation.
 
 use super::error::BlsError;
-use super::group::{G1Affine, G2Affine, G1, G2};
 use super::scheme_ops::{verify_ok, BlsScheme};
 use super::schemes::BlsScIetf;
 use super::sig_id::BlsSigId;
+use crate::bls12::group::{G1Affine, G2Affine, G1, G2};
 use crate::prelude::*;
 use crate::sealed::Sealed;
 
@@ -258,7 +258,7 @@ impl BlsScIetf {
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;
-  use crate::tests::bls::{MSG_DEADBEEF, RSEED};
+  use crate::tests::bls12::{MSG_DEADBEEF, RSEED};
 
   use dash_dev::{arr_from_hex, vec_from_hex, Corpus};
   use hex_conservative::hex;
@@ -281,7 +281,7 @@ mod tests {
 
   #[test]
   fn dh_exchange_matches_vectors() {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_dh").scope("ietf");
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_dh").scope("ietf");
     let vecs: Vec<DhVector> = corpus.vectors("dh");
 
     for v in &vecs {
@@ -345,7 +345,7 @@ mod tests {
 
   #[test]
   fn signing_matches_vectors() {
-    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_sign").scope("ietf");
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_sign").scope("ietf");
     let vecs: Vec<SignVector> = corpus.vectors("sign");
 
     for v in &vecs {

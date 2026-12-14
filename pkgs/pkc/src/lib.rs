@@ -55,6 +55,7 @@ macro_rules! lib_only {
 mod tests;
 
 pub mod bls;
+pub mod bls12;
 pub mod bls24;
 pub mod dh;
 pub mod ecdsa;

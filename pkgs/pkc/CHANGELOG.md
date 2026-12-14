@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `dh::Bls24EsMultiEnvelope`, their byte types `dh::Bls24EsEnvelopeBytes` and `dh::Bls24EsMultiEnvelopeBytes`, the tag
   length `dh::BLS24_TAG_LEN`, the recipient bound `dh::BLS24_MAX_MULTI_RECIPIENTS` and the encoded size bound
   `dh::BLS24_MAX_ENVELOPE_LEN`.
+- `BlsError::DecryptFailed` and `BlsError::EnvelopeTooLarge`, for BLS24-509 envelopes that fail to authenticate or
+  encode past their size bound.
 - `BlsSignature::derive_share` and `BlsScheme::derive_sig_share`, deriving a participant's signature share from
   master signatures over one message, the G2 counterpart of `BlsPublicKey::derive_share`.
 - `EcdsaSecretKey::dh_exchange`, emitting a `dh::EcdsaShared`, which holds the compressed shared point at
@@ -27,7 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `EcdsaError::InvalidCiphertext`, for an envelope that is malformed or badly padded.
 - The `bls24` module and feature for BLS24-509 signatures, adding `Bls24SecretKey`, `Bls24PublicKey`,
   `Bls24Signature`, their byte types `Bls24SkBytes`, `Bls24PkBytes` and `Bls24SigBytes`, `Bls24PkHash`, the threshold
-  shares `Bls24SkShare`, `Bls24PkShare` and `Bls24SigShare`, and `Bls24Error`.
+  shares `Bls24SkShare`, `Bls24PkShare` and `Bls24SigShare`. They report failures as `BlsError`.
 - The `hke` module and feature for hybrid key encapsulation over secp256k1 and ML-KEM-768, adding
   `HkeDecapKey`, `HkeEncapKey`, their byte types `HkeDkBytes` and `HkeEkBytes`, `HkeCapsule`, `HkeShared`,
   `HkeEnvelope` and `HkeError`, with envelopes under it by `HkeEncapKey::encrypt_es_aes256gcm_hkdfsha256` and
@@ -63,6 +65,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`BlsPublicKey::recover_shares` and `BlsSignature::recover_shares` under `BlsScChia` return the identity that
   cancelling shares recover, retaining compatibility.** They returned `InvalidPublicKey` and `InvalidSignature`.
   `BlsScIetf` still refuses it.
+- `BlsError::InvalidCiphertextLength` reads "ciphertext is too short or not a whole number of cipher blocks".
+- **The BLS12-381 items carry a `Bls12` prefix and move to `dash_pkc::bls12`.** `dash_pkc::bls` keeps the items common
+  to BLS curves, and the old names remain there and in `dash_pkc::dh` as hidden aliases.
+  - `BlsSecretKey`, `BlsPublicKey`, `BlsSignature`, `BlsSkBytes`, `BlsPkBytes`, `BlsSigBytes`, `BlsPkHash`,
+    `BlsSkShare`, `BlsPkShare`, `BlsSigShare` and `BlsPointRepr` are now `Bls12SecretKey`, `Bls12PublicKey` and so on.
+  - `BLS_SK_LEN`, `BLS_PK_LEN`, `BLS_SIG_LEN` and `BLS_PK_HASH_LEN` are now `BLS12_SK_LEN` and so on.
+  - `dh::BlsEsEnvelope`, `dh::BlsEsMultiEnvelope`, `dh::BlsEsEnvelopeBytes`, `dh::BlsEsMultiEnvelopeBytes`,
+    `dh::BlsShared`, `dh::BLS_IV_SEED_LEN`, `dh::BLS_MAX_MULTI_RECIPIENTS` and `dh::BLS_SHARED_LEN` are now
+    `dh::Bls12EsEnvelope`, `dh::BLS12_IV_SEED_LEN` and so on.
+  - `Fr`, `G1`, `G2`, `G1Affine` and `G2Affine` move to `dash_pkc::bls12` under their names.
+  - Their `TypeId::TYPE_ID` values change with their names.
+  - `BlsError`, `BlsShareId`, `BLS_ID_LEN`, `BlsSigId`, `BlsScheme`, `BlsSchemeId`, `BlsScChia` and `BlsScIetf` keep
+    their names in `dash_pkc::bls`.
 
 ## [0.3.0-beta] - 2026-11-07
 

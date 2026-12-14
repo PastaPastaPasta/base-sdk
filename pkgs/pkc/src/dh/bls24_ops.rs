@@ -11,7 +11,8 @@ use super::bls24_bytes::BLS24_MAX_ENVELOPE_LEN;
 use super::bls24_bytes::{check_envelope, check_multi_envelope, Bls24EsEnvelopeBytes, Bls24EsMultiEnvelopeBytes};
 use super::bls24_bytes::{Bls24Shared, BLS24_MAX_MULTI_RECIPIENTS, BLS24_TAG_LEN};
 use crate::aes::{decrypt_gcm_hkdfsha256, encrypt_gcm_hkdfsha256, STACK_WIPE_LEN};
-use crate::bls24::{Bls24Error, Bls24PkBytes, Bls24PublicKey, Bls24SecretKey, BLS24_PK_LEN};
+use crate::bls::BlsError;
+use crate::bls24::{Bls24PkBytes, Bls24PublicKey, Bls24SecretKey, BLS24_PK_LEN};
 use crate::prelude::*;
 
 #[cfg(feature = "codec")]
@@ -51,13 +52,13 @@ fn hkdf_extracted(shared: &Bls24Shared) -> Hkdf<Sha256> {
 /// # Errors
 ///
 /// Returns `IndexTooLarge` at or above [`BLS24_MAX_MULTI_RECIPIENTS`].
-fn index_bytes(index: usize) -> Result<[u8; 4], Bls24Error> {
+fn index_bytes(index: usize) -> Result<[u8; 4], BlsError> {
   if index >= BLS24_MAX_MULTI_RECIPIENTS {
-    return Err(Bls24Error::IndexTooLarge);
+    return Err(BlsError::IndexTooLarge);
   }
   u32::try_from(index)
     .map(u32::to_be_bytes)
-    .map_err(|_| Bls24Error::IndexTooLarge)
+    .map_err(|_| BlsError::IndexTooLarge)
 }
 
 /// Encrypts to recipient `index`, binding the index and both keys.
@@ -73,11 +74,11 @@ fn seal(
   index: usize,
   plaintext: &[u8],
   aad: &[u8],
-) -> Result<Vec<u8>, Bls24Error> {
+) -> Result<Vec<u8>, BlsError> {
   let index = index_bytes(index)?;
   let shared = eph_sk.dh_exchange(recipient)?;
   let info: [&[u8]; 4] = [LABEL, &index, eph_pk, &recipient.to_bytes()];
-  encrypt_gcm_hkdfsha256(&hkdf(&shared), &info, plaintext, aad).ok_or(Bls24Error::EnvelopeTooLarge)
+  encrypt_gcm_hkdfsha256(&hkdf(&shared), &info, plaintext, aad).ok_or(BlsError::EnvelopeTooLarge)
 }
 
 /// Decrypts as recipient `index`, the inverse of [`seal`].
@@ -92,11 +93,11 @@ fn open(
   index: usize,
   ciphertext: &[u8],
   aad: &[u8],
-) -> Result<Zeroizing<Vec<u8>>, Bls24Error> {
+) -> Result<Zeroizing<Vec<u8>>, BlsError> {
   let index = index_bytes(index)?;
   let shared = sk.dh_exchange(eph_pk)?;
   let info: [&[u8]; 4] = [LABEL, &index, &eph_pk.to_bytes(), &sk.public_key().to_bytes()];
-  decrypt_gcm_hkdfsha256(&hkdf(&shared), &info, ciphertext, aad).ok_or(Bls24Error::DecryptFailed)
+  decrypt_gcm_hkdfsha256(&hkdf(&shared), &info, ciphertext, aad).ok_or(BlsError::DecryptFailed)
 }
 
 /// An envelope of AES-256-GCM ciphertext under an ephemeral key.
@@ -113,7 +114,7 @@ pub struct Bls24EsEnvelope {
 }
 
 #[cfg(feature = "codec")]
-dlgt_codec!(Bls24EsEnvelope => Bls24EsEnvelopeBytes, Hash256, Bls24Error, BLS24_MAX_ENVELOPE_LEN);
+dlgt_codec!(Bls24EsEnvelope => Bls24EsEnvelopeBytes, Hash256, BlsError, BLS24_MAX_ENVELOPE_LEN);
 
 impl Bls24EsEnvelope {
   /// Constructs from an ephemeral key and a ciphertext.
@@ -124,9 +125,9 @@ impl Bls24EsEnvelope {
   /// [`BLS24_TAG_LEN`]-byte tag, and `EnvelopeTooLarge` when the envelope
   /// would encode to more than
   /// [`BLS24_MAX_ENVELOPE_LEN`](super::BLS24_MAX_ENVELOPE_LEN) bytes.
-  pub fn new(ephemeral_pk: Bls24PublicKey, ciphertext: Vec<u8>) -> Result<Self, Bls24Error> {
+  pub fn new(ephemeral_pk: Bls24PublicKey, ciphertext: Vec<u8>) -> Result<Self, BlsError> {
     if ciphertext.len() < BLS24_TAG_LEN {
-      return Err(Bls24Error::InvalidCiphertextLength);
+      return Err(BlsError::InvalidCiphertextLength);
     }
     check_envelope(ciphertext.len())?;
     Ok(Self {
@@ -160,7 +161,7 @@ type_cvrt!(From<Bls24EsEnvelope> for Bls24EsEnvelopeBytes, |envelope| {
   }
 });
 
-type_cvrt!(TryFrom<Bls24EsEnvelopeBytes> for Bls24EsEnvelope, Bls24Error, |bytes| {
+type_cvrt!(TryFrom<Bls24EsEnvelopeBytes> for Bls24EsEnvelope, BlsError, |bytes| {
   Self::new(
     Bls24PublicKey::from_bytes(bytes.ephemeral_pk().as_bytes())?,
     bytes.ciphertext().to_vec(),
@@ -175,7 +176,7 @@ impl Bls24EsEnvelopeBytes {
   /// Returns `InvalidPublicKey` when the ephemeral key is not a valid point,
   /// or `InvalidCiphertextLength` when the ciphertext is shorter than a
   /// [`BLS24_TAG_LEN`]-byte tag.
-  pub fn to(&self) -> Result<Bls24EsEnvelope, Bls24Error> {
+  pub fn to(&self) -> Result<Bls24EsEnvelope, BlsError> {
     Bls24EsEnvelope::try_from(self)
   }
 }
@@ -194,7 +195,7 @@ pub struct Bls24EsMultiEnvelope {
 }
 
 #[cfg(feature = "codec")]
-dlgt_codec!(Bls24EsMultiEnvelope => Bls24EsMultiEnvelopeBytes, Hash256, Bls24Error, BLS24_MAX_ENVELOPE_LEN);
+dlgt_codec!(Bls24EsMultiEnvelope => Bls24EsMultiEnvelopeBytes, Hash256, BlsError, BLS24_MAX_ENVELOPE_LEN);
 
 impl Bls24EsMultiEnvelope {
   /// Constructs from an ephemeral key and one ciphertext per recipient.
@@ -207,10 +208,10 @@ impl Bls24EsMultiEnvelope {
   /// [`BLS24_MAX_ENVELOPE_LEN`](super::BLS24_MAX_ENVELOPE_LEN) bytes, and
   /// `InvalidCiphertextLength` when a ciphertext is shorter than a
   /// [`BLS24_TAG_LEN`]-byte tag.
-  pub fn new(ephemeral_pk: Bls24PublicKey, ciphertexts: Vec<Vec<u8>>) -> Result<Self, Bls24Error> {
+  pub fn new(ephemeral_pk: Bls24PublicKey, ciphertexts: Vec<Vec<u8>>) -> Result<Self, BlsError> {
     check_multi_envelope(ciphertexts.iter().map(Vec::len))?;
     if ciphertexts.iter().any(|ciphertext| ciphertext.len() < BLS24_TAG_LEN) {
-      return Err(Bls24Error::InvalidCiphertextLength);
+      return Err(BlsError::InvalidCiphertextLength);
     }
     Ok(Self {
       ephemeral_pk,
@@ -254,7 +255,7 @@ type_cvrt!(From<Bls24EsMultiEnvelope> for Bls24EsMultiEnvelopeBytes, |multi| {
   }
 });
 
-type_cvrt!(TryFrom<Bls24EsMultiEnvelopeBytes> for Bls24EsMultiEnvelope, Bls24Error, |bytes| {
+type_cvrt!(TryFrom<Bls24EsMultiEnvelopeBytes> for Bls24EsMultiEnvelope, BlsError, |bytes| {
   Self::new(
     Bls24PublicKey::from_bytes(bytes.ephemeral_pk().as_bytes())?,
     bytes.ciphertexts().to_vec(),
@@ -269,7 +270,7 @@ impl Bls24EsMultiEnvelopeBytes {
   /// Returns `InvalidPublicKey` when the ephemeral key is not a valid point,
   /// or `InvalidCiphertextLength` when a ciphertext is shorter than a
   /// [`BLS24_TAG_LEN`]-byte tag.
-  pub fn to(&self) -> Result<Bls24EsMultiEnvelope, Bls24Error> {
+  pub fn to(&self) -> Result<Bls24EsMultiEnvelope, BlsError> {
     Bls24EsMultiEnvelope::try_from(self)
   }
 }
@@ -292,7 +293,7 @@ impl Bls24PublicKey {
     plaintext: &[u8],
     aad: &[u8],
     rng: &mut impl CryptoRng,
-  ) -> Result<Bls24EsEnvelope, Bls24Error> {
+  ) -> Result<Bls24EsEnvelope, BlsError> {
     check_envelope(plaintext.len().saturating_add(BLS24_TAG_LEN))?;
     let eph_sk = Bls24SecretKey::generate(rng);
     let eph_pk = eph_sk.public_key();
@@ -322,9 +323,9 @@ impl Bls24PublicKey {
     plaintexts: &[&[u8]],
     aad: &[u8],
     rng: &mut impl CryptoRng,
-  ) -> Result<Bls24EsMultiEnvelope, Bls24Error> {
+  ) -> Result<Bls24EsMultiEnvelope, BlsError> {
     if plaintexts.len() != recipients.len() {
-      return Err(Bls24Error::CountMismatch);
+      return Err(BlsError::CountMismatch);
     }
     check_multi_envelope(
       plaintexts
@@ -362,7 +363,7 @@ impl Bls24SecretKey {
     envelope: &Bls24EsEnvelope,
     index: usize,
     aad: &[u8],
-  ) -> Result<Zeroizing<Vec<u8>>, Bls24Error> {
+  ) -> Result<Zeroizing<Vec<u8>>, BlsError> {
     open(self, envelope.ephemeral_pk(), index, envelope.ciphertext(), aad)
   }
 
@@ -378,8 +379,8 @@ impl Bls24SecretKey {
     multi: &Bls24EsMultiEnvelope,
     index: usize,
     aad: &[u8],
-  ) -> Result<Zeroizing<Vec<u8>>, Bls24Error> {
-    let ciphertext = multi.ciphertexts().get(index).ok_or(Bls24Error::IndexOutOfRange)?;
+  ) -> Result<Zeroizing<Vec<u8>>, BlsError> {
+    let ciphertext = multi.ciphertexts().get(index).ok_or(BlsError::IndexOutOfRange)?;
     open(self, multi.ephemeral_pk(), index, ciphertext, aad)
   }
 }
@@ -404,7 +405,7 @@ mod tests {
       .unwrap()
   }
 
-  fn encrypt_multi(recipients: &[&Bls24PublicKey], plaintexts: &[&[u8]]) -> Result<Bls24EsMultiEnvelope, Bls24Error> {
+  fn encrypt_multi(recipients: &[&Bls24PublicKey], plaintexts: &[&[u8]]) -> Result<Bls24EsMultiEnvelope, BlsError> {
     Bls24PublicKey::encrypt_multi_es_aes256gcm_hkdfsha256(recipients, plaintexts, b"aad", &mut SeededRng(2))
   }
 
@@ -422,7 +423,7 @@ mod tests {
     );
     assert_eq!(
       other.decrypt_es_aes256gcm_hkdfsha256(&envelope, 0, b"aad"),
-      Err(Bls24Error::DecryptFailed)
+      Err(BlsError::DecryptFailed)
     );
   }
 
@@ -450,7 +451,7 @@ mod tests {
     for (envelope, index, aad) in cases {
       assert_eq!(
         sk.decrypt_es_aes256gcm_hkdfsha256(&envelope, index, aad),
-        Err(Bls24Error::DecryptFailed)
+        Err(BlsError::DecryptFailed)
       );
     }
   }
@@ -495,15 +496,15 @@ mod tests {
     let lifted = multi.to_envelope(2).unwrap();
     assert_eq!(
       a.decrypt_es_aes256gcm_hkdfsha256(&lifted, 0, b"aad"),
-      Err(Bls24Error::DecryptFailed)
+      Err(BlsError::DecryptFailed)
     );
     assert_eq!(
       a.decrypt_multi_es_aes256gcm_hkdfsha256(&multi, 1, b"aad"),
-      Err(Bls24Error::DecryptFailed)
+      Err(BlsError::DecryptFailed)
     );
     assert_eq!(
       a.decrypt_multi_es_aes256gcm_hkdfsha256(&multi, 3, b"aad"),
-      Err(Bls24Error::IndexOutOfRange)
+      Err(BlsError::IndexOutOfRange)
     );
     assert_eq!(multi.to_envelope(3), None);
   }
@@ -520,10 +521,10 @@ mod tests {
   /// A ciphertext shorter than its tag holds no message, so neither envelope
   /// takes one.
   #[rstest]
-  #[case::empty(0, Some(Bls24Error::InvalidCiphertextLength))]
-  #[case::short(BLS24_TAG_LEN - 1, Some(Bls24Error::InvalidCiphertextLength))]
+  #[case::empty(0, Some(BlsError::InvalidCiphertextLength))]
+  #[case::short(BLS24_TAG_LEN - 1, Some(BlsError::InvalidCiphertextLength))]
   #[case::tag(BLS24_TAG_LEN, None)]
-  fn envelopes_need_a_tag(#[case] len: usize, #[case] fault: Option<Bls24Error>) {
+  fn envelopes_need_a_tag(#[case] len: usize, #[case] fault: Option<BlsError>) {
     let pk = keys()[0].public_key();
     assert_eq!(Bls24EsEnvelope::new(pk, vec![0; len]).err(), fault);
     let ciphertexts = vec![vec![0; BLS24_TAG_LEN], vec![0; len]];
@@ -531,16 +532,16 @@ mod tests {
   }
 
   #[rstest]
-  #[case::unpaired(1, 0, Bls24Error::CountMismatch)]
+  #[case::unpaired(1, 0, BlsError::CountMismatch)]
   #[case::past_bound(
     BLS24_MAX_MULTI_RECIPIENTS + 1,
     BLS24_MAX_MULTI_RECIPIENTS + 1,
-    Bls24Error::IndexTooLarge
+    BlsError::IndexTooLarge
   )]
   fn encrypt_multi_refuses_unpaired_or_excess_recipients(
     #[case] recipients: usize,
     #[case] plaintexts: usize,
-    #[case] fault: Bls24Error,
+    #[case] fault: BlsError,
   ) {
     let pk = keys()[0].public_key();
     let encrypted = encrypt_multi(&vec![&pk; recipients], &vec![b"".as_slice(); plaintexts]);
@@ -548,9 +549,9 @@ mod tests {
   }
 
   #[rstest]
-  #[case::last(BLS24_MAX_MULTI_RECIPIENTS - 1, Bls24Error::DecryptFailed)]
-  #[case::past(BLS24_MAX_MULTI_RECIPIENTS, Bls24Error::IndexTooLarge)]
-  fn decrypt_bounds_the_index(#[case] index: usize, #[case] fault: Bls24Error) {
+  #[case::last(BLS24_MAX_MULTI_RECIPIENTS - 1, BlsError::DecryptFailed)]
+  #[case::past(BLS24_MAX_MULTI_RECIPIENTS, BlsError::IndexTooLarge)]
+  fn decrypt_bounds_the_index(#[case] index: usize, #[case] fault: BlsError) {
     let [sk, ..] = keys();
     let envelope = encrypt(&sk, b"msg");
     assert_eq!(sk.decrypt_es_aes256gcm_hkdfsha256(&envelope, index, b"aad"), Err(fault));
@@ -572,9 +573,9 @@ mod tests {
 
     let null = Bls24PkBytes::from_bytes([0; BLS24_PK_LEN]);
     let bytes = Bls24EsEnvelopeBytes::new(null, envelope.ciphertext().to_vec()).unwrap();
-    assert_eq!(bytes.to(), Err(Bls24Error::InvalidPublicKey));
+    assert_eq!(bytes.to(), Err(BlsError::InvalidPublicKey));
     let bytes = Bls24EsMultiEnvelopeBytes::new(null, multi.ciphertexts().to_vec()).unwrap();
-    assert_eq!(bytes.to(), Err(Bls24Error::InvalidPublicKey));
+    assert_eq!(bytes.to(), Err(BlsError::InvalidPublicKey));
   }
 
   /// A plaintext filling the bound seals into an image of exactly the bound,
@@ -599,11 +600,11 @@ mod tests {
 
     plaintext.push(0x11);
     let refused = pk.encrypt_es_aes256gcm_hkdfsha256(&plaintext, b"aad", &mut SeededRng(3));
-    assert_eq!(refused.err(), Some(Bls24Error::EnvelopeTooLarge));
+    assert_eq!(refused.err(), Some(BlsError::EnvelopeTooLarge));
     let ciphertext = [envelope.ciphertext(), &[0]].concat();
     assert_eq!(
       Bls24EsEnvelope::new(pk, ciphertext).err(),
-      Some(Bls24Error::EnvelopeTooLarge)
+      Some(BlsError::EnvelopeTooLarge)
     );
   }
 
@@ -629,12 +630,12 @@ mod tests {
 
     plaintext.push(0x11);
     let refused = encrypt_multi(&[&pk, &pk], &[b"", &plaintext]);
-    assert_eq!(refused.err(), Some(Bls24Error::EnvelopeTooLarge));
+    assert_eq!(refused.err(), Some(BlsError::EnvelopeTooLarge));
     let mut ciphertexts = multi.ciphertexts().to_vec();
     ciphertexts[1].push(0);
     assert_eq!(
       Bls24EsMultiEnvelope::new(pk, ciphertexts).err(),
-      Some(Bls24Error::EnvelopeTooLarge)
+      Some(BlsError::EnvelopeTooLarge)
     );
   }
 

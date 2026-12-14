@@ -6,10 +6,10 @@
 
 //! Proof-of-possession signing and verification.
 
-use super::error::Bls24Error;
 use super::public_ops::Bls24PublicKey;
 use super::secret_ops::Bls24SecretKey;
 use super::sig_ops::Bls24Signature;
+use crate::bls::BlsError;
 
 impl Bls24SecretKey {
   /// Produce a proof of possession by signing the serialized public key.
@@ -24,8 +24,8 @@ impl Bls24PublicKey {
   /// # Errors
   ///
   /// Returns `VerifyFailed` on mismatch.
-  pub fn verify_possession(&self, pop: &Bls24Signature) -> Result<(), Bls24Error> {
-    self.0.verify_possession(&pop.0).map_err(|_| Bls24Error::VerifyFailed)
+  pub fn verify_possession(&self, pop: &Bls24Signature) -> Result<(), BlsError> {
+    self.0.verify_possession(&pop.0).map_err(|_| BlsError::VerifyFailed)
   }
 }
 
@@ -43,6 +43,6 @@ mod tests {
     let other = Bls24SecretKey::from_ikm(&SEEDS[1]).unwrap().public_key();
     let proof = sk.prove_possession();
     assert_eq!(sk.public_key().verify_possession(&proof), Ok(()));
-    assert_eq!(other.verify_possession(&proof), Err(Bls24Error::VerifyFailed));
+    assert_eq!(other.verify_possession(&proof), Err(BlsError::VerifyFailed));
   }
 }

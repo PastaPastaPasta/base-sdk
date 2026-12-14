@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-// Writes bls_hash.json5, the steps of the legacy hash to G2.
+// Writes bls12_hash.json5, the steps of the legacy hash to G2.
 
 #include "util/common.hpp"
 

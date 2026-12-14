@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-// Writes bls_keygen.json5, the public key of each secret key.
+// Writes bls12_keygen.json5, the public key of each secret key.
 
 #include "util/common.hpp"
 

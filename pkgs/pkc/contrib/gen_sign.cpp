@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-// Writes bls_sign.json5, signatures over digests and messages.
+// Writes bls12_sign.json5, signatures over digests and messages.
 
 #include "util/common.hpp"
 

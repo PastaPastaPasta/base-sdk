@@ -6,7 +6,8 @@
 
 //! BLS24-509 Diffie-Hellman byte bags.
 
-use crate::bls24::{Bls24Error, Bls24PkBytes, BLS24_PK_LEN};
+use crate::bls::BlsError;
+use crate::bls24::{Bls24PkBytes, BLS24_PK_LEN};
 use crate::prelude::*;
 
 #[cfg(feature = "codec")]
@@ -58,12 +59,12 @@ const fn prefix_len(len: usize) -> usize {
 /// # Errors
 ///
 /// Returns `EnvelopeTooLarge` past [`BLS24_MAX_ENVELOPE_LEN`].
-pub(super) fn check_envelope(ciphertext_len: usize) -> Result<(), Bls24Error> {
+pub(super) fn check_envelope(ciphertext_len: usize) -> Result<(), BlsError> {
   let len = BLS24_PK_LEN
     .saturating_add(prefix_len(ciphertext_len))
     .saturating_add(ciphertext_len);
   if len > BLS24_MAX_ENVELOPE_LEN {
-    return Err(Bls24Error::EnvelopeTooLarge);
+    return Err(BlsError::EnvelopeTooLarge);
   }
   Ok(())
 }
@@ -75,16 +76,16 @@ pub(super) fn check_envelope(ciphertext_len: usize) -> Result<(), Bls24Error> {
 ///
 /// Returns `IndexTooLarge` past [`BLS24_MAX_MULTI_RECIPIENTS`] ciphertexts,
 /// and `EnvelopeTooLarge` past [`BLS24_MAX_ENVELOPE_LEN`].
-pub(super) fn check_multi_envelope(ciphertext_lens: impl ExactSizeIterator<Item = usize>) -> Result<(), Bls24Error> {
+pub(super) fn check_multi_envelope(ciphertext_lens: impl ExactSizeIterator<Item = usize>) -> Result<(), BlsError> {
   let count = ciphertext_lens.len();
   if count > BLS24_MAX_MULTI_RECIPIENTS {
-    return Err(Bls24Error::IndexTooLarge);
+    return Err(BlsError::IndexTooLarge);
   }
   let len = ciphertext_lens.fold(BLS24_PK_LEN + prefix_len(count), |sum, len| {
     sum.saturating_add(prefix_len(len)).saturating_add(len)
   });
   if len > BLS24_MAX_ENVELOPE_LEN {
-    return Err(Bls24Error::EnvelopeTooLarge);
+    return Err(BlsError::EnvelopeTooLarge);
   }
   Ok(())
 }
@@ -169,14 +170,14 @@ impl_type!(Bls24EsEnvelopeBytes, BLS24_MAX_ENVELOPE_LEN);
 
 #[cfg(feature = "codec")]
 impl Checkable for Bls24EsEnvelopeBytes {
-  type Error = Bls24Error;
+  type Error = BlsError;
 
-  fn check(&self) -> Option<Bls24Error> {
+  fn check(&self) -> Option<BlsError> {
     if self.ephemeral_pk.is_null() {
-      return Some(Bls24Error::InvalidPublicKey);
+      return Some(BlsError::InvalidPublicKey);
     }
     if self.ciphertext.len() < BLS24_TAG_LEN {
-      return Some(Bls24Error::InvalidCiphertextLength);
+      return Some(BlsError::InvalidCiphertextLength);
     }
     None
   }
@@ -198,7 +199,7 @@ impl Bls24EsEnvelopeBytes {
   ///
   /// Returns `EnvelopeTooLarge` when the envelope would encode to more than
   /// [`BLS24_MAX_ENVELOPE_LEN`] bytes.
-  pub fn new(ephemeral_pk: Bls24PkBytes, ciphertext: Vec<u8>) -> Result<Self, Bls24Error> {
+  pub fn new(ephemeral_pk: Bls24PkBytes, ciphertext: Vec<u8>) -> Result<Self, BlsError> {
     check_envelope(ciphertext.len())?;
     Ok(Self {
       ephemeral_pk,
@@ -295,7 +296,7 @@ impl Bls24EsMultiEnvelopeBytes {
   /// Returns `IndexTooLarge` when there are more ciphertexts than
   /// [`BLS24_MAX_MULTI_RECIPIENTS`], and `EnvelopeTooLarge` when the envelope
   /// would encode to more than [`BLS24_MAX_ENVELOPE_LEN`] bytes.
-  pub fn new(ephemeral_pk: Bls24PkBytes, ciphertexts: Vec<Vec<u8>>) -> Result<Self, Bls24Error> {
+  pub fn new(ephemeral_pk: Bls24PkBytes, ciphertexts: Vec<Vec<u8>>) -> Result<Self, BlsError> {
     check_multi_envelope(ciphertexts.iter().map(Vec::len))?;
     Ok(Self {
       ephemeral_pk,
@@ -335,7 +336,7 @@ impl fmt::Debug for Bls24EsMultiEnvelopeBytes {
 
 cfg_if! {
   if #[cfg(all(feature = "codec", feature = "serde"))] {
-    use super::bls_bytes::from_image;
+    use super::bls12_bytes::from_image;
 
     use dash_types::serialize::hex as serde_hex;
     use serde::{Deserializer, Serializer};
@@ -378,11 +379,11 @@ mod tests {
 
   const KEY: Bls24PkBytes = Bls24PkBytes::from_bytes([0xab; BLS24_PK_LEN]);
 
-  fn envelope(ciphertext: Vec<u8>) -> Result<Bls24EsEnvelopeBytes, Bls24Error> {
+  fn envelope(ciphertext: Vec<u8>) -> Result<Bls24EsEnvelopeBytes, BlsError> {
     Bls24EsEnvelopeBytes::new(KEY, ciphertext)
   }
 
-  fn multi(ciphertexts: Vec<Vec<u8>>) -> Result<Bls24EsMultiEnvelopeBytes, Bls24Error> {
+  fn multi(ciphertexts: Vec<Vec<u8>>) -> Result<Bls24EsMultiEnvelopeBytes, BlsError> {
     Bls24EsMultiEnvelopeBytes::new(KEY, ciphertexts)
   }
 
@@ -467,7 +468,7 @@ mod tests {
     assert_eq!(decoded::<Bls24EsMultiEnvelopeBytes>(&encoded).is_ok(), accepted);
     assert_eq!(
       multi(vec![Vec::new(); count]).err(),
-      (!accepted).then_some(Bls24Error::IndexTooLarge)
+      (!accepted).then_some(BlsError::IndexTooLarge)
     );
   }
 
@@ -485,7 +486,7 @@ mod tests {
     assert!(truncated(&decoded::<Bls24EsEnvelopeBytes>(&image[..image.len() - 1])));
 
     ciphertext.push(0x11);
-    assert_eq!(envelope(ciphertext.clone()), Err(Bls24Error::EnvelopeTooLarge));
+    assert_eq!(envelope(ciphertext.clone()), Err(BlsError::EnvelopeTooLarge));
     let over = Bls24EsEnvelopeBytes {
       ephemeral_pk: KEY,
       ciphertext,
@@ -514,7 +515,7 @@ mod tests {
     )));
 
     ciphertexts[grown].push(0x22);
-    assert_eq!(multi(ciphertexts.clone()), Err(Bls24Error::EnvelopeTooLarge));
+    assert_eq!(multi(ciphertexts.clone()), Err(BlsError::EnvelopeTooLarge));
     let over = Bls24EsMultiEnvelopeBytes {
       ephemeral_pk: KEY,
       ciphertexts,
@@ -554,12 +555,12 @@ mod tests {
 
   #[rstest]
   #[case::tag_only([0xab; BLS24_PK_LEN], BLS24_TAG_LEN, None)]
-  #[case::short([0xab; BLS24_PK_LEN], BLS24_TAG_LEN - 1, Some(Bls24Error::InvalidCiphertextLength))]
-  #[case::null_key([0; BLS24_PK_LEN], BLS24_TAG_LEN, Some(Bls24Error::InvalidPublicKey))]
+  #[case::short([0xab; BLS24_PK_LEN], BLS24_TAG_LEN - 1, Some(BlsError::InvalidCiphertextLength))]
+  #[case::null_key([0; BLS24_PK_LEN], BLS24_TAG_LEN, Some(BlsError::InvalidPublicKey))]
   fn check_validates_each_field(
     #[case] ephemeral_pk: [u8; BLS24_PK_LEN],
     #[case] len: usize,
-    #[case] fault: Option<Bls24Error>,
+    #[case] fault: Option<BlsError>,
   ) {
     let bag = Bls24EsEnvelopeBytes::new(Bls24PkBytes::from_bytes(ephemeral_pk), vec![0x11; len]).unwrap();
     assert_eq!(bag.check(), fault);

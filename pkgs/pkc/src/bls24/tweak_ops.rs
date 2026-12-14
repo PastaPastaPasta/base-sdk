@@ -6,11 +6,11 @@
 
 //! Tweaks and negation of BLS24-509 keys.
 
-use super::error::Bls24Error;
 use super::public_ops::Bls24PublicKey;
 use super::secret_ops::Bls24SecretKey;
 use super::stack::wiped;
 use super::BLS24_SK_LEN;
+use crate::bls::BlsError;
 
 use bells::p509::{B24509PublicKey, B24509Scalar, B24509SecretKey, B24509G2};
 use ff::PrimeField;
@@ -27,7 +27,7 @@ impl Bls24SecretKey {
   /// when `tweak` is not below the group order or the sum is zero. A zero sum
   /// means the tweak is this scalar's additive inverse, so whoever chose the
   /// tweak already knows the key.
-  pub fn add_tweak(&self, tweak: &[u8; BLS24_SK_LEN]) -> Result<Self, Bls24Error> {
+  pub fn add_tweak(&self, tweak: &[u8; BLS24_SK_LEN]) -> Result<Self, BlsError> {
     let scalar = self.live_scalar()?;
     let tweak = tweak_scalar(tweak)?;
     wiped(|| {
@@ -36,7 +36,7 @@ impl Bls24SecretKey {
       B24509SecretKey::from_scalar(&sum)
     })
     .map(Self)
-    .map_err(|_| Bls24Error::InvalidTweak)
+    .map_err(|_| BlsError::InvalidTweak)
   }
 
   /// Multiply the secret scalar by `tweak`, modulo the group order.
@@ -46,7 +46,7 @@ impl Bls24SecretKey {
   /// Returns `InvalidSecretKey` when this key was zeroized, or `InvalidTweak`
   /// when `tweak` is not below the group order or is zero. The order is
   /// prime, so no other tweak can zero the product.
-  pub fn mul_tweak(&self, tweak: &[u8; BLS24_SK_LEN]) -> Result<Self, Bls24Error> {
+  pub fn mul_tweak(&self, tweak: &[u8; BLS24_SK_LEN]) -> Result<Self, BlsError> {
     let scalar = self.live_scalar()?;
     let tweak = tweak_scalar(tweak)?;
     wiped(|| {
@@ -55,7 +55,7 @@ impl Bls24SecretKey {
       B24509SecretKey::from_scalar(&product)
     })
     .map(Self)
-    .map_err(|_| Bls24Error::InvalidTweak)
+    .map_err(|_| BlsError::InvalidTweak)
   }
 
   /// Negate the secret scalar, modulo the group order.
@@ -64,10 +64,10 @@ impl Bls24SecretKey {
   ///
   /// Returns `InvalidSecretKey` when the scalar is zero, which only a zeroized
   /// key holds.
-  pub fn negate(&self) -> Result<Self, Bls24Error> {
+  pub fn negate(&self) -> Result<Self, BlsError> {
     wiped(|| B24509SecretKey::from_scalar(&Zeroizing::new(-*self.0.as_scalar())))
       .map(Self)
-      .map_err(|_| Bls24Error::InvalidSecretKey)
+      .map_err(|_| BlsError::InvalidSecretKey)
   }
 }
 
@@ -78,7 +78,7 @@ impl Bls24PublicKey {
   ///
   /// Returns `InvalidTweak` when `tweak` is not below the group order or the
   /// sum is the point at infinity.
-  pub fn add_tweak(&self, tweak: &[u8; BLS24_SK_LEN]) -> Result<Self, Bls24Error> {
+  pub fn add_tweak(&self, tweak: &[u8; BLS24_SK_LEN]) -> Result<Self, BlsError> {
     let tweak = tweak_scalar(tweak)?;
     tweaked(wiped(|| *self.0.as_point() + B24509G2::base_point().times(&tweak)))
   }
@@ -89,7 +89,7 @@ impl Bls24PublicKey {
   ///
   /// Returns `InvalidTweak` when `tweak` is not below the group order or the
   /// product is the point at infinity.
-  pub fn mul_tweak(&self, tweak: &[u8; BLS24_SK_LEN]) -> Result<Self, Bls24Error> {
+  pub fn mul_tweak(&self, tweak: &[u8; BLS24_SK_LEN]) -> Result<Self, BlsError> {
     let tweak = tweak_scalar(tweak)?;
     tweaked(wiped(|| self.0.as_point().times(&tweak)))
   }
@@ -99,15 +99,15 @@ impl Bls24PublicKey {
   /// # Errors
   ///
   /// Never fails, as the key is already a point.
-  pub fn negate(&self) -> Result<Self, Bls24Error> {
+  pub fn negate(&self) -> Result<Self, BlsError> {
     Ok(Self(B24509PublicKey::from(-*self.0.as_point())))
   }
 }
 
 /// The key of a tweaked point, which the point at infinity is not.
-fn tweaked(point: B24509G2) -> Result<Bls24PublicKey, Bls24Error> {
+fn tweaked(point: B24509G2) -> Result<Bls24PublicKey, BlsError> {
   if point.is_infinity() {
-    Err(Bls24Error::InvalidTweak)
+    Err(BlsError::InvalidTweak)
   } else {
     Ok(Bls24PublicKey(B24509PublicKey::from(point)))
   }
@@ -117,13 +117,13 @@ fn tweaked(point: B24509G2) -> Result<Bls24PublicKey, Bls24Error> {
 ///
 /// A tweak can be as secret as the key it moves, so its scalar is wiped on
 /// drop, and its parsing and products run under [`wiped`].
-fn tweak_scalar(tweak: &[u8; BLS24_SK_LEN]) -> Result<Zeroizing<B24509Scalar>, Bls24Error> {
+fn tweak_scalar(tweak: &[u8; BLS24_SK_LEN]) -> Result<Zeroizing<B24509Scalar>, BlsError> {
   wiped(|| {
     let mut repr = <B24509Scalar as PrimeField>::Repr::default();
     repr.as_mut().copy_from_slice(tweak);
     let scalar = Option::from(B24509Scalar::from_repr(repr)).map(Zeroizing::new);
     repr.zeroize();
-    scalar.ok_or(Bls24Error::InvalidTweak)
+    scalar.ok_or(BlsError::InvalidTweak)
   })
 }
 
@@ -145,7 +145,7 @@ mod tests {
     sk: &Bls24SecretKey,
     op: Tweak,
     by: &[u8; BLS24_SK_LEN],
-  ) -> (Result<Bls24SecretKey, Bls24Error>, Result<Bls24PublicKey, Bls24Error>) {
+  ) -> (Result<Bls24SecretKey, BlsError>, Result<Bls24PublicKey, BlsError>) {
     let pk = sk.public_key();
     match op {
       Tweak::Add => (sk.add_tweak(by), pk.add_tweak(by)),
@@ -187,8 +187,8 @@ mod tests {
   fn tweaks_refused(#[case] op: Tweak, #[case] by: [u8; BLS24_SK_LEN]) {
     let sk = Bls24SecretKey::from_ikm(&SEEDS[0]).unwrap();
     let (tweaked_sk, tweaked_pk) = tweak(&sk, op, &by);
-    assert_eq!(tweaked_sk.err(), Some(Bls24Error::InvalidTweak));
-    assert_eq!(tweaked_pk.err(), Some(Bls24Error::InvalidTweak));
+    assert_eq!(tweaked_sk.err(), Some(BlsError::InvalidTweak));
+    assert_eq!(tweaked_pk.err(), Some(BlsError::InvalidTweak));
   }
 
   /// Adding the negated key leaves zero, which names no key.
@@ -196,8 +196,8 @@ mod tests {
   fn cancelling_tweak_refused() {
     let sk = Bls24SecretKey::from_ikm(&SEEDS[0]).unwrap();
     let (tweaked_sk, tweaked_pk) = tweak(&sk, Tweak::Add, &negate_scalar(&sk.to_bytes()));
-    assert_eq!(tweaked_sk.err(), Some(Bls24Error::InvalidTweak));
-    assert_eq!(tweaked_pk.err(), Some(Bls24Error::InvalidTweak));
+    assert_eq!(tweaked_sk.err(), Some(BlsError::InvalidTweak));
+    assert_eq!(tweaked_pk.err(), Some(BlsError::InvalidTweak));
   }
 
   /// A zeroized key refuses the tweak a live key takes.
@@ -208,7 +208,7 @@ mod tests {
     sk.zeroize();
     assert_eq!(
       tweak(&sk, op, &small_scalar(1)).0.err(),
-      Some(Bls24Error::InvalidSecretKey)
+      Some(BlsError::InvalidSecretKey)
     );
   }
 
@@ -222,6 +222,6 @@ mod tests {
 
     let mut zeroized = sk.clone();
     zeroized.zeroize();
-    assert_eq!(zeroized.negate().err(), Some(Bls24Error::InvalidSecretKey));
+    assert_eq!(zeroized.negate().err(), Some(BlsError::InvalidSecretKey));
   }
 }

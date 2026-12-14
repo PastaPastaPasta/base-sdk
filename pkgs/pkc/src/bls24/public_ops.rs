@@ -6,11 +6,11 @@
 
 //! BLS24-509 public key.
 
-use super::error::Bls24Error;
 #[cfg(feature = "codec")]
 use super::public_hash::Bls24PkHash;
 use super::sig_ops::Bls24Signature;
 use super::{Bls24PkBytes, BLS24_PK_LEN};
+use crate::bls::BlsError;
 
 use bells::p509::{B24509PublicKey, B24509G2};
 #[cfg(feature = "codec")]
@@ -29,7 +29,7 @@ use core::fmt::{Debug, Formatter, Result as FmtResult};
 pub struct Bls24PublicKey(pub(crate) B24509PublicKey);
 
 #[cfg(feature = "codec")]
-dlgt_codec!(Bls24PublicKey => Bls24PkBytes, Bls24PkHash, Bls24Error, BLS24_PK_LEN);
+dlgt_codec!(Bls24PublicKey => Bls24PkBytes, Bls24PkHash, BlsError, BLS24_PK_LEN);
 
 impl Bls24PublicKey {
   /// Deserialize from 256 bytes.
@@ -38,8 +38,8 @@ impl Bls24PublicKey {
   ///
   /// Returns `InvalidPublicKey` when the bytes are not a valid point or are
   /// the point at infinity.
-  pub fn from_bytes(bytes: &[u8; BLS24_PK_LEN]) -> Result<Self, Bls24Error> {
-    let pk = B24509PublicKey::from_bytes(&(*bytes).into()).map_err(|_| Bls24Error::InvalidPublicKey)?;
+  pub fn from_bytes(bytes: &[u8; BLS24_PK_LEN]) -> Result<Self, BlsError> {
+    let pk = B24509PublicKey::from_bytes(&(*bytes).into()).map_err(|_| BlsError::InvalidPublicKey)?;
     Self::try_from(pk.as_point())
   }
 
@@ -53,7 +53,7 @@ impl Bls24PublicKey {
   /// # Errors
   ///
   /// Returns `VerifyFailed` when the pairing check does not hold.
-  pub fn verify_digest(&self, digest: &[u8; 32], sig: &Bls24Signature) -> Result<(), Bls24Error> {
+  pub fn verify_digest(&self, digest: &[u8; 32], sig: &Bls24Signature) -> Result<(), BlsError> {
     self.verify_message(digest, sig)
   }
 
@@ -62,8 +62,8 @@ impl Bls24PublicKey {
   /// # Errors
   ///
   /// Returns `VerifyFailed` when the pairing check does not hold.
-  pub fn verify_message(&self, msg: &[u8], sig: &Bls24Signature) -> Result<(), Bls24Error> {
-    self.0.verify(msg, &sig.0).map_err(|_| Bls24Error::VerifyFailed)
+  pub fn verify_message(&self, msg: &[u8], sig: &Bls24Signature) -> Result<(), BlsError> {
+    self.0.verify(msg, &sig.0).map_err(|_| BlsError::VerifyFailed)
   }
 }
 
@@ -78,7 +78,7 @@ type_cvrt!(From<Bls24PublicKey> for Bls24PkBytes, |pk| {
   Self::from_bytes(pk.to_bytes())
 });
 
-type_cvrt!(TryFrom<Bls24PkBytes> for Bls24PublicKey, Bls24Error, |bytes| {
+type_cvrt!(TryFrom<Bls24PkBytes> for Bls24PublicKey, BlsError, |bytes| {
   Self::from_bytes(bytes.as_bytes())
 });
 
@@ -86,9 +86,9 @@ type_cvrt!(From<Bls24PublicKey> for B24509G2, |pk| {
   *pk.0.as_point()
 });
 
-type_cvrt!(TryFrom<B24509G2> for Bls24PublicKey, Bls24Error, |point| {
+type_cvrt!(TryFrom<B24509G2> for Bls24PublicKey, BlsError, |point| {
   let pk = B24509PublicKey::from(*point);
-  pk.validate().map_err(|_| Bls24Error::InvalidPublicKey)?;
+  pk.validate().map_err(|_| BlsError::InvalidPublicKey)?;
   Ok(Self(pk))
 });
 
@@ -98,7 +98,7 @@ impl Bls24PkBytes {
   /// # Errors
   ///
   /// Returns `InvalidPublicKey` when the bytes are not a valid point.
-  pub fn to(&self) -> Result<Bls24PublicKey, Bls24Error> {
+  pub fn to(&self) -> Result<Bls24PublicKey, BlsError> {
     Bls24PublicKey::try_from(self)
   }
 
@@ -139,12 +139,12 @@ mod tests {
       assert_eq!(wrapped.to().ok(), expected);
       assert_eq!(
         Bls24PublicKey::from_bytes(&bytes).err(),
-        expected.is_none().then_some(Bls24Error::InvalidPublicKey)
+        expected.is_none().then_some(BlsError::InvalidPublicKey)
       );
     }
     let null = Bls24PkBytes::from_bytes([0; BLS24_PK_LEN]);
     assert!(null.is_canonical());
-    assert_eq!(null.to(), Err(Bls24Error::InvalidPublicKey));
+    assert_eq!(null.to(), Err(BlsError::InvalidPublicKey));
   }
 
   #[rstest]
@@ -153,7 +153,7 @@ mod tests {
     assert_eq!(Bls24PublicKey::try_from(B24509G2::from(pk)), Ok(pk));
     assert_eq!(
       Bls24PublicKey::try_from(B24509G2::infinity()),
-      Err(Bls24Error::InvalidPublicKey)
+      Err(BlsError::InvalidPublicKey)
     );
   }
 
@@ -166,8 +166,8 @@ mod tests {
     let sig = sk.sign_digest(&digest);
     assert_eq!(pk.verify_digest(&digest, &sig), Ok(()));
     assert_eq!(pk.verify_message(&digest, &sig), Ok(()));
-    assert_eq!(pk.verify_digest(&[8; 32], &sig), Err(Bls24Error::VerifyFailed));
-    assert_eq!(other.verify_digest(&digest, &sig), Err(Bls24Error::VerifyFailed));
+    assert_eq!(pk.verify_digest(&[8; 32], &sig), Err(BlsError::VerifyFailed));
+    assert_eq!(other.verify_digest(&digest, &sig), Err(BlsError::VerifyFailed));
   }
 
   #[cfg(feature = "serde")]

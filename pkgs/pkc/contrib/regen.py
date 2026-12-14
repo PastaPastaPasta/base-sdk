@@ -237,7 +237,7 @@ def main() -> None:
   output = {name: run([out / f"gen_{name}"]) for name in programs}
   args.corpus.mkdir(parents=True, exist_ok=True)
   for name, text in output.items():
-    write_atomic(args.corpus / f"bls_{name}.json5", text)
+    write_atomic(args.corpus / f"bls12_{name}.json5", text)
 
 
 if __name__ == "__main__":

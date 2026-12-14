@@ -6,8 +6,8 @@
 
 //! BLS24-509 signature.
 
-use super::error::Bls24Error;
 use super::{Bls24SigBytes, BLS24_SIG_LEN};
+use crate::bls::BlsError;
 
 use bells::p509::{B24509Signature, B24509G1};
 #[cfg(feature = "codec")]
@@ -29,7 +29,7 @@ use core::fmt::{Debug, Formatter, Result as FmtResult};
 pub struct Bls24Signature(pub(crate) B24509Signature);
 
 #[cfg(feature = "codec")]
-dlgt_codec!(Bls24Signature => Bls24SigBytes, Hash256, Bls24Error, BLS24_SIG_LEN);
+dlgt_codec!(Bls24Signature => Bls24SigBytes, Hash256, BlsError, BLS24_SIG_LEN);
 
 impl Bls24Signature {
   /// Deserialize from 64 bytes.
@@ -38,8 +38,8 @@ impl Bls24Signature {
   ///
   /// Returns `InvalidSignature` when the bytes are not a valid point or are
   /// the point at infinity.
-  pub fn from_bytes(bytes: &[u8; BLS24_SIG_LEN]) -> Result<Self, Bls24Error> {
-    let sig = B24509Signature::from_bytes(&(*bytes).into()).map_err(|_| Bls24Error::InvalidSignature)?;
+  pub fn from_bytes(bytes: &[u8; BLS24_SIG_LEN]) -> Result<Self, BlsError> {
+    let sig = B24509Signature::from_bytes(&(*bytes).into()).map_err(|_| BlsError::InvalidSignature)?;
     Self::try_from(sig.as_point())
   }
 
@@ -60,7 +60,7 @@ type_cvrt!(From<Bls24Signature> for Bls24SigBytes, |sig| {
   Self::from_bytes(sig.to_bytes())
 });
 
-type_cvrt!(TryFrom<Bls24SigBytes> for Bls24Signature, Bls24Error, |bytes| {
+type_cvrt!(TryFrom<Bls24SigBytes> for Bls24Signature, BlsError, |bytes| {
   Self::from_bytes(bytes.as_bytes())
 });
 
@@ -68,9 +68,9 @@ type_cvrt!(From<Bls24Signature> for B24509G1, |sig| {
   *sig.0.as_point()
 });
 
-type_cvrt!(TryFrom<B24509G1> for Bls24Signature, Bls24Error, |point| {
+type_cvrt!(TryFrom<B24509G1> for Bls24Signature, BlsError, |point| {
   if point.is_infinity() {
-    return Err(Bls24Error::InvalidSignature);
+    return Err(BlsError::InvalidSignature);
   }
   Ok(Self(B24509Signature::from(*point)))
 });
@@ -81,7 +81,7 @@ impl Bls24SigBytes {
   /// # Errors
   ///
   /// Returns `InvalidSignature` when the bytes are not a valid point.
-  pub fn to(&self) -> Result<Bls24Signature, Bls24Error> {
+  pub fn to(&self) -> Result<Bls24Signature, BlsError> {
     Bls24Signature::try_from(self)
   }
 
@@ -123,12 +123,12 @@ mod tests {
       assert_eq!(wrapped.to().ok(), expected);
       assert_eq!(
         Bls24Signature::from_bytes(&bytes).err(),
-        expected.is_none().then_some(Bls24Error::InvalidSignature)
+        expected.is_none().then_some(BlsError::InvalidSignature)
       );
     }
     let null = Bls24SigBytes::from_bytes([0; BLS24_SIG_LEN]);
     assert!(null.is_canonical());
-    assert_eq!(null.to(), Err(Bls24Error::InvalidSignature));
+    assert_eq!(null.to(), Err(BlsError::InvalidSignature));
   }
 
   #[rstest]
@@ -137,7 +137,7 @@ mod tests {
     assert_eq!(Bls24Signature::try_from(B24509G1::from(sig)), Ok(sig));
     assert_eq!(
       Bls24Signature::try_from(B24509G1::infinity()),
-      Err(Bls24Error::InvalidSignature)
+      Err(BlsError::InvalidSignature)
     );
   }
 

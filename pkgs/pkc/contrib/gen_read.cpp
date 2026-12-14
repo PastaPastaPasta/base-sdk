@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-// Writes bls_read.json5, how the release's BLS library reads public keys and
+// Writes bls12_read.json5, how the release's BLS library reads public keys and
 // signatures from bytes under each scheme.
 //
 // The inputs come from seeded classes of encodings. What a class holds, such
