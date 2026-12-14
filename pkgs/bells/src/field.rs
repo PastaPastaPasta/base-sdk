@@ -76,9 +76,7 @@ pub trait Element:
 ///
 /// # References
 ///
-/// - Section 5.1, "Parameters and Notation",
-///   draft-irtf-cfrg-pairing-friendly-curves-16
-///   <https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/16/>
+/// - Section 5.1, "Parameters and Notation", draft-irtf-cfrg-pairing-friendly-curves-16 <https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/16/>
 pub trait SignedField: Element {
   /// Bytes of an encoded element.
   const BYTES: usize;
@@ -494,9 +492,7 @@ impl<P: Bls24Params, const L: usize> BaseField for Fp<P, L> {
   ///
   /// # References
   ///
-  /// - Equation 1, "Attractive Subfamilies of BLS Curves for Implementing
-  ///   High-Security Pairings", IACR ePrint 2011/465
-  ///   <https://eprint.iacr.org/2011/465>
+  /// - Equation 1, "Attractive Subfamilies of BLS Curves for Implementing High-Security Pairings", IACR ePrint 2011/465 <https://eprint.iacr.org/2011/465>
   const BETA: Self = {
     let (one, x0) = (ConstMontyForm::ONE, Self::monty(P::SEED));
     let three_f = x0.sub(&one).mul(&x0.square().square().double().sub(&one));
@@ -744,9 +740,7 @@ impl<P: Bls24Params, const L: usize, const N: usize> PrimeField for Fr<P, L, N> 
   ///
   /// # References
   ///
-  /// - Section 5.2, "Scalar Serialization",
-  ///   draft-irtf-cfrg-pairing-friendly-curves-16
-  ///   <https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/16/>
+  /// - Section 5.2, "Scalar Serialization", draft-irtf-cfrg-pairing-friendly-curves-16 <https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/16/>
   fn from_repr(repr: Self::Repr) -> CtOption<Self> {
     read_be(&repr.0).map(Self)
   }

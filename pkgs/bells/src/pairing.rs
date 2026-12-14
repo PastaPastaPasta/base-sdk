@@ -170,12 +170,8 @@ fn pow_seed<P: Bls24Params>(f: Fp24<P>) -> Fp24<P> {
 ///
 /// # References
 ///
-/// - Section 5, "Efficient Final Exponentiation via Cyclotomic Structure for
-///   Pairings over Families of Elliptic Curves", IACR ePrint 2020/875
-///   <https://eprint.iacr.org/2020/875>
-/// - Appendix B.1, "Cofactors in Existing Libraries",
-///   draft-irtf-cfrg-pairing-friendly-curves-16
-///   <https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/16/>
+/// - Section 5, "Efficient Final Exponentiation via Cyclotomic Structure for Pairings over Families of Elliptic Curves", IACR ePrint 2020/875 <https://eprint.iacr.org/2020/875>
+/// - Appendix B.1, "Cofactors in Existing Libraries", draft-irtf-cfrg-pairing-friendly-curves-16 <https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/16/>
 pub(crate) fn final_exponentiation<P: Bls24Params>(f: Fp24<P>) -> Fp24<P> {
   let f = f.conjugate() * f.invert().unwrap_or(Fp24::ZERO);
   let f = f.frobenius_k(4) * f;

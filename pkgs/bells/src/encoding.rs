@@ -49,9 +49,7 @@ pub(crate) fn lift_x<C: CurveSpec>(x: C::Base, s_bit: bool) -> Result<Projective
 ///
 /// # References
 ///
-/// - Section 5.4, "Point Deserialization",
-///   draft-irtf-cfrg-pairing-friendly-curves-16
-///   <https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/16/>
+/// - Section 5.4, "Point Deserialization", draft-irtf-cfrg-pairing-friendly-curves-16 <https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/16/>
 pub(crate) fn decode<C: CurveSpec>(bytes: &[u8]) -> Result<Projective<C>, Error> {
   const { assert!(C::Base::BYTES <= 512, "an abscissa fits 512 bytes") };
   let mut body = [0u8; 512];
@@ -86,9 +84,7 @@ pub(crate) fn decode<C: CurveSpec>(bytes: &[u8]) -> Result<Projective<C>, Error>
 ///
 /// # References
 ///
-/// - Section 5.3, "Point Serialization",
-///   draft-irtf-cfrg-pairing-friendly-curves-16
-///   <https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/16/>
+/// - Section 5.3, "Point Serialization", draft-irtf-cfrg-pairing-friendly-curves-16 <https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/16/>
 pub(crate) fn encode<C: CurveSpec>(point: &Projective<C>, out: &mut [u8]) {
   out.fill(0);
   if let Some(affine) = point.affine() {

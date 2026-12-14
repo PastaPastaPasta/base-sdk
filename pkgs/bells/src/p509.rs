@@ -52,9 +52,7 @@ impl Bls24Params for Params {
   ///
   /// # References
   ///
-  /// - Table 4, "Attractive Subfamilies of BLS Curves for Implementing
-  ///   High-Security Pairings", IACR ePrint 2011/465
-  ///   <https://eprint.iacr.org/2011/465>
+  /// - Table 4, "Attractive Subfamilies of BLS Curves for Implementing High-Security Pairings", IACR ePrint 2011/465 <https://eprint.iacr.org/2011/465>
   ///
   ///   > -1 + 2^11 - 2^28 - 2^51 | 4 | 509 | 409 | 205
   const SEED: i64 = -0x800000ffff801;
@@ -66,9 +64,7 @@ impl Bls24Params for Params {
   ///
   /// # References
   ///
-  /// - Table 1, "Attractive Subfamilies of BLS Curves for Implementing
-  ///   High-Security Pairings", IACR ePrint 2011/465
-  ///   <https://eprint.iacr.org/2011/465>
+  /// - Table 1, "Attractive Subfamilies of BLS Curves for Implementing High-Security Pairings", IACR ePrint 2011/465 <https://eprint.iacr.org/2011/465>
   const B: i64 = 1;
   const TWIST: Twist = Twist::D;
 
@@ -105,9 +101,7 @@ impl Bls24Params for Params {
   ///
   /// # References
   ///
-  /// - Table 5, "A short-list of pairing-friendly curves resistant to the
-  ///   Special TNFS algorithm at the 192-bit security level", IACR ePrint
-  ///   2024/1223 <https://eprint.iacr.org/2024/1223>
+  /// - Table 5, "A short-list of pairing-friendly curves resistant to the Special TNFS algorithm at the 192-bit security level", IACR ePrint 2024/1223 <https://eprint.iacr.org/2024/1223>
   ///
   ///   > BLS24 | -2^51 - 2^28 + 2^11 - 1 | (0, 1) | 19 | 509 | 409 | 1.25 |
   ///   > 12202 | 193
