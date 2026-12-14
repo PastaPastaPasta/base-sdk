@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-package test
+package test_bls12
 
 import (
 	"math/big"

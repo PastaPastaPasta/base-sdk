@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-package test
+package test_bls12
 
 import (
 	"bytes"
@@ -17,9 +17,9 @@ import (
 	"github.com/dashpay/base-sdk/pkgs/pkc/ffi/go/pkgs/bls"
 )
 
-func TestBLS(t *testing.T) {
+func TestBLS12(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "bls")
+	RunSpecs(t, "bls12")
 }
 
 // filled returns n bytes of value v.
