@@ -99,7 +99,7 @@ pub(super) const MONT_R_MOD_P: [u8; 48] =
   hex!("15f65ec3fa80e4935c071a97a256ec6d77ce5853705257455f48985753c758baebf4000bc40c0002760900000002fffd");
 
 /// `(p - 1) / 2`, the midpoint the legacy sign convention compares against.
-pub(super) const HALF_P: [u8; 48] =
+pub(crate) const HALF_P: [u8; 48] =
   hex!("0d0088f51cbff34d258dd3db21a5d66bb23ba5c279c2895fb39869507b587b120f55ffff58a9ffffdcff7fffffffd555");
 
 /// `c1` of the Frobenius `psi` x-coefficient on the M-type twist; `c0` is
@@ -118,7 +118,7 @@ pub(super) const PSI_COEFF_Y_C1: [u8; 48] =
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::bls::scalar::{Fp, Fp2};
+  use crate::bls12::scalar::{Fp, Fp2};
   use crate::prelude::*;
 
   use ff::{Field, PrimeField};

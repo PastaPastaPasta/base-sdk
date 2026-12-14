@@ -6,11 +6,11 @@
 
 //! Threshold signature shares and their recovery.
 
-use super::error::BlsError;
-use super::scheme_ops::BlsScheme;
 use super::share_ops::BlsSigShare;
 use super::sig_basic::BlsSignature;
-use super::BlsShareId;
+use crate::bls::scheme_ops::BlsScheme;
+use crate::bls::BlsError;
+use crate::bls::BlsShareId;
 use crate::prelude::*;
 
 impl<S: BlsScheme> BlsSignature<S> {
@@ -53,9 +53,10 @@ impl<S: BlsScheme> BlsSignature<S> {
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use crate::bls::scheme_ops::BlsScheme;
-  use crate::bls::{BlsError, BlsScChia, BlsScIetf, BlsSecretKey, BlsShareId, BlsSigShare, BlsSignature, BlsSkShare};
+  use crate::bls::{BlsError, BlsScChia, BlsScIetf, BlsShareId};
+  use crate::bls12::{BlsSecretKey, BlsSigShare, BlsSignature, BlsSkShare};
   use crate::prelude::*;
-  use crate::tests::bls::{make_id, sequential_ids, MSG_DEADBEEF, RSEED};
+  use crate::tests::bls12::{make_id, sequential_ids, MSG_DEADBEEF, RSEED};
 
   use dash_dev::rng::SeededRng;
   use dash_dev::{arr_from_hex, Corpus, Value};

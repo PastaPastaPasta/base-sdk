@@ -6,16 +6,16 @@
 
 //! Scheme-generic BLS public key.
 
-use super::error::BlsError;
 use super::group::G1;
 #[cfg(feature = "codec")]
 use super::public_hash::BlsPkHash;
-use super::scheme_ops::BlsScheme;
 use super::sig_basic::BlsSignature;
 use super::BlsPkBytes;
 #[cfg(feature = "codec")]
 use super::BLS_PK_LEN;
-use super::{BlsScIetf, BlsSigId};
+use crate::bls::scheme_ops::BlsScheme;
+use crate::bls::BlsError;
+use crate::bls::{BlsScIetf, BlsSigId};
 use crate::prelude::*;
 
 #[cfg(feature = "codec")]
@@ -227,8 +227,9 @@ type_cvrt!(for[S: BlsScheme] TryFrom<G1> for BlsPublicKey<S>, BlsError, |point| 
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;
-  use crate::bls::{BlsScChia, BlsScIetf, BlsSecretKey, BlsSignature};
-  use crate::tests::bls::{
+  use crate::bls::{BlsScChia, BlsScIetf};
+  use crate::bls12::{BlsSecretKey, BlsSignature};
+  use crate::tests::bls12::{
     chia_pk_off_curve, ietf_g1_encoding, read_vectors, ser_pairs, Curve, ReadOutcome, SerType, G1_OFF_SUBGROUP_CHIA,
     G1_OFF_SUBGROUP_IETF, G1_X_EQ_PRIME_CHIA, G1_X_GE_PRIME_CHIA, G1_X_MAX_CHIA, MSG_8BADFOOD, RSEED,
   };

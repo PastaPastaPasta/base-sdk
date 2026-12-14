@@ -7,7 +7,7 @@
 //! The BLS12-381 scalar and base fields.
 
 use super::curve_consts;
-use super::error::BlsError;
+use crate::bls::BlsError;
 
 use blst::{blst_fp, blst_fp2, blst_fr};
 use dash_types::type_cvrt;
@@ -261,9 +261,10 @@ type_cvrt!(From<blst_fp2> for Fp2, |raw| Self(*raw));
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;
-  use crate::bls::{BlsScChia, BlsScIetf, BlsScheme, BlsSecretKey};
+  use crate::bls::{BlsScChia, BlsScIetf, BlsScheme};
+  use crate::bls12::BlsSecretKey;
   use crate::prelude::*;
-  use crate::tests::bls::{make_id, GROUP_ORDER, RSEED};
+  use crate::tests::bls12::{make_id, GROUP_ORDER, RSEED};
 
   use dash_dev::rng::SeededRng;
   use rstest::rstest;

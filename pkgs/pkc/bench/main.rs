@@ -32,7 +32,7 @@ macro_rules! lib_only {
 }
 
 #[cfg(feature = "bls")]
-mod bls;
+mod bls12;
 #[cfg(any(
   feature = "bls",
   feature = "ecdsa",

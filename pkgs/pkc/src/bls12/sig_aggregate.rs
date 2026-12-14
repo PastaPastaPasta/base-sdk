@@ -6,10 +6,10 @@
 
 //! BLS signature aggregation and aggregate verification.
 
-use super::error::BlsError;
 use super::public_ops::BlsPublicKey;
-use super::scheme_ops::BlsScheme;
 use super::sig_basic::BlsSignature;
+use crate::bls::scheme_ops::BlsScheme;
+use crate::bls::BlsError;
 use crate::prelude::*;
 
 impl<S: BlsScheme> BlsSignature<S> {
@@ -139,9 +139,9 @@ impl<S: BlsScheme> BlsSignature<S> {
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;
-  use crate::bls::secret_ops::BlsSecretKey;
   use crate::bls::{BlsScChia, BlsScIetf};
-  use crate::tests::bls::{MSG_8BADFOOD, MSG_DEADBEEF, RSEED};
+  use crate::bls12::secret_ops::BlsSecretKey;
+  use crate::tests::bls12::{MSG_8BADFOOD, MSG_DEADBEEF, RSEED};
 
   use dash_dev::{arr_from_hex, vec_from_hex, Corpus};
   use hex_conservative::DisplayHex;

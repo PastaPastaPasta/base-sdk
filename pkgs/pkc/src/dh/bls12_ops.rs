@@ -6,10 +6,11 @@
 
 //! Ephemeral-static AES-256-CBC envelopes over BLS12-381.
 
-use super::bls_bytes::{BlsEsEnvelopeBytes, BlsEsMultiEnvelopeBytes};
-use super::bls_bytes::{BLS_IV_SEED_LEN, BLS_MAX_MULTI_RECIPIENTS};
+use super::bls12_bytes::{BlsEsEnvelopeBytes, BlsEsMultiEnvelopeBytes};
+use super::bls12_bytes::{BLS_IV_SEED_LEN, BLS_MAX_MULTI_RECIPIENTS};
 use crate::aes::AES_BLOCK_LEN;
-use crate::bls::{BlsError, BlsPkBytes, BlsPublicKey, BlsScheme, BlsSecretKey};
+use crate::bls::{BlsError, BlsScheme};
+use crate::bls12::{BlsPkBytes, BlsPublicKey, BlsSecretKey};
 use crate::prelude::*;
 
 #[cfg(feature = "codec")]
@@ -500,7 +501,7 @@ impl<S: BlsScheme> BlsSecretKey<S> {
 mod tests {
   use super::*;
   use crate::bls::{BlsScChia, BlsScIetf};
-  use crate::tests::bls::RSEED;
+  use crate::tests::bls12::RSEED;
 
   use cfg_if::cfg_if;
   use dash_dev::rng::SeededRng;

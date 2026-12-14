@@ -336,7 +336,7 @@ impl fmt::Debug for Bls24EsMultiEnvelopeBytes {
 
 cfg_if! {
   if #[cfg(all(feature = "codec", feature = "serde"))] {
-    use super::bls_bytes::from_image;
+    use super::bls12_bytes::from_image;
 
     use dash_types::serialize::hex as serde_hex;
     use serde::{Deserializer, Serializer};

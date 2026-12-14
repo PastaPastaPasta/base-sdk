@@ -8,7 +8,7 @@
 
 #[cfg(feature = "codec")]
 use crate::bls::BlsError;
-use crate::bls::BlsPkBytes;
+use crate::bls12::BlsPkBytes;
 use crate::prelude::*;
 
 #[cfg(feature = "codec")]
@@ -393,8 +393,9 @@ mod tests {
 
   cfg_if! {
     if #[cfg(feature = "bls")] {
-      use crate::tests::bls::RSEED;
-      use crate::bls::{BlsPublicKey, BlsScChia, BlsScIetf, BlsScheme, BlsSecretKey};
+      use crate::tests::bls12::RSEED;
+      use crate::bls::{BlsScChia, BlsScIetf, BlsScheme};
+      use crate::bls12::{BlsPublicKey, BlsSecretKey};
 
       use dash_dev::{arr_from_hex, vec_from_hex, Corpus};
       use serde::Deserialize;

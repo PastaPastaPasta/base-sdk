@@ -6,14 +6,15 @@
 
 //! Scheme-generic BLS secret key.
 
-use super::error::BlsError;
 use super::public_ops::BlsPublicKey;
 use super::scalar::Fr;
-use super::scheme_ops::BlsScheme;
 use super::sig_basic::BlsSignature;
+use super::BlsSkBytes;
 #[cfg(feature = "codec")]
 use super::BLS_SK_LEN;
-use super::{BlsScIetf, BlsSigId, BlsSkBytes};
+use crate::bls::scheme_ops::BlsScheme;
+use crate::bls::BlsError;
+use crate::bls::{BlsScIetf, BlsSigId};
 use crate::dh::BlsShared;
 use crate::prelude::*;
 
@@ -251,7 +252,7 @@ type_cvrt!(for[S: BlsScheme] TryFrom<Fr> for BlsSecretKey<S>, BlsError, |scalar|
 mod tests {
   use super::*;
   use crate::bls::{BlsError, BlsScChia, BlsScIetf};
-  use crate::tests::bls::{negate_scalar, GROUP_ORDER, RSEED};
+  use crate::tests::bls12::{negate_scalar, GROUP_ORDER, RSEED};
 
   use dash_dev::{arr_from_hex, Corpus};
   use hex_conservative::DisplayHex;

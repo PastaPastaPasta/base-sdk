@@ -6,9 +6,10 @@
 
 //! Benchmarks for BLS schemes.
 
-use crate::common::bls::{sequential_ids, test_ikm, test_msg};
+use crate::common::bls12::{sequential_ids, test_ikm, test_msg};
 
-use dash_pkc::bls::{BlsPublicKey, BlsScChia, BlsScIetf, BlsScheme, BlsSecretKey, BlsSigShare, BlsSignature};
+use dash_pkc::bls::{BlsScChia, BlsScIetf, BlsScheme};
+use dash_pkc::bls12::{BlsPublicKey, BlsSecretKey, BlsSigShare, BlsSignature};
 use divan::{counter::ItemsCount, Bencher};
 use getrandom::SysRng;
 use rand_core::UnwrapErr;

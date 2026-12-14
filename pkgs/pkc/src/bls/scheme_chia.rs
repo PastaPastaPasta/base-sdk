@@ -6,14 +6,14 @@
 
 //! Legacy BLS scheme implementation.
 
-use super::blst_ffi;
-use super::chia_h2c;
-use super::curve_consts::HALF_P;
 use super::error::BlsError;
-use super::group::{G1Affine, G2Affine, Point, G1, G2};
-use super::scalar::FR_BITS;
 use super::scheme_ops::BlsScheme;
 use super::schemes::BlsScChia;
+use crate::bls12::blst_ffi;
+use crate::bls12::chia_h2c;
+use crate::bls12::curve_consts::HALF_P;
+use crate::bls12::group::{G1Affine, G2Affine, Point, G1, G2};
+use crate::bls12::scalar::FR_BITS;
 use crate::prelude::*;
 use crate::sealed::Sealed;
 
@@ -354,7 +354,7 @@ impl BlsScheme for BlsScChia {
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;
-  use crate::tests::bls::{ser_pairs, SerType, MSG_8BADFOOD, MSG_DEADBEEF, RSEED};
+  use crate::tests::bls12::{ser_pairs, SerType, MSG_8BADFOOD, MSG_DEADBEEF, RSEED};
 
   use dash_dev::{arr_from_hex, Corpus};
   use hex_conservative::DisplayHex;

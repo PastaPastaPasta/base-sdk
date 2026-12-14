@@ -11,7 +11,7 @@
 //! benchmarks drop them.
 
 #[cfg(feature = "bls")]
-pub mod bls {
+pub mod bls12 {
   use dash_pkc::bls::BlsShareId;
   use dash_types::Numeric;
 
@@ -52,7 +52,8 @@ pub mod bls {
   }
 
   lib_only! {
-    use crate::bls::{BlsScChia, BlsScheme, G1Affine};
+    use crate::bls::{BlsScChia, BlsScheme};
+    use crate::bls12::G1Affine;
     use crate::prelude::*;
 
     use blst::BLST_ERROR;

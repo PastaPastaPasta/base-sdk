@@ -15,7 +15,7 @@ private import codeql.rust.internal.PathResolution
  *
  * The first segment is a crate and never a module, so `secp256k1::SecretKey`
  * is the dependency's type and a workspace type is spelled the same way, as
- * `dash_pkc::bls::scalar::Fr`. Rows join by extending this class.
+ * `dash_pkc::bls12::scalar::Fr`. Rows join by extending this class.
  */
 abstract class ModelPath extends string {
   bindingset[this]

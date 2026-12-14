@@ -6,12 +6,12 @@
 
 //! Threshold share types and secret-key splitting.
 
-use super::error::BlsError;
 use super::public_ops::BlsPublicKey;
-use super::scheme_ops::BlsScheme;
 use super::secret_ops::BlsSecretKey;
 use super::sig_basic::BlsSignature;
-use super::BlsShareId;
+use crate::bls::scheme_ops::BlsScheme;
+use crate::bls::BlsError;
+use crate::bls::BlsShareId;
 use crate::prelude::*;
 
 use dash_types::qtypestr;
@@ -283,9 +283,9 @@ impl<S: BlsScheme> BlsPublicKey<S> {
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;
-  use crate::bls::scalar::Fr;
   use crate::bls::{BlsScChia, BlsScIetf};
-  use crate::tests::bls::{make_id, sequential_ids, GROUP_ORDER, MSG_DEADBEEF, RSEED};
+  use crate::bls12::scalar::Fr;
+  use crate::tests::bls12::{make_id, sequential_ids, GROUP_ORDER, MSG_DEADBEEF, RSEED};
 
   use cfg_if::cfg_if;
   use dash_dev::rng::SeededRng;

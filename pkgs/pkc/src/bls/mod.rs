@@ -4,49 +4,38 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-//! Unified BLS cryptography module.
+//! Shared definitions between BLS curves.
 
-mod byte_bags;
 mod error;
-mod public_hash;
 mod schemes;
 mod share_id;
 mod sig_id;
 
-pub use byte_bags::{BlsPkBytes, BlsSigBytes, BlsSkBytes, BLS_PK_LEN, BLS_SIG_LEN, BLS_SK_LEN};
+#[doc(hidden)]
+pub use alias::*;
 pub use error::BlsError;
-pub use public_hash::{BlsPkHash, BLS_PK_HASH_LEN};
 pub use schemes::{BlsScChia, BlsScIetf, BlsSchemeId};
 pub use share_id::{BlsShareId, BLS_ID_LEN};
 pub use sig_id::BlsSigId;
 
 cfg_if::cfg_if! {
   if #[cfg(feature = "bls")] {
-    mod curve_consts;
-    mod macros;
-    mod public_ops;
     mod scheme_chia;
     mod scheme_ietf;
-    mod secret_ops;
-    mod share_ops;
-    mod sig_aggregate;
-    mod sig_basic;
-    mod sig_pop;
-    mod sig_threshold;
-    #[expect(unsafe_code, reason = "blst C FFI")]
-    #[expect(clippy::same_name_method, reason = "trait impl delegates to method")]
-    pub(crate) mod blst_ffi;
-    pub(crate) mod chia_h2c;
-    pub(crate) mod group;
-    pub(crate) mod scalar;
     pub(crate) mod scheme_ops;
 
-    pub use public_ops::BlsPublicKey;
-    pub use group::{BlsPointRepr, G1Affine, G2Affine, G1, G2};
-    pub use scalar::Fr;
     pub use scheme_ops::BlsScheme;
-    pub use secret_ops::BlsSecretKey;
-    pub use share_ops::{BlsPkShare, BlsSigShare, BlsSkShare};
-    pub use sig_basic::BlsSignature;
   }
+}
+
+#[doc(hidden)]
+mod alias {
+  pub use crate::bls12::{
+    BlsPkBytes, BlsPkHash, BlsSigBytes, BlsSkBytes, BLS_PK_HASH_LEN, BLS_PK_LEN, BLS_SIG_LEN, BLS_SK_LEN,
+  };
+  #[cfg(feature = "bls")]
+  pub use crate::bls12::{
+    BlsPkShare, BlsPointRepr, BlsPublicKey, BlsSecretKey, BlsSigShare, BlsSignature, BlsSkShare, Fr, G1Affine,
+    G2Affine, G1, G2,
+  };
 }

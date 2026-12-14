@@ -6,11 +6,11 @@
 
 //! Proof of Possession operations for BLS keys.
 
-use super::error::BlsError;
 use super::public_ops::BlsPublicKey;
 use super::secret_ops::BlsSecretKey;
 use super::sig_basic::BlsSignature;
-use super::BlsScIetf;
+use crate::bls::BlsError;
+use crate::bls::BlsScIetf;
 
 impl BlsSecretKey<BlsScIetf> {
   /// Produce a proof of possession by signing the serialized public key.
@@ -40,7 +40,7 @@ impl BlsPublicKey<BlsScIetf> {
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;
-  use crate::tests::bls::RSEED;
+  use crate::tests::bls12::RSEED;
 
   use rstest::rstest;
 

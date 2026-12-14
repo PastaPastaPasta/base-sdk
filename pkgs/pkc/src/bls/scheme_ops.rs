@@ -6,13 +6,13 @@
 
 //! Scalar-field arithmetic and threshold helpers.
 
-use super::blst_ffi;
 use super::error::BlsError;
-use super::group::{G1Affine, G2Affine, Point, G1, G2};
-use super::scalar::{Fr, FR_BITS};
 use super::schemes::BlsSchemeId;
 use super::BlsShareId;
 use crate::aes::{self, AES_BLOCK_LEN, AES_KEY_LEN};
+use crate::bls12::blst_ffi;
+use crate::bls12::group::{G1Affine, G2Affine, Point, G1, G2};
+use crate::bls12::scalar::{Fr, FR_BITS};
 use crate::dh::BlsShared;
 use crate::prelude::*;
 use crate::sealed::Sealed;
@@ -882,7 +882,7 @@ fn reduce_share_ids(ids: &[&BlsShareId]) -> Result<Vec<Fr>, BlsError> {
 mod tests {
   use super::*;
   use crate::bls::{BlsScChia, BlsScIetf};
-  use crate::tests::bls::{MSG_DEADBEEF, RSEED};
+  use crate::tests::bls12::{MSG_DEADBEEF, RSEED};
 
   use rstest::rstest;
 

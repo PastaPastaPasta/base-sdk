@@ -133,7 +133,7 @@ impl_group!(G2, G2Affine, 96);
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::tests::bls::{G1_OFF_SUBGROUP_IETF, G2_OFF_SUBGROUP_IETF};
+  use crate::tests::bls12::{G1_OFF_SUBGROUP_IETF, G2_OFF_SUBGROUP_IETF};
 
   use dash_dev::rng::SeededRng;
   use rstest::rstest;

@@ -6,12 +6,12 @@
 
 //! Scheme-generic BLS signature.
 
-use super::error::BlsError;
 use super::group::G2;
-use super::scheme_ops::BlsScheme;
 use super::BlsSigBytes;
 #[cfg(feature = "codec")]
 use super::BLS_SIG_LEN;
+use crate::bls::scheme_ops::BlsScheme;
+use crate::bls::BlsError;
 
 #[cfg(feature = "codec")]
 use dash_num::Hash256;
@@ -145,11 +145,11 @@ type_cvrt!(for[S: BlsScheme] TryFrom<G2> for BlsSignature<S>, BlsError, |point| 
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;
-  use crate::bls::public_ops::BlsPublicKey;
-  use crate::bls::secret_ops::BlsSecretKey;
   use crate::bls::{BlsScChia, BlsScIetf, BlsSigId};
+  use crate::bls12::public_ops::BlsPublicKey;
+  use crate::bls12::secret_ops::BlsSecretKey;
   use crate::prelude::*;
-  use crate::tests::bls::{
+  use crate::tests::bls12::{
     read_vectors, ser_pairs, test_ikm, test_msg, Curve, ReadOutcome, SerType, G2_OFF_SUBGROUP_CHIA,
     G2_OFF_SUBGROUP_IETF, MSG_8BADFOOD, MSG_DEADBEEF, RSEED,
   };

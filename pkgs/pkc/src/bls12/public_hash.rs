@@ -19,8 +19,9 @@ make_bytes! { // nosemgrep: bytes-rev-means-hash
 #[cfg(all(test, feature = "bls", feature = "codec"))]
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
-  use crate::bls::{BlsPkHash, BlsScChia, BlsScIetf, BlsSecretKey};
-  use crate::tests::bls::RSEED;
+  use crate::bls::{BlsScChia, BlsScIetf};
+  use crate::bls12::{BlsPkHash, BlsSecretKey};
+  use crate::tests::bls12::RSEED;
 
   use dash_types::Hashable;
   use rstest::rstest;
