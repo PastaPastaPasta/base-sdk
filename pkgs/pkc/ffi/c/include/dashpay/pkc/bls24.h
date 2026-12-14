@@ -17,13 +17,21 @@
 extern "C" {
 #endif // defined(__cplusplus)
 /** Bytes in a secret key, a big-endian scalar. */
-#define DASHPKC_BLS24_SK_SIZE     52
+#define DASHPKC_BLS24_SK_SIZE              52
 /** Bytes in a compressed public key, a point in G2. */
-#define DASHPKC_BLS24_PK_SIZE     256
+#define DASHPKC_BLS24_PK_SIZE              256
 /** Bytes in a compressed signature, a point in G1. */
-#define DASHPKC_BLS24_SIG_SIZE    64
+#define DASHPKC_BLS24_SIG_SIZE             64
 /** Bytes in a digest the digest operations take. */
-#define DASHPKC_BLS24_DIGEST_SIZE 32
+#define DASHPKC_BLS24_DIGEST_SIZE          32
+/** Bytes in a Diffie-Hellman shared key, a compressed point in G2. */
+#define DASHPKC_BLS24_SHARED_SIZE          256
+/** Bytes in the tag closing each ciphertext. */
+#define DASHPKC_BLS24_TAG_SIZE             16
+/** Recipients a multi-recipient envelope holds at most. */
+#define DASHPKC_BLS24_MAX_MULTI_RECIPIENTS 2048
+/** Bytes an envelope encodes to at most, every prefix and tag included. */
+#define DASHPKC_BLS24_MAX_ENVELOPE_SIZE    33554432
 
 /** A secret key. */
 typedef struct dashpkc_bls24_sk {
@@ -39,6 +47,11 @@ typedef struct dashpkc_bls24_pk {
 typedef struct dashpkc_bls24_sig {
   uint8_t bytes[DASHPKC_BLS24_SIG_SIZE];
 } dashpkc_bls24_sig;
+
+/** A Diffie-Hellman shared key. */
+typedef struct dashpkc_bls24_shared {
+  uint8_t bytes[DASHPKC_BLS24_SHARED_SIZE];
+} dashpkc_bls24_shared;
 
 /**
  * Parses a secret key.
@@ -528,6 +541,179 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sig_derive_share(
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sig_recover_shares(
   const dashpkc_bls24_sig* sigs, const dashpkc_bls_id* ids, size_t n, dashpkc_bls24_sig* out
+);
+
+/**
+ * Computes the Diffie-Hellman shared key of a secret key and a peer's public
+ * key.
+ *
+ * @param[in]  sk   The secret key.
+ * @param[in]  peer The peer's public key.
+ * @param[out] out  The shared key.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sk_dh_exchange(
+  const dashpkc_bls24_sk* sk, const dashpkc_bls24_pk* peer, dashpkc_bls24_shared* out
+);
+
+/**
+ * Zeroes a shared key with writes the compiler cannot elide, unlike memset.
+ *
+ * @param[in,out] shared The key to zero, or NULL for no effect.
+ */
+DASHPAY_EXPORT void dashpkc_bls24_shared_zeroize(dashpkc_bls24_shared* shared);
+
+/**
+ * Checks that an ephemeral key and a ciphertext form an envelope.
+ *
+ * @param[in] eph The ephemeral public key.
+ * @param[in] ct  The ciphertext, NULL only when @p len is zero.
+ * @param[in] len The length of @p ct.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_es_envelope_check(const dashpkc_bls24_pk* eph, const uint8_t* ct, size_t len);
+
+/**
+ * Checks that an ephemeral key and one ciphertext per recipient form a
+ * multi-recipient envelope.
+ *
+ * @param[in] eph  The ephemeral public key.
+ * @param[in] cts  The @p n ciphertexts laid end to end.
+ * @param[in] lens The length of each ciphertext.
+ * @param[in] n    The number of ciphertexts.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_es_multi_envelope_check(
+  const dashpkc_bls24_pk* eph, const uint8_t* cts, const size_t* lens, size_t n
+);
+
+/**
+ * Encrypts a plaintext to one recipient under a fresh ephemeral key, with
+ * AES-256-GCM keyed by HKDF-SHA256, authenticating associated data alongside
+ * it. The ephemeral key draws from the operating system's random source, and
+ * the process aborts when the source fails.
+ *
+ * The envelope decrypts at recipient index 0. @p eph_out and @p ct_out are
+ * disjoint, and an overlap between them returns
+ * DASHPKC_ERR_FFI_INVALID_INPUT before either is written.
+ *
+ * @param[in]  pk      The recipient's public key.
+ * @param[in]  pt      The plaintext, NULL only when @p len is zero.
+ * @param[in]  len     The length of @p pt.
+ * @param[in]  aad     The associated data, NULL only when @p aad_len is zero.
+ * @param[in]  aad_len The length of @p aad.
+ * @param[out] eph_out The ephemeral public key.
+ * @param[out] ct_out  @p len plus DASHPKC_BLS24_TAG_SIZE bytes for the
+ *                     ciphertext.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_pk_encrypt_es_aes256gcm_hkdfsha256(
+  const dashpkc_bls24_pk* pk,
+  const uint8_t* pt,
+  size_t len,
+  const uint8_t* aad,
+  size_t aad_len,
+  dashpkc_bls24_pk* eph_out,
+  uint8_t* ct_out
+);
+
+/**
+ * Encrypts one plaintext per recipient under a single fresh ephemeral key, as
+ * dashpkc_bls24_pk_encrypt_es_aes256gcm_hkdfsha256 does for one.
+ *
+ * Recipient i's ciphertext is bound to index i, so a recipient listed twice
+ * gets two keys. @p eph_out and @p cts_out are disjoint, and an overlap between
+ * them returns DASHPKC_ERR_FFI_INVALID_INPUT before either is written.
+ *
+ * @param[in]  recipients   @p n_recipients public keys.
+ * @param[in]  n_recipients The number of recipients.
+ * @param[in]  pts          The @p n_pts plaintexts laid end to end.
+ * @param[in]  pt_lens      The length of each plaintext.
+ * @param[in]  n_pts        The number of plaintexts.
+ * @param[in]  aad          The associated data, NULL only when @p aad_len is
+ *                          zero.
+ * @param[in]  aad_len      The length of @p aad.
+ * @param[out] eph_out      The ephemeral public key.
+ * @param[out] cts_out      The ciphertexts laid end to end, each its
+ *                          plaintext's length plus DASHPKC_BLS24_TAG_SIZE
+ *                          bytes.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_pk_encrypt_multi_es_aes256gcm_hkdfsha256(
+  const dashpkc_bls24_pk* recipients,
+  size_t n_recipients,
+  const uint8_t* pts,
+  const size_t* pt_lens,
+  size_t n_pts,
+  const uint8_t* aad,
+  size_t aad_len,
+  dashpkc_bls24_pk* eph_out,
+  uint8_t* cts_out
+);
+
+/**
+ * Decrypts an envelope, checking associated data alongside it.
+ *
+ * @param[in]  sk      The recipient's secret key.
+ * @param[in]  eph     The envelope's ephemeral public key.
+ * @param[in]  ct      The envelope's ciphertext.
+ * @param[in]  len     The length of @p ct.
+ * @param[in]  index   0 for a standalone envelope, or the recipient index of
+ *                     one lifted out of a multi-recipient envelope.
+ * @param[in]  aad     The associated data, NULL only when @p aad_len is zero.
+ * @param[in]  aad_len The length of @p aad.
+ * @param[out] pt_out  @p len less DASHPKC_BLS24_TAG_SIZE bytes for the
+ *                     plaintext, NULL only when that is zero.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls24_sk_decrypt_es_aes256gcm_hkdfsha256(
+  const dashpkc_bls24_sk* sk,
+  const dashpkc_bls24_pk* eph,
+  const uint8_t* ct,
+  size_t len,
+  size_t index,
+  const uint8_t* aad,
+  size_t aad_len,
+  uint8_t* pt_out
+);
+
+/**
+ * Decrypts one recipient's ciphertext out of a multi-recipient envelope,
+ * checking associated data alongside it.
+ *
+ * @param[in]  sk      The recipient's secret key.
+ * @param[in]  eph     The envelope's ephemeral public key.
+ * @param[in]  cts     The envelope's @p n ciphertexts laid end to end.
+ * @param[in]  lens    The length of each ciphertext.
+ * @param[in]  n       The number of ciphertexts.
+ * @param[in]  index   The recipient index.
+ * @param[in]  aad     The associated data, NULL only when @p aad_len is zero.
+ * @param[in]  aad_len The length of @p aad.
+ * @param[out] pt_out  The length of ciphertext @p index less
+ *                     DASHPKC_BLS24_TAG_SIZE bytes for the plaintext, NULL
+ *                     only when that is zero.
+ *
+ * @return DASHPKC_OK, or the status of the failure.
+ */
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
+dashpkc_bls24_sk_decrypt_multi_es_aes256gcm_hkdfsha256(
+  const dashpkc_bls24_sk* sk,
+  const dashpkc_bls24_pk* eph,
+  const uint8_t* cts,
+  const size_t* lens,
+  size_t n,
+  size_t index,
+  const uint8_t* aad,
+  size_t aad_len,
+  uint8_t* pt_out
 );
 #if defined(__cplusplus)
 }

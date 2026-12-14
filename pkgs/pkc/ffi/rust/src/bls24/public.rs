@@ -13,6 +13,8 @@ use crate::prelude::*;
 use crate::status::Status;
 
 use dash_pkc::bls24::{Bls24PkShare, Bls24PublicKey, BLS24_PK_LEN, BLS24_SK_LEN};
+use dash_pkc::dh::{Bls24EsEnvelope, Bls24EsMultiEnvelope};
+use rand_core::CryptoRng;
 
 /// A public key, laid out as `dashpkc_bls24_pk`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -138,5 +140,41 @@ impl PublicKey {
       .collect::<Result<Vec<_>, Status>>()?;
     let refs: Vec<_> = shares.iter().collect();
     Ok(Self::new(&Bls24PublicKey::recover_shares(&refs)?))
+  }
+
+  /// Encrypts `plaintext` to the key under an ephemeral key from `rng`,
+  /// authenticating `aad` alongside it.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24PublicKey::encrypt_es_aes256gcm_hkdfsha256`] does, or as
+  /// the parser does.
+  pub(crate) fn encrypt_es_aes256gcm_hkdfsha256(
+    &self,
+    plaintext: &[u8],
+    aad: &[u8],
+    rng: &mut impl CryptoRng,
+  ) -> Result<Bls24EsEnvelope, Status> {
+    Ok(self.parse()?.encrypt_es_aes256gcm_hkdfsha256(plaintext, aad, rng)?)
+  }
+
+  /// Encrypts one plaintext per key in `recipients` under one ephemeral key
+  /// from `rng`, authenticating `aad` alongside each.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24PublicKey::encrypt_multi_es_aes256gcm_hkdfsha256`] does,
+  /// or as the parser does.
+  pub(crate) fn encrypt_multi_es_aes256gcm_hkdfsha256(
+    recipients: &[Self],
+    plaintexts: &[&[u8]],
+    aad: &[u8],
+    rng: &mut impl CryptoRng,
+  ) -> Result<Bls24EsMultiEnvelope, Status> {
+    let keys = parse_all(recipients, Self::parse)?;
+    let refs: Vec<_> = keys.iter().collect();
+    Ok(Bls24PublicKey::encrypt_multi_es_aes256gcm_hkdfsha256(
+      &refs, plaintexts, aad, rng,
+    )?)
   }
 }

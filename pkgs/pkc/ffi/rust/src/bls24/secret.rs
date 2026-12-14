@@ -9,11 +9,13 @@
 use crate::bls::id::ShareId;
 use crate::bls24::parse_all;
 use crate::bls24::public::PublicKey;
+use crate::bls24::shared::Shared;
 use crate::bls24::signature::Signature;
 use crate::prelude::*;
 use crate::status::Status;
 
 use dash_pkc::bls24::{Bls24SecretKey, Bls24SkShare, BLS24_SK_LEN};
+use dash_pkc::dh::{Bls24EsEnvelope, Bls24EsMultiEnvelope};
 use rand_core::CryptoRng;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
@@ -195,6 +197,47 @@ impl SecretKey {
     }
     let refs: Vec<_> = shares.iter().collect();
     Ok(Self::new(&Bls24SecretKey::recover_shares(&refs)?))
+  }
+
+  /// Computes the Diffie-Hellman shared key with `peer`.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24SecretKey::dh_exchange`] does, or as the parsers do.
+  pub(crate) fn dh_exchange(&self, peer: &PublicKey) -> Result<Shared, Status> {
+    Ok(Shared::new(&self.parse()?.dh_exchange(&peer.parse()?)?))
+  }
+
+  /// Decrypts `envelope` at the recipient index `index`, checking `aad`
+  /// alongside it.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24SecretKey::decrypt_es_aes256gcm_hkdfsha256`] does, or as
+  /// the parser does.
+  pub(crate) fn decrypt_es_aes256gcm_hkdfsha256(
+    &self,
+    envelope: &Bls24EsEnvelope,
+    index: usize,
+    aad: &[u8],
+  ) -> Result<Zeroizing<Vec<u8>>, Status> {
+    Ok(self.parse()?.decrypt_es_aes256gcm_hkdfsha256(envelope, index, aad)?)
+  }
+
+  /// Decrypts the ciphertext at the recipient index `index` out of `multi`,
+  /// checking `aad` alongside it.
+  ///
+  /// # Errors
+  ///
+  /// Fails as [`Bls24SecretKey::decrypt_multi_es_aes256gcm_hkdfsha256`] does,
+  /// or as the parser does.
+  pub(crate) fn decrypt_multi_es_aes256gcm_hkdfsha256(
+    &self,
+    multi: &Bls24EsMultiEnvelope,
+    index: usize,
+    aad: &[u8],
+  ) -> Result<Zeroizing<Vec<u8>>, Status> {
+    Ok(self.parse()?.decrypt_multi_es_aes256gcm_hkdfsha256(multi, index, aad)?)
   }
 }
 
