@@ -86,9 +86,9 @@ var ErrInvalidSize = errors.New("bls: input has the wrong size")
 
 // Sizes of the serialized values.
 const (
-	PrivateKeySize = C.DASHPKC_BLS_SK_SIZE
-	G1ElementSize  = C.DASHPKC_BLS_PK_SIZE
-	G2ElementSize  = C.DASHPKC_BLS_SIG_SIZE
+	PrivateKeySize = C.DASHPKC_BLS12_SK_SIZE
+	G1ElementSize  = C.DASHPKC_BLS12_PK_SIZE
+	G2ElementSize  = C.DASHPKC_BLS12_SIG_SIZE
 )
 
 // basic tags every value this package makes, as IETF encoded.

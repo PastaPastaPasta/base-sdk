@@ -18,7 +18,7 @@ use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use core::fmt;
 
-/// A secret key and its scheme tag, laid out as `dashpkc_bls_sk` and wiped on
+/// A secret key and its scheme tag, laid out as `dashpkc_bls12_sk` and wiped on
 /// drop.
 #[derive(Clone)]
 #[repr(C)]

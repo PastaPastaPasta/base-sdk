@@ -14,7 +14,7 @@ use crate::scheme::{dispatch, dispatch_as, parse_all, Identity, Rules, Scheme};
 
 use dash_pkc::bls12::{Bls12PublicKey, Bls12SigShare, Bls12Signature, BLS12_SIG_LEN};
 
-/// A signature and its scheme tag, laid out as `dashpkc_bls_sig`.
+/// A signature and its scheme tag, laid out as `dashpkc_bls12_sig`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 #[repr(C)]
 pub struct Signature {

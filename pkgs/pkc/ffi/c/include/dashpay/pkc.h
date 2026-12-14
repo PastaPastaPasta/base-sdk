@@ -16,11 +16,11 @@
 extern "C" {
 #endif // defined(__cplusplus)
 /** Bytes in a secret key, a big-endian scalar. */
-#define DASHPKC_BLS_SK_SIZE 32
+#define DASHPKC_BLS12_SK_SIZE 32
 /** Bytes in a compressed public key. */
-#define DASHPKC_BLS_PK_SIZE 48
+#define DASHPKC_BLS12_PK_SIZE 48
 /** Bytes in a compressed signature. */
-#define DASHPKC_BLS_SIG_SIZE 96
+#define DASHPKC_BLS12_SIG_SIZE 96
 /** Bytes in a threshold participant id. */
 #define DASHPKC_BLS_ID_SIZE 32
 
@@ -92,22 +92,22 @@ DASHPAY_STATIC_ASSERT(
 );
 
 /** A secret key. */
-typedef struct dashpkc_bls_sk {
-  uint8_t bytes[DASHPKC_BLS_SK_SIZE];
+typedef struct dashpkc_bls12_sk {
+  uint8_t bytes[DASHPKC_BLS12_SK_SIZE];
   dashpkc_bls_scheme scheme;
-} dashpkc_bls_sk;
+} dashpkc_bls12_sk;
 
 /** A public key. */
-typedef struct dashpkc_bls_pk {
-  uint8_t bytes[DASHPKC_BLS_PK_SIZE];
+typedef struct dashpkc_bls12_pk {
+  uint8_t bytes[DASHPKC_BLS12_PK_SIZE];
   dashpkc_bls_scheme scheme;
-} dashpkc_bls_pk;
+} dashpkc_bls12_pk;
 
 /** A signature. */
-typedef struct dashpkc_bls_sig {
-  uint8_t bytes[DASHPKC_BLS_SIG_SIZE];
+typedef struct dashpkc_bls12_sig {
+  uint8_t bytes[DASHPKC_BLS12_SIG_SIZE];
   dashpkc_bls_scheme scheme;
-} dashpkc_bls_sig;
+} dashpkc_bls12_sig;
 
 /** A threshold participant id, read as a big-endian integer. */
 typedef struct dashpkc_bls_id {
@@ -118,14 +118,14 @@ typedef struct dashpkc_bls_id {
  * Parses a secret key, or with @p mod_order reduces any 32 bytes into one.
  *
  * @param[in]  scheme    The scheme of the key.
- * @param[in]  bytes     DASHPKC_BLS_SK_SIZE bytes, a big-endian integer.
+ * @param[in]  bytes     DASHPKC_BLS12_SK_SIZE bytes, a big-endian integer.
  * @param[in]  mod_order Whether to reduce @p bytes modulo the group order.
  * @param[out] out       The key, in its canonical encoding.
  *
  * @return DASHPKC_OK, or the status of the failure.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sk_from_bytes(
-  dashpkc_bls_scheme scheme, const uint8_t* bytes, bool mod_order, dashpkc_bls_sk* out
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_sk_from_bytes(
+  dashpkc_bls_scheme scheme, const uint8_t* bytes, bool mod_order, dashpkc_bls12_sk* out
 );
 
 /**
@@ -138,8 +138,8 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sk_from_bytes(
  *
  * @return DASHPKC_OK, or the status of the failure.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sk_from_seed(
-  dashpkc_bls_scheme scheme, const uint8_t* seed, size_t len, dashpkc_bls_sk* out
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_sk_from_seed(
+  dashpkc_bls_scheme scheme, const uint8_t* seed, size_t len, dashpkc_bls12_sk* out
 );
 
 /**
@@ -147,7 +147,7 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sk_from_seed(
  *
  * @param[in,out] sk The key to wipe, or NULL for no effect.
  */
-DASHPAY_EXPORT void dashpkc_bls_sk_wipe(dashpkc_bls_sk* sk);
+DASHPAY_EXPORT void dashpkc_bls12_sk_wipe(dashpkc_bls12_sk* sk);
 
 /**
  * Derives the public key of a secret key.
@@ -158,7 +158,7 @@ DASHPAY_EXPORT void dashpkc_bls_sk_wipe(dashpkc_bls_sk* sk);
  * @return DASHPKC_OK, or the status of the failure.
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
-dashpkc_bls_sk_to_pk(const dashpkc_bls_sk* sk, dashpkc_bls_pk* out);
+dashpkc_bls12_sk_to_pk(const dashpkc_bls12_sk* sk, dashpkc_bls12_pk* out);
 
 /**
  * Sums secret keys of one scheme.
@@ -170,7 +170,7 @@ dashpkc_bls_sk_to_pk(const dashpkc_bls_sk* sk, dashpkc_bls_pk* out);
  * @return DASHPKC_OK, or the status of the failure.
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
-dashpkc_bls_sk_aggregate(const dashpkc_bls_sk* sks, size_t n, dashpkc_bls_sk* out);
+dashpkc_bls12_sk_aggregate(const dashpkc_bls12_sk* sks, size_t n, dashpkc_bls12_sk* out);
 
 /**
  * Evaluates the secret polynomial with coefficients @p sks at @p id.
@@ -182,8 +182,8 @@ dashpkc_bls_sk_aggregate(const dashpkc_bls_sk* sks, size_t n, dashpkc_bls_sk* ou
  *
  * @return DASHPKC_OK, or the status of the failure.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sk_share(
-  const dashpkc_bls_sk* sks, size_t n, const dashpkc_bls_id* id, dashpkc_bls_sk* out
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_sk_share(
+  const dashpkc_bls12_sk* sks, size_t n, const dashpkc_bls_id* id, dashpkc_bls12_sk* out
 );
 
 /**
@@ -199,21 +199,21 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sk_share(
  *
  * @return DASHPKC_OK, or the status of the failure.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sk_recover(
-  const dashpkc_bls_sk* sks, const dashpkc_bls_id* ids, size_t n, dashpkc_bls_sk* out
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_sk_recover(
+  const dashpkc_bls12_sk* sks, const dashpkc_bls_id* ids, size_t n, dashpkc_bls12_sk* out
 );
 
 /**
  * Parses a public key.
  *
  * @param[in]  scheme The scheme encoding @p bytes.
- * @param[in]  bytes  DASHPKC_BLS_PK_SIZE bytes.
+ * @param[in]  bytes  DASHPKC_BLS12_PK_SIZE bytes.
  * @param[out] out    The key, in its canonical encoding.
  *
  * @return DASHPKC_OK, or the status of the failure.
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
-dashpkc_bls_pk_from_bytes(dashpkc_bls_scheme scheme, const uint8_t* bytes, dashpkc_bls_pk* out);
+dashpkc_bls12_pk_from_bytes(dashpkc_bls_scheme scheme, const uint8_t* bytes, dashpkc_bls12_pk* out);
 
 /**
  * Sums public keys of one scheme in G1.
@@ -225,7 +225,7 @@ dashpkc_bls_pk_from_bytes(dashpkc_bls_scheme scheme, const uint8_t* bytes, dashp
  * @return DASHPKC_OK, or the status of the failure.
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
-dashpkc_bls_pk_aggregate(const dashpkc_bls_pk* pks, size_t n, dashpkc_bls_pk* out);
+dashpkc_bls12_pk_aggregate(const dashpkc_bls12_pk* pks, size_t n, dashpkc_bls12_pk* out);
 
 /**
  * Evaluates the polynomial with coefficients @p pks at @p id in G1.
@@ -237,8 +237,8 @@ dashpkc_bls_pk_aggregate(const dashpkc_bls_pk* pks, size_t n, dashpkc_bls_pk* ou
  *
  * @return DASHPKC_OK, or the status of the failure.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_pk_share(
-  const dashpkc_bls_pk* pks, size_t n, const dashpkc_bls_id* id, dashpkc_bls_pk* out
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_pk_share(
+  const dashpkc_bls12_pk* pks, size_t n, const dashpkc_bls_id* id, dashpkc_bls12_pk* out
 );
 
 /**
@@ -251,21 +251,22 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_pk_share(
  *
  * @return DASHPKC_OK, or the status of the failure.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_pk_recover(
-  const dashpkc_bls_pk* pks, const dashpkc_bls_id* ids, size_t n, dashpkc_bls_pk* out
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_pk_recover(
+  const dashpkc_bls12_pk* pks, const dashpkc_bls_id* ids, size_t n, dashpkc_bls12_pk* out
 );
 
 /**
  * Parses a signature.
  *
  * @param[in]  scheme The scheme encoding @p bytes.
- * @param[in]  bytes  DASHPKC_BLS_SIG_SIZE bytes.
+ * @param[in]  bytes  DASHPKC_BLS12_SIG_SIZE bytes.
  * @param[out] out    The signature, in its canonical encoding.
  *
  * @return DASHPKC_OK, or the status of the failure.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
-dashpkc_bls_sig_from_bytes(dashpkc_bls_scheme scheme, const uint8_t* bytes, dashpkc_bls_sig* out);
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_sig_from_bytes(
+  dashpkc_bls_scheme scheme, const uint8_t* bytes, dashpkc_bls12_sig* out
+);
 
 /**
  * Sums signatures of one scheme in G2.
@@ -277,7 +278,7 @@ dashpkc_bls_sig_from_bytes(dashpkc_bls_scheme scheme, const uint8_t* bytes, dash
  * @return DASHPKC_OK, or the status of the failure.
  */
 DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
-dashpkc_bls_sig_aggregate(const dashpkc_bls_sig* sigs, size_t n, dashpkc_bls_sig* out);
+dashpkc_bls12_sig_aggregate(const dashpkc_bls12_sig* sigs, size_t n, dashpkc_bls12_sig* out);
 
 /**
  * Evaluates the polynomial with coefficients @p sigs at @p id in G2.
@@ -290,8 +291,8 @@ dashpkc_bls_sig_aggregate(const dashpkc_bls_sig* sigs, size_t n, dashpkc_bls_sig
  *
  * @return DASHPKC_OK, or the status of the failure.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sig_share(
-  const dashpkc_bls_sig* sigs, size_t n, const dashpkc_bls_id* id, dashpkc_bls_sig* out
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_sig_share(
+  const dashpkc_bls12_sig* sigs, size_t n, const dashpkc_bls_id* id, dashpkc_bls12_sig* out
 );
 
 /**
@@ -304,8 +305,8 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sig_share(
  *
  * @return DASHPKC_OK, or the status of the failure.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sig_recover(
-  const dashpkc_bls_sig* sigs, const dashpkc_bls_id* ids, size_t n, dashpkc_bls_sig* out
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_sig_recover(
+  const dashpkc_bls12_sig* sigs, const dashpkc_bls_id* ids, size_t n, dashpkc_bls12_sig* out
 );
 
 /**
@@ -318,8 +319,9 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_sig_recover(
  *
  * @return DASHPKC_OK, or the status of the failure.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
-dashpkc_bls_sign(const dashpkc_bls_sk* sk, const uint8_t* msg, size_t len, dashpkc_bls_sig* out);
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_sign(
+  const dashpkc_bls12_sk* sk, const uint8_t* msg, size_t len, dashpkc_bls12_sig* out
+);
 
 /**
  * Signs under the rules of the scheme the key does not carry.
@@ -331,8 +333,9 @@ dashpkc_bls_sign(const dashpkc_bls_sk* sk, const uint8_t* msg, size_t len, dashp
  *
  * @return DASHPKC_OK, or the status of the failure.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status
-dashpkc_bls_sign_as(const dashpkc_bls_sk* sk, const uint8_t* msg, size_t len, dashpkc_bls_sig* out);
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_sign_as(
+  const dashpkc_bls12_sk* sk, const uint8_t* msg, size_t len, dashpkc_bls12_sig* out
+);
 
 /**
  * Verifies under the rules of the scheme @p pk and @p sig share.
@@ -345,8 +348,8 @@ dashpkc_bls_sign_as(const dashpkc_bls_sk* sk, const uint8_t* msg, size_t len, da
  * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
  *         does not.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify(
-  const dashpkc_bls_pk* pk, const uint8_t* msg, size_t len, const dashpkc_bls_sig* sig
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_verify(
+  const dashpkc_bls12_pk* pk, const uint8_t* msg, size_t len, const dashpkc_bls12_sig* sig
 );
 
 /**
@@ -361,8 +364,8 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify(
  * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
  *         does not.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify_as(
-  const dashpkc_bls_pk* pk, const uint8_t* msg, size_t len, const dashpkc_bls_sig* sig
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_verify_as(
+  const dashpkc_bls12_pk* pk, const uint8_t* msg, size_t len, const dashpkc_bls12_sig* sig
 );
 
 /**
@@ -378,16 +381,16 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify_as(
  * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
  *         does not.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify_aggregate(
-  const dashpkc_bls_pk* pks,
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_verify_aggregate(
+  const dashpkc_bls12_pk* pks,
   size_t n,
   const uint8_t* msgs,
   const size_t* msg_lens,
-  const dashpkc_bls_sig* sig
+  const dashpkc_bls12_sig* sig
 );
 
 /**
- * As dashpkc_bls_verify_aggregate, under the rules of the scheme other than
+ * As dashpkc_bls12_verify_aggregate, under the rules of the scheme other than
  * the one every value shares.
  *
  * @param[in]  pks      @p n public keys.
@@ -399,12 +402,12 @@ DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify_aggregate(
  * @return DASHPKC_OK when @p sig verifies, DASHPKC_ERR_VERIFY_FAILED when it
  *         does not.
  */
-DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls_verify_aggregate_as(
-  const dashpkc_bls_pk* pks,
+DASHPAY_NODISCARD DASHPAY_EXPORT dashpkc_status dashpkc_bls12_verify_aggregate_as(
+  const dashpkc_bls12_pk* pks,
   size_t n,
   const uint8_t* msgs,
   const size_t* msg_lens,
-  const dashpkc_bls_sig* sig
+  const dashpkc_bls12_sig* sig
 );
 #if defined(__cplusplus)
 }

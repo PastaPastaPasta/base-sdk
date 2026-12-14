@@ -15,7 +15,7 @@ use crate::signature::Signature;
 use dash_ffi_meta::memops::{array, emit, many, messages, one};
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sk_from_bytes(
+pub unsafe extern "C" fn dashpkc_bls12_sk_from_bytes(
   scheme: i32,
   bytes: *const u8,
   mod_order: bool,
@@ -28,7 +28,7 @@ pub unsafe extern "C" fn dashpkc_bls_sk_from_bytes(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sk_from_seed(
+pub unsafe extern "C" fn dashpkc_bls12_sk_from_seed(
   scheme: i32,
   seed: *const u8,
   len: usize,
@@ -41,7 +41,7 @@ pub unsafe extern "C" fn dashpkc_bls_sk_from_seed(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sk_wipe(sk: *mut SecretKey) {
+pub unsafe extern "C" fn dashpkc_bls12_sk_wipe(sk: *mut SecretKey) {
   // SAFETY: the caller's guarantee for `sk`.
   if let Some(sk) = unsafe { sk.as_mut() } {
     zeroize::Zeroize::zeroize(sk);
@@ -49,19 +49,19 @@ pub unsafe extern "C" fn dashpkc_bls_sk_wipe(sk: *mut SecretKey) {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sk_to_pk(sk: *const SecretKey, out: *mut PublicKey) -> i32 {
+pub unsafe extern "C" fn dashpkc_bls12_sk_to_pk(sk: *const SecretKey, out: *mut PublicKey) -> i32 {
   // SAFETY: the caller's guarantees for `sk` and `out`.
   code((|| unsafe { emit(out, one(sk)?.to_pk()?) })())
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sk_aggregate(sks: *const SecretKey, n: usize, out: *mut SecretKey) -> i32 {
+pub unsafe extern "C" fn dashpkc_bls12_sk_aggregate(sks: *const SecretKey, n: usize, out: *mut SecretKey) -> i32 {
   // SAFETY: the caller's guarantees for `sks` and `out`.
   code((|| unsafe { emit(out, SecretKey::aggregate(many(sks, n)?)?) })())
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sk_share(
+pub unsafe extern "C" fn dashpkc_bls12_sk_share(
   sks: *const SecretKey,
   n: usize,
   id: *const ShareId,
@@ -72,7 +72,7 @@ pub unsafe extern "C" fn dashpkc_bls_sk_share(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sk_recover(
+pub unsafe extern "C" fn dashpkc_bls12_sk_recover(
   sks: *const SecretKey,
   ids: *const ShareId,
   n: usize,
@@ -85,19 +85,19 @@ pub unsafe extern "C" fn dashpkc_bls_sk_recover(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_pk_from_bytes(scheme: i32, bytes: *const u8, out: *mut PublicKey) -> i32 {
+pub unsafe extern "C" fn dashpkc_bls12_pk_from_bytes(scheme: i32, bytes: *const u8, out: *mut PublicKey) -> i32 {
   // SAFETY: the caller's guarantees for `bytes` and `out`.
   code((|| unsafe { emit(out, PublicKey::from_bytes(scheme, array(bytes)?)?) })())
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_pk_aggregate(pks: *const PublicKey, n: usize, out: *mut PublicKey) -> i32 {
+pub unsafe extern "C" fn dashpkc_bls12_pk_aggregate(pks: *const PublicKey, n: usize, out: *mut PublicKey) -> i32 {
   // SAFETY: the caller's guarantees for `pks` and `out`.
   code((|| unsafe { emit(out, PublicKey::aggregate(many(pks, n)?)?) })())
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_pk_share(
+pub unsafe extern "C" fn dashpkc_bls12_pk_share(
   pks: *const PublicKey,
   n: usize,
   id: *const ShareId,
@@ -108,7 +108,7 @@ pub unsafe extern "C" fn dashpkc_bls_pk_share(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_pk_recover(
+pub unsafe extern "C" fn dashpkc_bls12_pk_recover(
   pks: *const PublicKey,
   ids: *const ShareId,
   n: usize,
@@ -121,19 +121,19 @@ pub unsafe extern "C" fn dashpkc_bls_pk_recover(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sig_from_bytes(scheme: i32, bytes: *const u8, out: *mut Signature) -> i32 {
+pub unsafe extern "C" fn dashpkc_bls12_sig_from_bytes(scheme: i32, bytes: *const u8, out: *mut Signature) -> i32 {
   // SAFETY: the caller's guarantees for `bytes` and `out`.
   code((|| unsafe { emit(out, Signature::from_bytes(scheme, array(bytes)?)?) })())
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sig_aggregate(sigs: *const Signature, n: usize, out: *mut Signature) -> i32 {
+pub unsafe extern "C" fn dashpkc_bls12_sig_aggregate(sigs: *const Signature, n: usize, out: *mut Signature) -> i32 {
   // SAFETY: the caller's guarantees for `sigs` and `out`.
   code((|| unsafe { emit(out, Signature::aggregate(many(sigs, n)?)?) })())
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sig_share(
+pub unsafe extern "C" fn dashpkc_bls12_sig_share(
   sigs: *const Signature,
   n: usize,
   id: *const ShareId,
@@ -144,7 +144,7 @@ pub unsafe extern "C" fn dashpkc_bls_sig_share(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sig_recover(
+pub unsafe extern "C" fn dashpkc_bls12_sig_recover(
   sigs: *const Signature,
   ids: *const ShareId,
   n: usize,
@@ -157,7 +157,7 @@ pub unsafe extern "C" fn dashpkc_bls_sig_recover(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sign(
+pub unsafe extern "C" fn dashpkc_bls12_sign(
   sk: *const SecretKey,
   msg: *const u8,
   len: usize,
@@ -168,7 +168,7 @@ pub unsafe extern "C" fn dashpkc_bls_sign(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_sign_as(
+pub unsafe extern "C" fn dashpkc_bls12_sign_as(
   sk: *const SecretKey,
   msg: *const u8,
   len: usize,
@@ -179,7 +179,7 @@ pub unsafe extern "C" fn dashpkc_bls_sign_as(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_verify(
+pub unsafe extern "C" fn dashpkc_bls12_verify(
   pk: *const PublicKey,
   msg: *const u8,
   len: usize,
@@ -190,7 +190,7 @@ pub unsafe extern "C" fn dashpkc_bls_verify(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_verify_as(
+pub unsafe extern "C" fn dashpkc_bls12_verify_as(
   pk: *const PublicKey,
   msg: *const u8,
   len: usize,
@@ -201,7 +201,7 @@ pub unsafe extern "C" fn dashpkc_bls_verify_as(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_verify_aggregate(
+pub unsafe extern "C" fn dashpkc_bls12_verify_aggregate(
   pks: *const PublicKey,
   n: usize,
   msgs: *const u8,
@@ -215,7 +215,7 @@ pub unsafe extern "C" fn dashpkc_bls_verify_aggregate(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dashpkc_bls_verify_aggregate_as(
+pub unsafe extern "C" fn dashpkc_bls12_verify_aggregate_as(
   pks: *const PublicKey,
   n: usize,
   msgs: *const u8,

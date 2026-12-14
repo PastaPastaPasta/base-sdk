@@ -52,7 +52,7 @@ func NewBasicSchemeMPL() *BasicSchemeMPL {
 // KeyGen derives a key from a seed of at least 32 bytes.
 func (s *BasicSchemeMPL) KeyGen(seed []byte) (*PrivateKey, error) {
 	var sk PrivateKey
-	if err := check(C.dashpkc_bls_sk_from_seed(basic, ptr(seed), C.size_t(len(seed)), &sk.c)); err != nil {
+	if err := check(C.dashpkc_bls12_sk_from_seed(basic, ptr(seed), C.size_t(len(seed)), &sk.c)); err != nil {
 		return nil, err
 	}
 	return &sk, nil
@@ -68,13 +68,13 @@ func (s *BasicSchemeMPL) SkToG1(sk *PrivateKey) *G1Element {
 // returns.
 func (s *BasicSchemeMPL) Sign(sk *PrivateKey, msg []byte) *G2Element {
 	var sig G2Element
-	must(struct{}{}, check(C.dashpkc_bls_sign(&sk.c, ptr(msg), C.size_t(len(msg)), &sig.c)))
+	must(struct{}{}, check(C.dashpkc_bls12_sign(&sk.c, ptr(msg), C.size_t(len(msg)), &sig.c)))
 	return &sig
 }
 
 // Verify reports whether sig is the signature of pk over msg.
 func (s *BasicSchemeMPL) Verify(pk *G1Element, msg []byte, sig *G2Element) bool {
-	return C.dashpkc_bls_verify(&pk.c, ptr(msg), C.size_t(len(msg)), &sig.c) == C.DASHPKC_OK
+	return C.dashpkc_bls12_verify(&pk.c, ptr(msg), C.size_t(len(msg)), &sig.c) == C.DASHPKC_OK
 }
 
 // AggregatePubKeys sums pks, returning nil for no keys or an identity sum.
@@ -100,7 +100,7 @@ func (s *BasicSchemeMPL) AggregateVerify(pks []*G1Element, msgs [][]byte, sig *G
 		lens[i] = C.size_t(len(msg))
 		all = append(all, msg...)
 	}
-	return C.dashpkc_bls_verify_aggregate(
+	return C.dashpkc_bls12_verify_aggregate(
 		first(keys), C.size_t(len(keys)), ptr(all), first(lens), &sig.c,
 	) == C.DASHPKC_OK
 }

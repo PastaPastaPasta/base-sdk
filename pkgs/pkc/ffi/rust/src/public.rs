@@ -14,7 +14,7 @@ use crate::signature::Signature;
 
 use dash_pkc::bls12::{Bls12PkShare, Bls12PublicKey, BLS12_PK_LEN};
 
-/// A public key and its scheme tag, laid out as `dashpkc_bls_pk`.
+/// A public key and its scheme tag, laid out as `dashpkc_bls12_pk`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 #[repr(C)]
 pub struct PublicKey {

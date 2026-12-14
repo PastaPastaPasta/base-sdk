@@ -19,7 +19,7 @@ import (
 
 // PrivateKey is a nonzero scalar below the group order.
 type PrivateKey struct {
-	c C.dashpkc_bls_sk
+	c C.dashpkc_bls12_sk
 }
 
 // PrivateKeyFromBytes parses a 32-byte big-endian key. With modOrder, any 32
@@ -29,7 +29,7 @@ func PrivateKeyFromBytes(data []byte, modOrder bool) (*PrivateKey, error) {
 		return nil, ErrInvalidSize
 	}
 	var sk PrivateKey
-	if err := check(C.dashpkc_bls_sk_from_bytes(basic, ptr(data), C.bool(modOrder), &sk.c)); err != nil {
+	if err := check(C.dashpkc_bls12_sk_from_bytes(basic, ptr(data), C.bool(modOrder), &sk.c)); err != nil {
 		return nil, err
 	}
 	return &sk, nil
@@ -41,7 +41,7 @@ func PrivateKeyAggregate(sks ...*PrivateKey) *PrivateKey {
 	in := skList(sks)
 	defer clear(in)
 	var sk PrivateKey
-	if check(C.dashpkc_bls_sk_aggregate(first(in), C.size_t(len(in)), &sk.c)) != nil {
+	if check(C.dashpkc_bls12_sk_aggregate(first(in), C.size_t(len(in)), &sk.c)) != nil {
 		return nil
 	}
 	return &sk
@@ -50,7 +50,7 @@ func PrivateKeyAggregate(sks ...*PrivateKey) *PrivateKey {
 // G1Element returns the public key of sk.
 func (sk *PrivateKey) G1Element() (*G1Element, error) {
 	var pk G1Element
-	if err := check(C.dashpkc_bls_sk_to_pk(&sk.c, &pk.c)); err != nil {
+	if err := check(C.dashpkc_bls12_sk_to_pk(&sk.c, &pk.c)); err != nil {
 		return nil, err
 	}
 	return &pk, nil
@@ -74,7 +74,7 @@ func (sk *PrivateKey) HexString() string {
 
 // Destroy zeroes sk, after which every operation refuses it.
 func (sk *PrivateKey) Destroy() {
-	C.dashpkc_bls_sk_wipe(&sk.c)
+	C.dashpkc_bls12_sk_wipe(&sk.c)
 }
 
 // Format prints a placeholder for every verb, so formatting never leaks sk.
@@ -86,8 +86,8 @@ func (sk *PrivateKey) bytes() []byte {
 	return view(&sk.c.bytes[0], PrivateKeySize)
 }
 
-func skList(sks []*PrivateKey) []C.dashpkc_bls_sk {
-	out := make([]C.dashpkc_bls_sk, len(sks))
+func skList(sks []*PrivateKey) []C.dashpkc_bls12_sk {
+	out := make([]C.dashpkc_bls12_sk, len(sks))
 	for i, sk := range sks {
 		out[i] = sk.c
 	}

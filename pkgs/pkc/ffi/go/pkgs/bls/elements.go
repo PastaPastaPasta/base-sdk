@@ -16,7 +16,7 @@ import (
 
 // G1Element is a public key, a point in G1 other than the identity.
 type G1Element struct {
-	c C.dashpkc_bls_pk
+	c C.dashpkc_bls12_pk
 }
 
 // G1ElementFromBytes parses a 48-byte compressed public key.
@@ -25,7 +25,7 @@ func G1ElementFromBytes(data []byte) (*G1Element, error) {
 		return nil, ErrInvalidSize
 	}
 	var pk G1Element
-	if err := check(C.dashpkc_bls_pk_from_bytes(basic, ptr(data), &pk.c)); err != nil {
+	if err := check(C.dashpkc_bls12_pk_from_bytes(basic, ptr(data), &pk.c)); err != nil {
 		return nil, err
 	}
 	return &pk, nil
@@ -53,7 +53,7 @@ func (g *G1Element) HexString() string {
 
 // G2Element is a signature, a point in G2 other than the identity.
 type G2Element struct {
-	c C.dashpkc_bls_sig
+	c C.dashpkc_bls12_sig
 }
 
 // G2ElementFromBytes parses a 96-byte compressed signature.
@@ -62,7 +62,7 @@ func G2ElementFromBytes(data []byte) (*G2Element, error) {
 		return nil, ErrInvalidSize
 	}
 	var sig G2Element
-	if err := check(C.dashpkc_bls_sig_from_bytes(basic, ptr(data), &sig.c)); err != nil {
+	if err := check(C.dashpkc_bls12_sig_from_bytes(basic, ptr(data), &sig.c)); err != nil {
 		return nil, err
 	}
 	return &sig, nil
@@ -91,7 +91,7 @@ func (g *G2Element) HexString() string {
 func aggregatePubKeys(pks ...*G1Element) *G1Element {
 	in := pkList(pks)
 	var pk G1Element
-	if check(C.dashpkc_bls_pk_aggregate(first(in), C.size_t(len(in)), &pk.c)) != nil {
+	if check(C.dashpkc_bls12_pk_aggregate(first(in), C.size_t(len(in)), &pk.c)) != nil {
 		return nil
 	}
 	return &pk
@@ -100,22 +100,22 @@ func aggregatePubKeys(pks ...*G1Element) *G1Element {
 func aggregateSigs(sigs ...*G2Element) *G2Element {
 	in := sigList(sigs)
 	var sig G2Element
-	if check(C.dashpkc_bls_sig_aggregate(first(in), C.size_t(len(in)), &sig.c)) != nil {
+	if check(C.dashpkc_bls12_sig_aggregate(first(in), C.size_t(len(in)), &sig.c)) != nil {
 		return nil
 	}
 	return &sig
 }
 
-func pkList(pks []*G1Element) []C.dashpkc_bls_pk {
-	out := make([]C.dashpkc_bls_pk, len(pks))
+func pkList(pks []*G1Element) []C.dashpkc_bls12_pk {
+	out := make([]C.dashpkc_bls12_pk, len(pks))
 	for i, pk := range pks {
 		out[i] = pk.c
 	}
 	return out
 }
 
-func sigList(sigs []*G2Element) []C.dashpkc_bls_sig {
-	out := make([]C.dashpkc_bls_sig, len(sigs))
+func sigList(sigs []*G2Element) []C.dashpkc_bls12_sig {
+	out := make([]C.dashpkc_bls12_sig, len(sigs))
 	for i, sig := range sigs {
 		out[i] = sig.c
 	}
