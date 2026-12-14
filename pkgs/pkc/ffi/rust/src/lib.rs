@@ -11,12 +11,7 @@
 extern crate alloc;
 extern crate std;
 
-mod error;
-#[expect(unsafe_code, reason = "C ABI")]
-mod exports;
-mod id;
+mod bls;
+mod bls12;
 mod prelude;
-mod public;
-mod scheme;
-mod secret;
-mod signature;
+mod status;

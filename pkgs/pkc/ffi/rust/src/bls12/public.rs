@@ -6,11 +6,11 @@
 
 //! Public keys and the operations they start.
 
-use crate::error::Status;
-use crate::id::ShareId;
+use crate::bls::id::ShareId;
+use crate::bls::scheme::{dispatch, dispatch_as, parse_all, Identity, Rules, Scheme};
+use crate::bls12::signature::Signature;
 use crate::prelude::*;
-use crate::scheme::{dispatch, dispatch_as, parse_all, Identity, Rules, Scheme};
-use crate::signature::Signature;
+use crate::status::Status;
 
 use dash_pkc::bls12::{Bls12PkShare, Bls12PublicKey, BLS12_PK_LEN};
 
@@ -148,10 +148,10 @@ impl PublicKey {
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::PublicKey;
-  use crate::error::Status;
-  use crate::scheme::{Rules, Scheme};
-  use crate::secret::SecretKey;
-  use crate::signature::Signature;
+  use crate::bls::scheme::{Rules, Scheme};
+  use crate::bls12::secret::SecretKey;
+  use crate::bls12::signature::Signature;
+  use crate::status::Status;
 
   use dash_pkc::bls::{BlsScChia, BlsScIetf};
   use dash_pkc::bls12::{Bls12PublicKey, Bls12SecretKey, Bls12Signature, BLS12_PK_LEN, BLS12_SIG_LEN};

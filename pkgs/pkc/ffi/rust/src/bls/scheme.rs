@@ -6,8 +6,8 @@
 
 //! The scheme a value carries, and the dash-pkc type it selects.
 
-use crate::error::Status;
 use crate::prelude::*;
+use crate::status::Status;
 
 use dash_pkc::bls::{BlsScChia, BlsScIetf, BlsScheme};
 use dash_pkc::bls12::{Bls12PublicKey, Bls12SecretKey, Bls12Signature};
@@ -161,12 +161,12 @@ pub(crate) type PkcLegacy = BlsScChia;
 macro_rules! dispatch {
   ($scheme:expr, $s:ident => $body:expr) => {
     match $scheme {
-      $crate::scheme::Scheme::Basic => {
-        type $s = $crate::scheme::PkcBasic;
+      $crate::bls::scheme::Scheme::Basic => {
+        type $s = $crate::bls::scheme::PkcBasic;
         $body
       }
-      $crate::scheme::Scheme::Legacy => {
-        type $s = $crate::scheme::PkcLegacy;
+      $crate::bls::scheme::Scheme::Legacy => {
+        type $s = $crate::bls::scheme::PkcLegacy;
         $body
       }
     }
@@ -178,14 +178,14 @@ macro_rules! dispatch {
 macro_rules! dispatch_as {
   ($scheme:expr, $s:ident, $r:ident => $body:expr) => {
     match $scheme {
-      $crate::scheme::Scheme::Basic => {
-        type $s = $crate::scheme::PkcBasic;
-        type $r = $crate::scheme::PkcLegacy;
+      $crate::bls::scheme::Scheme::Basic => {
+        type $s = $crate::bls::scheme::PkcBasic;
+        type $r = $crate::bls::scheme::PkcLegacy;
         $body
       }
-      $crate::scheme::Scheme::Legacy => {
-        type $s = $crate::scheme::PkcLegacy;
-        type $r = $crate::scheme::PkcBasic;
+      $crate::bls::scheme::Scheme::Legacy => {
+        type $s = $crate::bls::scheme::PkcLegacy;
+        type $r = $crate::bls::scheme::PkcBasic;
         $body
       }
     }

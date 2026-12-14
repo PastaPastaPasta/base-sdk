@@ -6,11 +6,11 @@
 
 //! Signatures and the operations they start.
 
-use crate::error::Status;
-use crate::id::ShareId;
+use crate::bls::id::ShareId;
+use crate::bls::scheme::{dispatch, dispatch_as, parse_all, Identity, Rules, Scheme};
+use crate::bls12::public::PublicKey;
 use crate::prelude::*;
-use crate::public::PublicKey;
-use crate::scheme::{dispatch, dispatch_as, parse_all, Identity, Rules, Scheme};
+use crate::status::Status;
 
 use dash_pkc::bls12::{Bls12PublicKey, Bls12SigShare, Bls12Signature, BLS12_SIG_LEN};
 

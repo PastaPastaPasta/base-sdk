@@ -6,12 +6,12 @@
 
 //! Secret keys and the operations they start.
 
-use crate::error::Status;
-use crate::id::ShareId;
+use crate::bls::id::ShareId;
+use crate::bls::scheme::{dispatch, dispatch_as, parse_all, Rules, Scheme};
+use crate::bls12::public::PublicKey;
+use crate::bls12::signature::Signature;
 use crate::prelude::*;
-use crate::public::PublicKey;
-use crate::scheme::{dispatch, dispatch_as, parse_all, Rules, Scheme};
-use crate::signature::Signature;
+use crate::status::Status;
 
 use dash_pkc::bls12::{Bls12SecretKey, Bls12SkShare, Fr, BLS12_SK_LEN};
 use zeroize::{Zeroize, ZeroizeOnDrop};
@@ -189,9 +189,9 @@ impl ZeroizeOnDrop for SecretKey {}
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::SecretKey;
-  use crate::error::Status;
-  use crate::scheme::Scheme;
-  use crate::signature::Signature;
+  use crate::bls::scheme::Scheme;
+  use crate::bls12::signature::Signature;
+  use crate::status::Status;
 
   use dash_dev::arr_from_hex;
   use dash_pkc::bls::{BlsScChia, BlsScIetf};

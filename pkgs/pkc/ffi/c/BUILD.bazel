@@ -1,6 +1,11 @@
 load("//bazel:library.bzl", "dash_ffi_c")
 
 dash_ffi_c(
-    hdrs = ["include/dashpay/pkc.h"],
+    hdrs = [
+        "include/dashpay/pkc.h",
+        "include/dashpay/pkc/bls.h",
+        "include/dashpay/pkc/bls12.h",
+        "include/dashpay/pkc/status.h",
+    ],
     crate = "dash-pkc",
 )

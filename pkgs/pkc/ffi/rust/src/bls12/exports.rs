@@ -4,13 +4,14 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-//! The C exports `dashpay/pkc.h` declares, under the contracts it documents.
+//! The C exports `dashpay/pkc/bls12.h` declares, under the contracts it
+//! documents.
 
-use crate::error::code;
-use crate::id::ShareId;
-use crate::public::PublicKey;
-use crate::secret::SecretKey;
-use crate::signature::Signature;
+use crate::bls::id::ShareId;
+use crate::bls12::public::PublicKey;
+use crate::bls12::secret::SecretKey;
+use crate::bls12::signature::Signature;
+use crate::status::code;
 
 use dash_ffi_meta::memops::{array, emit, many, messages, one};
 
