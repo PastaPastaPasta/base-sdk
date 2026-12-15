@@ -141,3 +141,5 @@ All changes must pass before merge.
 ```sh
 just test lint
 ```
+
+`just lint` needs Bazel and CodeQL on the host. With Nix, `just menv` enters the shell that provides them.

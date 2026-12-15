@@ -56,12 +56,12 @@ jobs:
           NIKS3_SERVER_URL: ${{ vars.CACHE_NIX_URL }}
           NIKS3_TOKEN_SCRIPT: ${{ steps.niks3.outputs.auth-token-script }}
         run: |
-          nix develop ./contrib/nix#dev --profile "${RUNNER_TEMP}/devshell" --command true
+          nix develop ./contrib/nix#runner --profile "${RUNNER_TEMP}/devshell" --command true
           "${NIKS3}" push --server-url "${NIKS3_SERVER_URL}" --auth-token-script "${NIKS3_TOKEN_SCRIPT}" \
             "$(readlink -f "${RUNNER_TEMP}/devshell")"
 
       - name: Initialize devshell
-        run: nix develop ./contrib/nix#dev --command true
+        run: nix develop ./contrib/nix#runner --command true
 
       - name: Configure the remote cache
         uses: $/.github/actions/bazel_remote
@@ -70,7 +70,7 @@ jobs:
           auth: ${{ steps.cache_write.outputs.allowed == 'true' && secrets.CACHE_BZL_AUTH || '' }}
 
       - name: Validate toolchains
-        run: nix develop ./contrib/nix#dev --command ./contrib/smoke_test.py
+        run: nix develop ./contrib/nix#runner --command ./contrib/smoke_test.py
 
   build:
     name: ${{ matrix.target }}
@@ -89,7 +89,7 @@ jobs:
 
     defaults:
       run:
-        shell: nix develop ./contrib/nix#dev --command bash -eo pipefail {0}
+        shell: nix develop ./contrib/nix#runner --command bash -eo pipefail {0}
 
     steps:
       - name: Checkout

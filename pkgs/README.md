@@ -18,14 +18,15 @@ every public recipe.
 | `just bench` | Run every benchmark in the workspace with `--features full` | *None* |
 | `just build` | Build the workspace once per feature | *None* |
 | `just comb` | Run `lint`, `test`, `bells::fuzz::test` and `pow::fuzz::test` on every commit since `develop` | *None* |
+| `just env` | Enter the `devenv` development shell | *None* |
 | `just gha::lock` | Pin every action in `actions.lock`, keeping major version refs | *None* |
 | `just gha::setup` | Install or upgrade the `gh actions-lock` extension | *None* |
 | `just gha::verify` | Check that `actions.lock` covers every action and each pin resolves | *None* |
 | `just lint` | Run every linter, the Bazel graph check and the CodeQL suites | *None* |
 | `just lock` | Update the Cargo lockfiles of the workspace, the doc samples and the fuzzers, and the Bazel lockfile | *None* |
+| `just menv` | Enter the `mntenv` development shell | *None* |
 | `just mutants *args` | Run mutation testing over the workspace | `cargo mutants` |
 | `just preview` | Render the documentation site, then serve it over localhost | *None* |
-| `just sh` | Enter the `dev` development shell | *None* |
 | `just test` | Run clippy, then tests, doctests and bench tests over the workspace with default, no and all features, and rustdoc with `--features full`, then the specs of the Go bindings (`pkc::ffi::go::test`) | *None* |
 | `just zbuild *args` | Build every target with Bazel | `bazel build` |
 

@@ -51,6 +51,14 @@ To execute a command _without_ switching to a shell; or for scripting, from the 
 docker compose run --rm nix_shell cargo build --workspace
 ```
 
+The container enters the `devenv` shell, which builds for the host alone. `DEVSHELL` names another shell, and `mntenv`
+holds the Bazel and CodeQL that `just test lint` runs. To verify the repository, from the [`contrib/docker`](.)
+directory, run
+
+```bash
+DEVSHELL=mntenv docker compose run --rm nix_shell just test lint
+```
+
 ### Reaping the Nix store
 
 To get rid of the persistent store and the build cache, freeing the associated space, from the

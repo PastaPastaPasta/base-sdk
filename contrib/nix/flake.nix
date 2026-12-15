@@ -79,11 +79,14 @@
               ;
             root = ../..;
           };
-          ci = import ./shell/ci.nix ctx;
+          lite = import ./shell/lite.nix ctx;
+          runner = import ./shell/runner.nix (ctx // { inherit lite; });
+          full = import ./shell/full.nix (ctx // { inherit runner; });
         in
-        {
-          inherit ci;
-          dev = import ./shell/dev.nix (ctx // { inherit ci; });
+        lib.mapAttrs (_: ctx.compose) {
+          inherit full lite runner;
+          devenv = import ./shell/devenv.nix (ctx // { inherit lite; });
+          mntenv = import ./shell/mntenv.nix (ctx // { inherit full; });
         }
       );
 

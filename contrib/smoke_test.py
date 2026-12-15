@@ -11,7 +11,7 @@
 
 Usage:
 
-  nix develop ./contrib/nix#dev --command ./contrib/smoke_test.py
+  nix develop ./contrib/nix#runner --command ./contrib/smoke_test.py
   ./contrib/smoke_test.py --keep /tmp/smoke
 """
 

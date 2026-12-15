@@ -20,8 +20,8 @@ through an FFI, with the standard library bundle supplied to `rustc` by cargo. `
 cross-compiler.
 
 > [!NOTE]
-> Support for macOS and Windows cross-compilation is only available in the `#dev` devshell, it is omitted from the `#ci`
-> devshell to reduce cache contention with our forge provider.
+> Cross-compilation is only available in the `#runner` devshell and the `#full` and `#mntenv` devshells built on it.
+> The `#lite` and `#devenv` devshells build for the host and WebAssembly alone.
 
 The following platforms are supported as `target`s **excluding the `host` platform**.
 
