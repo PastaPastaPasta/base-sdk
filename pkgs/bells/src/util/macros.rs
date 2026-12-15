@@ -81,7 +81,7 @@ macro_rules! __impl_group_ops {
     $crate::util::impl_group_ops!([] $name);
   };
   ([$($gen:tt)*] $ty:ty) => {
-    $crate::util::impl_group_ops!([$($gen)*] $ty, <Self as $crate::__private::group::Group>::identity());
+    $crate::util::impl_group_ops!([$($gen)*] $ty, <Self as $crate::__deps::group::Group>::identity());
   };
   ([$($gen:tt)*] $ty:ty, $identity:expr) => {
     impl<$($gen)*> ::core::ops::Sub for $ty {

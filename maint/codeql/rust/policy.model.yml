@@ -17,6 +17,7 @@ extensions:
       # | name               | policies                 |
       # | ------------------ | ------------------------ |
       - ["bells",              "enforced, no-serde"]
+      - ["bells-fuzz",         "no-serde"]
       - ["dash-dev",           "private, no-derive"]
       - ["dash-ffi-meta",      "no-serde"]
       - ["dash-num",           "enforced"]
@@ -39,8 +40,10 @@ extensions:
     data:
       # | name             | export mod | foreign crate      | foreign type          |
       # | ---------------- | ---------- | ------------------ | --------------------- |
-      # Crate-level re-exports a macro expands into, kept out of the public API
+      # Crate-level re-exports that macros and fuzz harnesses reach, kept out of the public API
       - ["",                 "__private", "",                  ""]
+      # Emits types relying on traits defined by a dependency, part of public API
+      - ["bells",            "__deps",    "group",             ""]
       # Emits types relying on traits defined by a dependency, part of public API
       - ["dash-num",         "__deps",    "dash_types",        ""]
       # Emits types relying on types or traits defined by a dependency, part of public API

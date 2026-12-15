@@ -22,16 +22,16 @@ test:
     RUSTFLAGS="" cargo test --locked -p dash-pow-fuzz --features dash-pow/portable
 
 # Fuzz a `target` against sphlib; extra arguments go to `afl-fuzz`
-run target *args: (run_afl "pow" target rustflags "" ramdisk args)
+run target *args: (run_afl "pow" "dash-pow-fuzz" target rustflags "" ramdisk args)
 
 # Fuzz the baseline `portable` build of a `target` against sphlib
-run_portable target *args: (run_afl "pow" target baseline_flags portable_features portable_ramdisk args)
+run_portable target *args: (run_afl "pow" "dash-pow-fuzz" target baseline_flags portable_features portable_ramdisk args)
 
 # Build a `target` for AFL++
-build target: (build_afl "pow" target rustflags "" ramdisk)
+build target: (build_afl "dash-pow-fuzz" target rustflags "" ramdisk)
 
 # Build the baseline `portable` build of a `target` for AFL++
-build_portable target: (build_afl "pow" target baseline_flags portable_features portable_ramdisk)
+build_portable target: (build_afl "dash-pow-fuzz" target baseline_flags portable_features portable_ramdisk)
 
 # Reduce both AFL++ queues of `target` into its corpus, keeping what either build needs
 reduce target: (build target) (build_portable target) (reduce_from "pow" target ramdisk portable_ramdisk)
