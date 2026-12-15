@@ -11,8 +11,10 @@
 
 Reads the constants and the inputs that `gen_bls24_curve.py` derives, stops
 unless SageMath finds the curve they describe, and computes each section over
-the arithmetic of SageMath. Hashing runs the reference code of RFC 9380 from
-`third_party`. `regen.py` writes the output to `corpus`.
+the arithmetic of SageMath. `regen.py` writes the output to `corpus`.
+
+Hashing runs the reference code of RFC 9380, and pairing the Miller loop of
+snark-2-chains, both from `third_party`.
 
 Usage:
 
@@ -29,6 +31,7 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import sage.all__sagemath_schemes as sage_all
 from gen_keygen import load
 from sage.all__sagemath_schemes import GF, ZZ, EllipticCurve, PolynomialRing
 from sage.repl.preparse import preparse_file
@@ -43,13 +46,14 @@ if TYPE_CHECKING:
 # draft-irtf-cfrg-pairing-friendly-curves-16.
 C_BIT, I_BIT, S_BIT = 0x80, 0x40, 0x20
 
+# The submodules the program runs code of.
+THIRD_PARTY = Path(__file__).resolve().parents[3] / "third_party"
+
 # The reference code of RFC 9380, kept in the Sage language.
-POC = (
-  Path(__file__).resolve().parents[3]
-  / "third_party"
-  / "draft-irtf-cfrg-hash-to-curve"
-  / "poc"
-)
+POC = THIRD_PARTY / "draft-irtf-cfrg-hash-to-curve" / "poc"
+
+# The pairings of El Housni and Guillevic, kept in Python over SageMath.
+SNARK = THIRD_PARTY / "snark-2-chains" / "sage"
 
 # The modules of the reference code that hash_to_curve by SvdW imports.
 POC_MODULES = (
@@ -212,6 +216,36 @@ class Hasher:
     return point
 
 
+class Pairer:
+  """The optimal ate pairing by the Miller loop of snark-2-chains.
+
+  The loop runs over the D-type twist of the crate into Fp24 = Fp4[w] /
+  (w^6 - v). The final exponentiation raises to 3 (p^24 - 1) / r, as the
+  crate, RELIC and kamel78 do, so the value is the cube of the reduced one.
+  """
+
+  def __init__(self, c: Curve, curve: dict) -> None:
+    # snark-2-chains imports `sage.all`, which passagemath splits up.
+    sys.modules.setdefault("sage.all", sage_all)
+    sys.path.insert(0, str(SNARK))
+    self.loop = importlib.import_module("pairing").miller_function_ate_aklgl
+    s = PolynomialRing(c.fp4, "s").gen()
+    self.fp24 = c.fp4.extension(s**6 - c.v, names=("w",))
+    self.c, self.seed = c, ZZ(curve["seed"])
+    self.exponent = 3 * ((c.p**24 - 1) // c.r)
+    base = self.product([(c.g1, c.g2)])
+    require(base != 1 and base**c.r == 1, "the pairing degenerates")
+
+  def product(self, pairs: list[tuple[Point, Point]]) -> Element:
+    """Return the product of the pairings of *pairs*."""
+    value = self.fp24(1)
+    for p1, q2 in pairs:
+      if not (p1.is_zero() or q2.is_zero()):
+        b = self.c.g2_curve.a6()
+        value *= self.loop(q2, p1, b, self.seed, self.fp24, D_twist=True)[0]
+    return value**self.exponent
+
+
 def hashes(c: Curve, hasher: Hasher, rows: dict) -> dict:
   """Return hash_to_curve of each message of *rows* under each tag."""
   return {
@@ -258,6 +292,26 @@ def verdicts(c: Curve, rows: dict, g2: bool) -> dict:
   return out
 
 
+def pairings(c: Curve, pairer: Pairer, rows: dict) -> dict:
+  """Return the pairing of the multiples *a* and *b* of the generators.
+
+  Each value is written as the 24 coefficients over Fp, c0 to c3 of the
+  coefficients of w^0 to w^5.
+  """
+  out: dict = {}
+  for first, seconds in rows.items():
+    for second, row in seconds.items():
+      a = int(given(row, "a", first), 16)
+      b = int(given(row, "b", second), 16)
+      value = pairer.product([(a * c.g1, b * c.g2)])
+      moved = pairer.product([((a * b % c.r) * c.g1, c.g2)])
+      require(value == moved, "the pairing is not bilinear")
+      over_w = [*value.list(), *[c.fp4(0)] * 6][:6]
+      digits = [c.fp_hex(k) for a4 in over_w for k in c.coefficients(a4)]
+      out.setdefault(first, {})[second] = {**row, "out": digits}
+  return out
+
+
 def multiples(c: Curve, rows: dict, g2: bool) -> dict:
   """Return each scalar of *rows* times the generator of G1 or of G2."""
   generator, encode = (c.g2, c.encode_g2) if g2 else (c.g1, c.encode_g1)
@@ -277,10 +331,12 @@ def main() -> None:
   c = Curve(curve)
   with tempfile.TemporaryDirectory() as build:
     hasher = Hasher(c, curve, Path(build))
+    pairer = Pairer(c, curve)
     corpus = {
       "hash": hashes(c, hasher, inputs["hash"]),
       "mul_g1": multiples(c, inputs["mul"], g2=False),
       "mul_g2": multiples(c, inputs["mul"], g2=True),
+      "pairing": pairings(c, pairer, inputs["pairing"]),
       "decode_g1": verdicts(c, inputs["decode_g1"], g2=False),
       "decode_g2": verdicts(c, inputs["decode_g2"], g2=True),
     }

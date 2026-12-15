@@ -340,10 +340,10 @@ mod tests {
     }
   }
 
-  /// The pairing against RELIC's.
+  /// The pairing of multiples of the generators against a generator program.
   #[rstest]
-  fn relic_pairing() {
-    assert_pairings::<Params>("bls24_509_relic");
+  fn pairings(#[values("bls24_509_relic", "bls24_509_sage")] name: &str) {
+    assert_pairings::<Params>(name);
   }
 
   #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]

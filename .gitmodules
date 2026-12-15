@@ -27,6 +27,11 @@
 	url = https://github.com/relic-toolkit/relic
 	shallow = true
 	update = none
+[submodule "third_party/snark-2-chains"]
+	path = third_party/snark-2-chains
+	url = https://gitlab.inria.fr/zk-curves/snark-2-chains.git
+	shallow = true
+	update = none
 [submodule "third_party/sphlib"]
 	path = third_party/sphlib
 	url = https://github.com/pornin/sphlib

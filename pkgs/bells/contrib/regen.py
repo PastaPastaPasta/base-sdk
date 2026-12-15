@@ -47,6 +47,7 @@ SUBMODULES = [
     "efficient-rust-pairings",
     "wycheproof",
     "draft-irtf-cfrg-hash-to-curve",
+    "snark-2-chains",
   )
 ]
 
