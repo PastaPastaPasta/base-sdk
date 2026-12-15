@@ -21,45 +21,6 @@ predicate isNotEncodable(TypeItem t) {
   not implementsTrait(t, "Hashable")
 }
 
-/** Holds if the name of `t` marks it as secret or security-sensitive material. */
-predicate hasSecretName(TypeItem t) {
-  (
-    nameOf(t).regexpMatch(".*(Secret|Private|Seed|Password|Mnemonic|SkBytes|DkBytes|DecapKey).*")
-    or
-    // A secret share (Bls12SkShare) or shared secret (Bls12Shared), not "Shared" qualifying a word
-    // (SharedState). Public shares are excluded below.
-    nameOf(t).regexpMatch(".*Share.*") and
-    not nameOf(t).regexpMatch(".*Shared.+")
-    or
-    // Scalar field wrapper holding secret key material
-    nameOf(t) = "Fr"
-  ) and
-  not nameOf(t) =
-    [
-      // A share *of a signature* is published, so it's non-secret. Excluded by exact name because
-      // `Bls12SkShare` and `RawShare` match the same Share substring and do carry secret scalars.
-      "Bls12SigShare",
-      "Bls24SigShare",
-      // A share *of a public key* is the point the quorum publishes for a participant, and what it
-      // recovers to is the master key, which is also public.
-      "Bls12PkShare",
-      "Bls24PkShare",
-      // The identifier a share is issued against is the participant's, known to every member of the
-      // quorum; only the scalar the share carries is secret.
-      "BlsShareId",
-      // The C bindings' mirror of `BlsShareId`.
-      "ShareId",
-      // A masternode's owner payouts and the shares of its collateral hold public scripts, key ids
-      // and amounts.
-      "PayoutShare",
-      "CollateralShare",
-      // A share's reward update holds a public script and signature.
-      "ProUpShareTx",
-      // Serde artifact to deserialize a tagged enum.
-      "__Seed"
-    ]
-}
-
 /** Holds if `t` is an iterator type (name ends with Iterator or Iter). */
 predicate isIteratorType(TypeItem t) {
   nameOf(t).matches("%Iterator") or
@@ -125,7 +86,7 @@ predicate isCheckableType(TypeItem t) {
   isSourceType(t) and
   not isSerdeInternalType(t) and
   not isCodecType(t) and
-  not hasSecretName(t) and
+  not isSecretType(t) and
   not isIteratorType(t) and
   not isNoDeriveCrate(fileOf(t)) and
   not hasUnexpandedDerive(t)

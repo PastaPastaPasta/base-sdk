@@ -1,0 +1,7 @@
+name: base-sdk/codeql-rust-secrets
+version: 0.0.0
+library: true
+extensionTargets:
+  dashpay/codeql-rust-common: "*"
+dataExtensions:
+  - "*.model.yml"
