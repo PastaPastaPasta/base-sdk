@@ -6,35 +6,12 @@
  * @description Rule-specific policy predicates for type classification.
  */
 
+import dashpay.rust.common.policy
 import lib.ast
 import lib.crates
 import lib.filters
-import lib.source_lines
 import lib.traits
 import rust
-
-/** Holds if `t` carries `#[derive(...name...)]` detected via source-line scanning. */
-bindingset[name]
-predicate hasDerive(TypeItem t, string name) {
-  exists(Attr a, int srcLine, string relPath, string content |
-    a = t.getAnAttr() and
-    (
-      a.getMeta().getMetaPath().getText() = "derive" or
-      a.getMeta() instanceof CfgAttrMeta
-    ) and
-    fileRelPath(fileOf(t), relPath) and
-    sourceLineContent(relPath, srcLine, content) and
-    content.regexpMatch(".*\\b" + name + "\\b.*") and
-    lineWithin(srcLine, a)
-  )
-}
-
-/**
- * Holds if `t` implements `name`, through an impl the extractor saw or a
- * derive read from source.
- */
-bindingset[name]
-predicate hasTrait(TypeItem t, string name) { implementsTrait(t, name) or hasDerive(t, name) }
 
 /** Holds if `t` is a non-wire type (Unencodable derive, or has __CodecMarker w/o Hashable). */
 predicate isNotEncodable(TypeItem t) {
@@ -44,8 +21,8 @@ predicate isNotEncodable(TypeItem t) {
   not implementsTrait(t, "Hashable")
 }
 
-/** Holds if `t` holds secret or security-sensitive material. */
-predicate isSecretType(TypeItem t) {
+/** Holds if the name of `t` marks it as secret or security-sensitive material. */
+predicate hasSecretName(TypeItem t) {
   (
     nameOf(t).regexpMatch(".*(Secret|Private|Seed|Password|Mnemonic|SkBytes|DkBytes|DecapKey).*")
     or
@@ -114,27 +91,11 @@ private predicate isMarkerType(TypeItem t) {
   count(t.(Enum).getVariantList().getAVariant()) = 0
 }
 
-/** Materialises (TypeItem, fieldTypeName, crate) for join efficiency. */
-pragma[nomagic]
-private predicate fieldTypeInCrate(TypeItem t, string fieldTypeName, string crate) {
-  fieldTypeName = typeFieldName(t) and crate = cratePrefix(t)
-}
-
-/** Materialises (TypeItem, name, crate) for join efficiency. */
-pragma[nomagic]
-private predicate typeNameInCrate(TypeItem t, string name, string crate) {
-  name = nameOf(t) and crate = cratePrefix(t)
-}
-
-/** Holds if struct `s` contains a float field, directly or transitively. */
+/** Holds if `t` contains a float field, directly or transitively. */
 private predicate hasFloatField(TypeItem t) {
-  typeFieldName(t) = ["f32", "f64"]
+  typeHead(fieldTypeRepr(t)) = ["f32", "f64"]
   or
-  exists(TypeItem inner, string name, string crate |
-    fieldTypeInCrate(t, name, crate) and
-    typeNameInCrate(inner, name, crate) and
-    hasFloatField(inner)
-  )
+  hasFloatField(namedTypeItem(fieldTypeRepr(t)))
 }
 
 /**
@@ -164,7 +125,7 @@ predicate isCheckableType(TypeItem t) {
   isSourceType(t) and
   not isSerdeInternalType(t) and
   not isCodecType(t) and
-  not isSecretType(t) and
+  not hasSecretName(t) and
   not isIteratorType(t) and
   not isNoDeriveCrate(fileOf(t)) and
   not hasUnexpandedDerive(t)
@@ -191,14 +152,7 @@ predicate implementsSerdeTrait(TypeItem t, string traitName) {
     lineWithin(startLine(i), t)
   )
   or
-  // Derive mention inside an attribute range (cfg_attr, cfg, or derive).
-  exists(Attr a, int srcLine, string relPath, string content |
-    a = t.getAnAttr() and
-    fileRelPath(fileOf(t), relPath) and
-    sourceLineContent(relPath, srcLine, content) and
-    content.regexpMatch(".*\\b" + traitName + "\\b.*") and
-    lineWithin(srcLine, a)
-  )
+  hasDerive(t, traitName)
   or
   // Manual impl behind #[cfg(feature = "serde")] that the
   // extractor cannot see.

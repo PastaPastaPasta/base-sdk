@@ -54,7 +54,8 @@ from common import (
 SCRIPT = Path(__file__).stem
 
 _SOURCE_KEYWORDS = (
-  "Serialize", "Deserialize", "Unencodable", "TypeId", "Zeroize", "#[cfg",
+  "Copy", "Serialize", "Deserialize", "Unencodable", "TypeId", "Zeroize",
+  "#[cfg",
 )
 
 # Findings a language drops, relative to its pack directory. Each
@@ -75,7 +76,7 @@ _PROGRAMS: tuple[str, ...] = (
 # Model a run writes into the tree, relative to a language's pack directory.
 _GENERATED_MODEL = "source_lines.model.yml"
 # The pack that declares `sourceLineContent`.
-_SOURCE_LINES_PACK = "base-sdk/codeql-rust"
+_SOURCE_LINES_PACK = "dashpay/codeql-rust-common"
 
 
 class Language(NamedTuple):

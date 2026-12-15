@@ -13,25 +13,25 @@
  * @tags security
  */
 
+import dashpay.rust.common.fmt
+import dashpay.rust.common.paths
+import dashpay.rust.common.secret
+import dashpay.rust.common.secret.dataflow
+import dashpay.rust.common.types
 import lib.ast
 import lib.crates
 import lib.filters
-import lib.fmt
-import lib.paths
 import lib.policy
-import lib.secret
-import lib.secret.dataflow
 import lib.traits
-import lib.types
 import rust
 
 /** The secret handling policy of this workspace. */
 module Policy implements SecretPolicySig {
-  predicate secretByName(TypeItem t) { isSecretType(t) }
+  predicate declaredSecret(TypeItem t) { hasSecretName(t) }
 
   predicate enforcedFile(File f) { isEnforcedCrate(f) }
 
-  string unitOf(File f) { result = crateOf(f) }
+  string unitOf(File f) { result = packageOf(f) }
 }
 
 module Secrets = Secret<Policy>;

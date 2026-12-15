@@ -6,12 +6,11 @@
  * @description Crate-specific policy configuration.
  */
 
-import lib.files
 import rust
 
 /**
  * Holds if the crate `crate` answers to each policy `policies` lists.
- * Rows live in `crates.model.yml`.
+ * Rows live in `policy.model.yml`.
  */
 extensible private predicate cratePolicyEnable(string crate, string policies);
 
@@ -37,7 +36,7 @@ private predicate encloses(string crate, File f) {
 }
 
 /** Gets the name of the crate holding `f`. */
-string crateOf(File f) {
+string packageOf(File f) {
   encloses(result, f) and
   cratePolicyEnable(result, _) and
   not exists(string inner |
@@ -50,7 +49,7 @@ string crateOf(File f) {
 /** Holds if `f` belongs to a crate that answers to `policy`. */
 private predicate hasPolicy(File f, string policy) {
   exists(string policies |
-    cratePolicyEnable(crateOf(f), policies) and
+    cratePolicyEnable(packageOf(f), policies) and
     policy = policies.splitAt(",").trim() and
     policy != ""
   )

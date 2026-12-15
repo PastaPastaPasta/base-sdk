@@ -52,7 +52,7 @@ extensible private predicate allowedReexport(string crate, string scope, string 
 private predicate isAllowlistedReexport(Use u) {
   exists(string crate, string scope, string dep, string symbol |
     allowedReexport(crate, scope, dep, symbol) and
-    (crate = "" or crate = crateOf(fileOf(u))) and
+    (crate = "" or crate = packageOf(fileOf(u))) and
     (dep = "" or dep = usePrefix(u)) and
     (scope = "" or isInRootModule(u, scope)) and
     (
