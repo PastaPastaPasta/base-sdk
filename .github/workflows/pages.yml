@@ -35,7 +35,7 @@ jobs:
 
     defaults:
       run:
-        shell: nix develop ./contrib/nix#runner --command bash -eo pipefail {0}
+        shell: nix develop ./contrib/nix#lite --command bash -eo pipefail {0}
 
     steps:
       - name: Checkout
