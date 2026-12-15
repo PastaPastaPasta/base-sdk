@@ -465,9 +465,9 @@ def _analyse(
     print(f"error: {e}", file=sys.stderr)
     return RETCODE_ERR
 
-  # Install CodeQL pack dependencies.
+  # Fails if the lock file no longer satisfies `qlpack.yml`.
   subprocess.run(  # noqa: S603
-    [codeql_bin, "pack", "install", "--no-strict-mode", str(query_dir)],
+    [codeql_bin, "pack", "ci", str(query_dir)],
     check=True,
   )
 
@@ -533,6 +533,7 @@ def _analyse(
           *suites,
           "--format=csv",
           f"--output={results_path}",
+          "--rerun",
           f"--threads={usable_threads()}",
           f"--ram={usable_mem()}",
         ],
