@@ -168,10 +168,10 @@ mod tests {
     out: String,
   }
 
-  /// hash_to_curve under both ciphersuites against RELIC.
+  /// hash_to_curve under both ciphersuites against a generator program.
   #[rstest]
-  fn relic_hash() {
-    for (msg, tag, v) in nested_rows::<HashVector>("bls24_509_relic", "hash") {
+  fn hashes(#[values("bls24_509_relic", "bls24_509_sage")] name: &str) {
+    for (msg, tag, v) in nested_rows::<HashVector>(name, "hash") {
       let point = hash_to_g1::<Params>(&vec_from_hex(&msg), v.dst.as_bytes());
       let bytes: [u8; G1_SIZE] = Signature(point).to_bytes().into();
       assert_eq!(bytes, arr_from_hex(&v.out), "{msg}, {tag}");

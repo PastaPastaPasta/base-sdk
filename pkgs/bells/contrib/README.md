@@ -9,10 +9,11 @@ crate's own derivation of the curve, which every generator program and the crate
 | `bls24_509_keygen.json5` | `gen_keygen.py` | KeyGen of draft-irtf-cfrg-bls-signature-07 over the Python standard library |
 | `bls24_509_kamel.json5` | `kamel` | kamel78/efficient-rust-pairings |
 | `bls24_509_relic.json5` | `relic` | RELIC |
-| `bls24_509_sage.json5` | `gen_sage.py` | SageMath, as passagemath publishes it |
+| `bls24_509_sage.json5` | `gen_sage.py` | SageMath, as passagemath publishes it, and the reference code of RFC 9380 |
 | `rfc9380_xmd.json5` | _Not applicable_ | Appendices K.1, K.2 and K.3 of RFC 9380 |
 
-RELIC and kamel78/efficient-rust-pairings are submodules of `third_party`, pinned at the commits the corpora come from.
+RELIC, kamel78/efficient-rust-pairings and the repository of RFC 9380 are submodules of `third_party`, pinned at the
+commits the corpora come from.
 
 ## Derivation
 
@@ -50,8 +51,9 @@ the crate compares every constant, written or computed at compile time, with the
 | Generator of G2 | Read from the derivation | Equal |
 
 RELIC sets the multiple of the point of abscissa `2 + v` as its generator of G2, so its program reads the generator of
-the derivation and checks that it lies in G2. No library shows the constants of the Frobenius maps or of the map to
-the curve. The pairings and the hashes of the corpora pin those.
+the derivation and checks that it lies in G2. No library shows the constants of the Frobenius maps, which the
+pairings of the corpora pin. The reference code of RFC 9380 finds the constants of the map to the curve by its own
+search, which `gen_sage.py` compares with the derivation.
 
 ## Generator programs
 
@@ -62,7 +64,9 @@ projective ones fail at the points of order 2 and 6. It compresses RELIC's point
 draft-irtf-cfrg-pairing-friendly-curves-16 specifies, since RELIC writes points in another format.
 
 `gen_sage.py` holds no curve of SageMath's own. It builds the curve and its twist over the tower of the crate from the
-derivation, and stops unless both generators have order `r` and the constant of the twist is `b / v`.
+derivation, and stops unless both generators have order `r` and the constant of the twist is `b / v`. It hashes by the
+reference code of RFC 9380, which it preparses as the `Makefile` of that code does, and stops unless that code finds the
+`Z` and the constants of the map of the derivation.
 
 The kamel78 program decodes nothing. The subgroup check of G1 of the library takes the points of order 2 for points of
 G1, and its square root loops at zero.
@@ -82,7 +86,8 @@ manually if attempting to run the script outside said environment
 * A Rust toolchain for an x86-64 host, which kamel78/efficient-rust-pairings requires
 * The `corpora` extra of `pyproject.toml`, which holds passagemath for `gen_sage.py`
 
-It fetches the `third_party/relic`, `third_party/efficient-rust-pairings` and `third_party/wycheproof` submodules at
+It fetches the `third_party/relic`, `third_party/efficient-rust-pairings`, `third_party/wycheproof` and
+`third_party/draft-irtf-cfrg-hash-to-curve` submodules at
 their pins when they are absent. Under `target/bells-corpus`, CMake builds RELIC and its program, and Cargo the kamel78
 program, with its own lockfile, which `just lock` refreshes. `gen_bls24_curve.py` then derives the curve, and the
 generator programs read the derivation. Nothing is written unless every program succeeds.

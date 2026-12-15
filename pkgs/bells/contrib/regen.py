@@ -42,7 +42,12 @@ ROOT = HERE.parents[2]
 # The submodules pinned at the programs and vectors the corpora come from.
 SUBMODULES = [
   ROOT / "third_party" / name
-  for name in ("relic", "efficient-rust-pairings", "wycheproof")
+  for name in (
+    "relic",
+    "efficient-rust-pairings",
+    "wycheproof",
+    "draft-irtf-cfrg-hash-to-curve",
+  )
 ]
 
 # Where the corpora are written by default.

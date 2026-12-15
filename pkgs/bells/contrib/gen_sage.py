@@ -11,7 +11,8 @@
 
 Reads the constants and the inputs that `gen_bls24_curve.py` derives, stops
 unless SageMath finds the curve they describe, and computes each section over
-the arithmetic of SageMath. `regen.py` writes the output to `corpus`.
+the arithmetic of SageMath. Hashing runs the reference code of RFC 9380 from
+`third_party`. `regen.py` writes the output to `corpus`.
 
 Usage:
 
@@ -20,13 +21,17 @@ Usage:
 
 from __future__ import annotations
 
+import hashlib
+import importlib
 import json
 import sys
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from gen_keygen import load
 from sage.all__sagemath_schemes import GF, ZZ, EllipticCurve, PolynomialRing
+from sage.repl.preparse import preparse_file
 
 if TYPE_CHECKING:
   from sage.schemes.elliptic_curves.ell_point import (
@@ -37,6 +42,25 @@ if TYPE_CHECKING:
 # The metadata bits of a compressed point, section 5 of
 # draft-irtf-cfrg-pairing-friendly-curves-16.
 C_BIT, I_BIT, S_BIT = 0x80, 0x40, 0x20
+
+# The reference code of RFC 9380, kept in the Sage language.
+POC = (
+  Path(__file__).resolve().parents[3]
+  / "third_party"
+  / "draft-irtf-cfrg-hash-to-curve"
+  / "poc"
+)
+
+# The modules of the reference code that hash_to_curve by SvdW imports.
+POC_MODULES = (
+  "common",
+  "curves",
+  "ell2_generic",
+  "generic_map",
+  "h2c_suite",
+  "svdw_generic",
+  "z_selection",
+)
 
 
 class SageError(Exception):
@@ -132,6 +156,76 @@ class Curve:
     return self.compress(digits, self.larger_fp4(y), 4 * self.size)
 
 
+class Hasher:
+  """hash_to_curve into G1 by the reference code of RFC 9380.
+
+  The reference code is preparsed into Python under *build*, as its own
+  `Makefile` does with `sage --preparse`, and picks Z by its own search.
+  """
+
+  def __init__(self, c: Curve, curve: dict, build: Path) -> None:
+    package = build / "sagelib"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    for name in POC_MODULES:
+      source = preparse_file((POC / f"{name}.sage").read_text())
+      header = "from sage.all__sagemath_schemes import *\n"
+      (package / f"{name}.py").write_text(header + source)
+    sys.path[:0] = [str(build), str(POC)]
+    suite = importlib.import_module("sagelib.h2c_suite")
+    self.suite, self.definition = suite.BasicH2CSuite, suite.BasicH2CSuiteDef
+    self.svdw = importlib.import_module("sagelib.svdw_generic").GenericSvdW
+    self.expander = importlib.import_module("hash_to_field").XMDExpander
+    self.c, self.curve, self.suites = c, curve, {}
+    m2c = self.suite_of(curve["sig_dst"]).m2c
+    require(m2c.Z == c.fp(curve["svdw_z"]), "the reference finds another Z")
+    constants = [int(m2c.c1), int(m2c.c2), int(m2c.c3), int(m2c.c4)]
+    derived = [int(x, 16) for x in curve["svdw_c"]]
+    require(constants == derived, "the reference finds other c1 to c4")
+
+  def suite_of(self, dst: str) -> object:
+    """Return the suite of the reference code under the tag *dst*."""
+    if dst not in self.suites:
+      name = self.curve["expand_hash"].replace("-", "").lower()
+      expander = self.expander(dst, getattr(hashlib, name), self.curve["level"])
+      definition = self.definition(
+        f"BLS24-{self.curve['bits']}",
+        self.c.fp,
+        0,
+        self.curve["b"],
+        expander,
+        getattr(hashlib, name),
+        self.curve["l"],
+        self.svdw,
+        self.curve["h_eff"],
+        self.curve["level"],
+        True,
+        expander.dst,
+      )
+      self.suites[dst] = self.suite(dst, definition)
+    return self.suites[dst]
+
+  def hash(self, msg: bytes, dst: str) -> Point:
+    """Return hash_to_curve of *msg* under the tag *dst*, in G1."""
+    point = self.c.g1_curve(self.suite_of(dst).hash(msg))
+    require((self.c.r * point).is_zero(), "a hash left G1")
+    return point
+
+
+def hashes(c: Curve, hasher: Hasher, rows: dict) -> dict:
+  """Return hash_to_curve of each message of *rows* under each tag."""
+  return {
+    msg: {
+      tag: {
+        **row,
+        "out": c.encode_g1(hasher.hash(bytes.fromhex(msg), row["dst"])),
+      }
+      for tag, row in tags.items()
+    }
+    for msg, tags in rows.items()
+  }
+
+
 def multiples(c: Curve, rows: dict, g2: bool) -> dict:
   """Return each scalar of *rows* times the generator of G1 or of G2."""
   generator, encode = (c.g2, c.encode_g2) if g2 else (c.g1, c.encode_g1)
@@ -145,12 +239,17 @@ def multiples(c: Curve, rows: dict, g2: bool) -> dict:
 
 def main() -> None:
   """Print the corpus."""
+  # Imports from `third_party` would leave bytecode in its checkouts.
+  sys.dont_write_bytecode = True
   curve, inputs = (load(Path(arg)) for arg in sys.argv[1:3])
   c = Curve(curve)
-  corpus = {
-    "mul_g1": multiples(c, inputs["mul"], g2=False),
-    "mul_g2": multiples(c, inputs["mul"], g2=True),
-  }
+  with tempfile.TemporaryDirectory() as build:
+    hasher = Hasher(c, curve, Path(build))
+    corpus = {
+      "hash": hashes(c, hasher, inputs["hash"]),
+      "mul_g1": multiples(c, inputs["mul"], g2=False),
+      "mul_g2": multiples(c, inputs["mul"], g2=True),
+    }
   sys.stdout.write(json.dumps(corpus, indent=2, sort_keys=True) + "\n")
 
 

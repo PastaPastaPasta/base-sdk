@@ -44,6 +44,7 @@ corpora:
   - pkgs/pkc/corpus/**
   - third_party/acvp-server
   - third_party/dash
+  - third_party/draft-irtf-cfrg-hash-to-curve
   - third_party/efficient-rust-pairings
   - third_party/elips
   - third_party/relic
