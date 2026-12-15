@@ -17,7 +17,6 @@ mod primitives "pkgs/primitives/mod.just"
 mod script "pkgs/script/mod.just"
 mod types "pkgs/types/mod.just"
 
-import "bazel/mod.just"
 import "pkgs/cargo.just"
 
 crates := "--workspace"

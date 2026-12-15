@@ -1,9 +1,3 @@
-# The output root is placed in `.cache` (see `bazel/shim.py`), and the repo contents cache cannot live in-tree.
-common --repo_contents_cache=
-
-# Keeps the convenience symlinks out of the repository root.
-build --symlink_prefix=.cache/bazel-
-
 # The pinned LLVM toolchain is the only C toolchain. Bazel would otherwise
 # also configure whatever compiler the host offers.
 common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1

@@ -284,14 +284,12 @@ def _run(
   argv: list[str],
   cwd: Path | None = None,
   timeout: int | None = TIMEOUT,
-  env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
   return subprocess.run(  # noqa: S603
     argv,
     capture_output=True,
     check=False,
     cwd=cwd,
-    env=env,
     text=True,
     timeout=timeout,
   )
@@ -321,15 +319,13 @@ def host_kind() -> Kind:
   return Kind(fmt, machine)
 
 
-def _bazel_build(report: Report, name: str, cache: Path, *args: str) -> bool:
+def _bazel_build(report: Report, name: str, root: Path, *args: str) -> bool:
   """Run `bazel build`, reporting a failure under `name`."""
   try:
     result = _run(
       ["bazel", "build", *args],
-      cwd=cache.parent,
+      cwd=root,
       timeout=BAZEL_TIMEOUT,
-      # Matches the bazelisk cache 'bazel/mod.just' exports.
-      env={**os.environ, "BAZELISK_HOME": str(cache / "bazelisk")},
     )
   except (OSError, subprocess.TimeoutExpired) as exc:
     report.add(name, "-", _unfinished(exc), ok=False)
@@ -352,14 +348,13 @@ def bazel(report: Report, root: Path) -> None:
     return
 
   # The probes only count if this build made them.
-  cache = root / ".cache"
   probes = {
-    lang: cache / "bazel-bin" / "contrib" / "probes" / f"hello_{lang}"
+    lang: root / "bazel-bin" / "contrib" / "probes" / f"hello_{lang}"
     for lang in ("c", "cpp")
   }
   for stale in probes.values():
     stale.unlink(missing_ok=True)
-  if not _bazel_build(report, "bazel host", cache, "//contrib/probes/..."):
+  if not _bazel_build(report, "bazel host", root, "//contrib/probes/..."):
     return
 
   want = host_kind()
@@ -368,7 +363,7 @@ def bazel(report: Report, root: Path) -> None:
   for lang, probe in probes.items():
     report.greets("bazel host", lang, probe, want)
 
-  cross(report, cache, probes)
+  cross(report, root, probes)
 
 
 def macos_pins(root: Path) -> tuple[str, str]:
@@ -389,9 +384,9 @@ def host_platform() -> str:
   return f"{'macos' if kind.fmt == 'Mach-O' else 'linux'}_{kind.arch}"
 
 
-def cross(report: Report, cache: Path, probes: dict[str, Path]) -> None:
+def cross(report: Report, root: Path, probes: dict[str, Path]) -> None:
   """Build every target for each other platform, holding the probes to it."""
-  pins = macos_pins(cache.parent)
+  pins = macos_pins(root)
   for platform_name, fmt, arch, suffix in PLATFORMS:
     if platform_name == host_platform():
       continue
@@ -403,7 +398,7 @@ def cross(report: Report, cache: Path, probes: dict[str, Path]) -> None:
     for probe in built.values():
       probe.unlink(missing_ok=True)
     if not _bazel_build(
-      report, name, cache, f"--platforms=//bazel:{platform_name}", "//..."
+      report, name, root, f"--platforms=//bazel:{platform_name}", "//..."
     ):
       continue
     for lang, probe in built.items():

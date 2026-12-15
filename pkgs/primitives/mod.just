@@ -1,6 +1,5 @@
 # Recipes for dash-primitives, run as `just primitives::<recipe>`
 
-import '../../bazel/mod.just'
 import '../cargo.just'
 
 crates := "-p dash-primitives"

@@ -119,6 +119,3 @@ jobs:
               just zbuild -c opt "--platforms=//bazel:${platform}"
             fi
           done
-
-      - name: Check the output root
-        run: test -d .cache/bazel/install

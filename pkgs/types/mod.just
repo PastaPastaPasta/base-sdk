@@ -1,6 +1,5 @@
 # Recipes for dash-types and its marker macro, run as `just types::<recipe>`
 
-import '../../bazel/mod.just'
 import '../cargo.just'
 
 crates := "-p dash-types -p dash-types-marker"

@@ -1,6 +1,5 @@
 # Recipes for dash-script, run as `just script::<recipe>`
 
-import '../../bazel/mod.just'
 import '../cargo.just'
 
 crates := "-p dash-script"

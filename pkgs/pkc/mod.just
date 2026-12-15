@@ -1,6 +1,5 @@
 # Recipes for dash-pkc, run as `just pkc::<recipe>`
 
-import '../../bazel/mod.just'
 import '../cargo.just'
 
 crates := "-p dash-pkc -p dash-pkc-ffi"

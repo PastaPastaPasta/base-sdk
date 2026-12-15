@@ -360,11 +360,10 @@ def _output(
   argv: list[str],
   repo_root: Path,
   *,
-  env: dict[str, str] | None = None,
   hint: str = "",
 ) -> str:
   """Return what *argv* prints, or relay its errors and raise naming *what*."""
-  result = run_captured(argv, repo_root, env=env)
+  result = run_captured(argv, repo_root)
   if result.returncode != 0:
     relay(result.stderr, repo_root, stream=sys.stderr)
     if hint:
@@ -387,16 +386,12 @@ def _bazel_crates(
     "bazel cquery",
     [
       bazel,
-      # Matches the output root 'bazel/shim.py' hands Bazel.
-      f"--output_user_root={repo_root / '.cache' / 'bazel'}",
       "cquery",
       f'kind("{RUST_KINDS}", deps(//...))',
       "--output=jsonproto",
       f"--platforms={platform}",
     ],
     repo_root,
-    # Matches the bazelisk cache 'bazel/mod.just' exports.
-    env={**os.environ, "BAZELISK_HOME": str(repo_root / ".cache" / "bazelisk")},
     hint="run 'just lock' if 'MODULE.bazel.lock' is out of date",
   )
 

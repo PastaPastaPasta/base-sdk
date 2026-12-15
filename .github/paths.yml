@@ -11,7 +11,6 @@ build:
 
 bazel:
   - .bazelignore
-  - .bazeliskrc
   - .bazelrc
   - .bazelversion
   - .github/actions/bazel_remote/**
