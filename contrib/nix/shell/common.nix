@@ -95,6 +95,7 @@ in
     corpora = import ../mods/corpora.nix { inherit pkgs; };
     cxx = cxx.compiler;
     inherit fhs;
+    interactive = import ../mods/interactive.nix { inherit pkgs lib; };
     nixpkgs = import ../mods/nixpkgs.nix { inherit pkgs llvm; };
     python = import ../mods/python.nix {
       inherit pkgs lib;
