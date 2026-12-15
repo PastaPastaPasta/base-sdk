@@ -25,6 +25,11 @@ outputs of `hash_to_field` of RFC 9380 into the scalars under the tag `BELLS_TES
 appendix J of RFC 9380 and the bytes `0` to `31`. The abscissas to decode are `0` to `4`, the roots of `x^3 + b`, and
 those of the generators and their doubles. The tables of keys, aggregates, thresholds and pairings name those values.
 
+A corpus keys each row by its input. Bytes are keyed by their hex. A number is keyed by its big-endian hex, or by an
+expression that names it, such as `r - 1`, and its row then carries the hex. Rows of two inputs nest one key in the
+next, and an abscissa to decode nests whether its ordinate is the larger. Signatures to aggregate have several inputs
+each, so their rows form a list. A comment above a key or an element describes it.
+
 The generator programs hold no value of their own. Each reads the two files of the derivation, stops unless the
 parameters its library holds are those of the derivation, computes, and writes its outputs beside the inputs. A test of
 the crate compares every constant, written or computed at compile time, with the derivation.
@@ -50,10 +55,10 @@ the curve. The pairings and the hashes of the corpora pin those.
 ## Generator programs
 
 The RELIC program checks its signatures, proofs, aggregates, recovered shares and pairings under RELIC's own pairing
-before it prints. It labels each abscissa to decode by RELIC's subgroup check, and stops unless `[r]P` agrees. `[r]P`
-is computed with RELIC's affine formulas, as its projective ones fail at the points of order 2 and 6. It compresses
-RELIC's points itself, as section 5 of draft-irtf-cfrg-pairing-friendly-curves-16 specifies, since RELIC writes points
-in another format.
+before it prints. It labels each abscissa to decode by RELIC's subgroup check, and stops unless `[r]P` agrees and its
+own encoding of the abscissa is that of the derivation. `[r]P` is computed with RELIC's affine formulas, as its
+projective ones fail at the points of order 2 and 6. It compresses RELIC's points itself, as section 5 of
+draft-irtf-cfrg-pairing-friendly-curves-16 specifies, since RELIC writes points in another format.
 
 The kamel78 program decodes nothing. The subgroup check of G1 of the library takes the points of order 2 for points of
 G1, and its square root loops at zero.
@@ -78,7 +83,7 @@ program, with its own lockfile, which `just lock` refreshes. `gen_bls24_curve.py
 generator programs read the derivation. Nothing is written unless every program succeeds.
 
 Each corpus opens with a line naming the program that computed it and the UTC time it ran. A corpus whose content is
-unchanged keeps that line.
+unchanged keeps that line. The comments above the rows of a generator program are those of its inputs.
 
 ```bash
 pkgs/bells/contrib/regen.py

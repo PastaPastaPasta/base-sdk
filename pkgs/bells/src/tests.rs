@@ -24,6 +24,7 @@ use dash_dev::{vec_from_hex, Corpus};
 use digest::Digest;
 use ff::{Field, PrimeField};
 use rand_core::Rng;
+use serde::de::DeserializeOwned;
 use serde::Deserialize;
 
 /// Declares the test `$name`, which runs `$assertion` once per curve.
@@ -235,10 +236,10 @@ fn assert_curve_constants<P: Bls24Params>() {
 per_curve!(curve_constants, assert_curve_constants);
 
 /// A multiple of the generators of a corpus, in affine coordinates. The
-/// point at infinity has none.
+/// point at infinity has none, and a scalar keyed by its hex no `k`.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
 struct Multiple {
-  k: String,
+  k: Option<String>,
   g1: Option<[String; 2]>,
   g2: Option<[[String; 4]; 2]>,
 }
@@ -262,6 +263,22 @@ impl Multiple {
   }
 }
 
+/// The rows of `section` of the corpus `name`, each under its name.
+pub(crate) fn rows<T: DeserializeOwned>(name: &str, section: &str) -> BTreeMap<String, T> {
+  Corpus::open(env!("CARGO_MANIFEST_DIR"), name).rows(section)
+}
+
+/// The rows of a section keyed twice, each with both of its keys.
+pub(crate) fn nested_rows<T: DeserializeOwned>(name: &str, section: &str) -> Vec<(String, String, T)> {
+  Corpus::open(env!("CARGO_MANIFEST_DIR"), name).nested_rows(section)
+}
+
+/// An input that a row carries, or else its key, which is then the input in
+/// hex.
+pub(crate) fn given<'a>(field: Option<&'a str>, key: &'a str) -> &'a str {
+  field.unwrap_or(key)
+}
+
 /// A scalar from big-endian hex.
 fn scalar<P: Bls24Params>(hex: &str) -> P::Fr {
   P::Fr::from_be_bytes_reduced(&vec_from_hex(hex))
@@ -270,9 +287,9 @@ fn scalar<P: Bls24Params>(hex: &str) -> P::Fr {
 /// Multiples of the generators against a corpus, as affine coordinates.
 pub(crate) fn assert_multiples<P: Bls24Params>(name: &str) {
   let (g1, g2) = (G1::<P>::base_point(), G2::<P>::base_point());
-  for v in Corpus::open(env!("CARGO_MANIFEST_DIR"), name).vectors::<Multiple>("mul") {
-    let k = scalar::<P>(&v.k);
-    assert_eq!((g1.times(&k), g2.times(&k)), v.points::<P>(), "{v:?}");
+  for (case, v) in rows::<Multiple>(name, "mul") {
+    let k = scalar::<P>(given(v.k.as_deref(), &case));
+    assert_eq!((g1.times(&k), g2.times(&k)), v.points::<P>(), "{case}");
   }
 }
 
@@ -281,23 +298,25 @@ pub(crate) fn assert_multiples<P: Bls24Params>(name: &str) {
 pub(crate) fn assert_pairings<P: Bls24Params>(name: &str) {
   #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
   struct Pairing {
-    a: String,
-    b: String,
+    a: Option<String>,
+    b: Option<String>,
     out: Vec<String>,
   }
 
   let (g1, g2) = (G1::<P>::base_point(), G2::<P>::base_point());
-  for v in Corpus::open(env!("CARGO_MANIFEST_DIR"), name).vectors::<Pairing>("pairing") {
-    let (a, b) = (scalar::<P>(&v.a), scalar::<P>(&v.b));
+  for (first, second, v) in nested_rows::<Pairing>(name, "pairing") {
+    let case = alloc::format!("{first}, {second}");
+    let a = scalar::<P>(given(v.a.as_deref(), &first));
+    let b = scalar::<P>(given(v.b.as_deref(), &second));
     let coefficients: Vec<Fp4<P>> = v
       .out
       .chunks(4)
       .map(|c| Fp4::from_coefficients([0, 1, 2, 3].map(|k| fp::<P>(&c[k]))))
       .collect();
     let expected = Fp24::from_coefficients([0, 1, 2, 3, 4, 5].map(|k| coefficients[k]));
-    assert_eq!(pairing(&g1.times(&a), &g2.times(&b)), expected, "{v:?}");
-    assert_eq!(pairing(&g1.times(&(a * b)), &g2), expected, "{v:?}");
-    assert_eq!(pairing(&g1, &g2.times(&(a * b))), expected, "{v:?}");
+    assert_eq!(pairing(&g1.times(&a), &g2.times(&b)), expected, "{case}");
+    assert_eq!(pairing(&g1.times(&(a * b)), &g2), expected, "{case}");
+    assert_eq!(pairing(&g1, &g2.times(&(a * b))), expected, "{case}");
   }
 }
 
@@ -306,20 +325,23 @@ pub(crate) fn assert_pairings<P: Bls24Params>(name: &str) {
 pub(crate) fn assert_traces<P: Bls24Params>(name: &str) {
   #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
   struct Trace {
-    a: String,
-    b: String,
+    a: Option<String>,
+    b: Option<String>,
     trace: String,
   }
 
   let (g1, g2) = (G1::<P>::base_point(), G2::<P>::base_point());
-  for v in Corpus::open(env!("CARGO_MANIFEST_DIR"), name).vectors::<Trace>("pairing") {
-    let mut e = pairing(&g1.times(&scalar::<P>(&v.a)), &g2.times(&scalar::<P>(&v.b)));
+  for (first, second, v) in nested_rows::<Trace>(name, "pairing") {
+    let case = alloc::format!("{first}, {second}");
+    let a = scalar::<P>(given(v.a.as_deref(), &first));
+    let b = scalar::<P>(given(v.b.as_deref(), &second));
+    let mut e = pairing(&g1.times(&a), &g2.times(&b));
     let mut trace = P::Fp::ZERO;
     for _ in 0..24 {
       trace = trace + e.c0.c0.c0.c0;
       e = e.frobenius();
     }
-    assert_eq!(trace, fp::<P>(&v.trace), "{v:?}");
+    assert_eq!(trace, fp::<P>(&v.trace), "{case}");
   }
 }
 
@@ -343,8 +365,9 @@ struct Encoding {
 /// Decoding of compressed points of small abscissa, of small order and of the
 /// groups, against the verdicts of `name`.
 pub(crate) fn assert_decodes<P: Bls24Params>(name: &str) {
-  fn check<C: CurveSpec>(vectors: Vec<Encoding>) {
-    for v in vectors {
+  fn check<C: CurveSpec>(vectors: Vec<(String, String, Encoding)>) {
+    for (x, larger, v) in vectors {
+      let case = alloc::format!("{x}, {larger}");
       let mut repr = C::Repr::default();
       repr.as_mut().copy_from_slice(&vec_from_hex(&v.input));
       let expected = match v.out {
@@ -352,10 +375,13 @@ pub(crate) fn assert_decodes<P: Bls24Params>(name: &str) {
         Found::NotOnCurve => Err(Error::NotOnCurve),
         Found::NotInSubgroup => Err(Error::NotInSubgroup),
       };
-      assert_eq!(Point::<C>::decode(&repr).map(|point| point.encode()), expected, "{v:?}");
+      assert_eq!(
+        Point::<C>::decode(&repr).map(|point| point.encode()),
+        expected,
+        "{case}"
+      );
     }
   }
-  let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), name);
-  check::<G1Curve<P>>(corpus.vectors("decode_g1"));
-  check::<G2Curve<P>>(corpus.vectors("decode_g2"));
+  check::<G1Curve<P>>(nested_rows(name, "decode_g1"));
+  check::<G2Curve<P>>(nested_rows(name, "decode_g2"));
 }

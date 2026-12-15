@@ -46,8 +46,27 @@ Point = tuple[Element, Element] | None
 # A member of the output, as its name, its comment and its value.
 Member = tuple[str, str, object]
 
-# The widest note of a member, which keeps its comment within 120 columns.
-WIDTH = 115
+# The widest line of a corpus, comments included.
+COLUMNS = 120
+
+
+class Key(str):
+  """A key of a corpus, written below a comment of one line."""
+
+  note: str
+
+  def __new__(cls, key: str, note: str) -> Key:
+    out = super().__new__(cls, key)
+    out.note = note
+    return out
+
+
+@dataclass(frozen=True)
+class Noted:
+  """A member of a list of a corpus, written below a comment of one line."""
+
+  note: str
+  value: object
 
 
 class DeriveError(Exception):
@@ -81,7 +100,7 @@ CHOICE = Choice(bits=509, seed="-2^51 - 2^28 + 2^11 - 2^0", level=192)
 # 1 of ePrint 2011/465.
 TABLE_1 = {7: (1, "D"), 16: (4, "M")}
 
-# Messages that keys sign, with where each comes from.
+# Messages that keys sign, each with the note above its bytes in hex.
 MESSAGES = [
   ("the empty message of appendix J of RFC 9380", b""),
   ("abc of appendix J of RFC 9380", b"abc"),
@@ -90,7 +109,7 @@ MESSAGES = [
 
 # The five messages of the vectors of appendix J of RFC 9380.
 HASH_MESSAGES = [
-  ("empty", b""),
+  ("the empty message", b""),
   ("abc", b"abc"),
   ("abcdef0123456789", b"abcdef0123456789"),
   ("q128_ and 128 of q", b"q128_" + b"q" * 128),
@@ -657,19 +676,30 @@ class Derived:
     out[0] |= 0xA0 if larger else 0x80
     return out.hex()
 
-  def decode_rows(self, curve: Curve, generator: Point, name: str) -> list:
-    """Return abscissas to decode, each with either sign."""
+  def decode_rows(self, curve: Curve, generator: Point, name: str) -> dict:
+    """Return abscissas to decode by what lies there, each with either sign.
+
+    Small abscissas are keyed by their expression and carry their
+    coefficients. Every other abscissa is keyed by its coefficients in hex.
+    """
     f = curve.field
     order = self.r * (self.h1 if f.degree == 1 else self.h2)
-    cases = [(f"x = {n}", f.lift(n)) for n in range(5)]
+    cases = [(str(n), f.lift(n)) for n in range(5)]
     if f.degree == 4:
-      cases += [(f"x = {n} (1 + u + v + u v)", (n,) * 4) for n in range(1, 5)]
+      cases += [(f"{n} (1 + u + v + u v)", (n,) * 4) for n in range(1, 5)]
     roots = curve.roots(order, self.beta)
-    cases += [("a root of x^3 + b", root) for root in roots]
+    ordinals = ("first", "second", "third")
+    cases += [
+      (Key("".join(self.fp_hex(root)), f"the {ordinal} root of x^3 + b"), root)
+      for ordinal, root in zip(ordinals, roots, strict=False)
+    ]
     double = curve.add(generator, generator)
-    cases += [("the generator", generator[0]), ("its double", double[0])]
-    rows = []
-    for note, x in cases:
+    cases += [
+      (Key("".join(self.fp_hex(generator[0])), "the generator"), generator[0]),
+      (Key("".join(self.fp_hex(double[0])), "its double"), double[0]),
+    ]
+    rows = {}
+    for key, x in cases:
       point = curve.lift_x(x, False)
       small = (n for n in range(2, 13) if curve.mul(n, point) is None)
       if point is None:
@@ -680,36 +710,60 @@ class Derived:
         found, verdict = f"a point of {name}", "valid"
       else:
         found, verdict = f"a point outside {name}", "not_in_subgroup"
-      rows += [
-        {
-          "comment": f"{note}, {found}, sign {side}",
+      named = isinstance(key, Key)
+      note = f"{key.note}, {found}" if named else found
+      given = {} if named else {"x": self.fp_hex(x)}
+      rows[Key(str(key), note)] = {
+        json.dumps(larger): {
           "in": self.encode(x, larger),
-          "x": self.fp_hex(x),
+          **given,
           "expect": verdict,
         }
-        for larger, side in ((False, "clear"), (True, "set"))
-      ]
+        for larger in (False, True)
+      }
     return rows
 
   def input_members(self) -> list[Member]:
-    """Return each table of inputs with its name and a one-line note."""
+    """Return each table of inputs with its name and a one-line note.
+
+    A scalar that an expression names is keyed by the expression and carries
+    its value. Every other scalar is keyed by its value, the only place it is
+    written.
+    """
     r = self.r
     edges = [
-      ("zero", 0),
-      ("one", 1),
-      ("two", 2),
-      ("three", 3),
+      ("0", 0),
+      ("1", 1),
+      ("2", 2),
+      ("3", 3),
       ("|x0|", abs(self.x0)),
       ("(r - 1) / 2", (r - 1) // 2),
       ("r - 1", r - 1),
     ]
-    keys = [(f"scalar {i}", self.scalar(i)) for i in range(4)]
+    keys = [self.scalar(i) for i in range(5)]
+
+    def scalar(name: str | None, k: int, field: str) -> tuple[str, dict]:
+      """Return the key of *k* and the fields that carry it."""
+      if name is not None:
+        return name, {field: self.fr_hex(k)}
+      return Key(self.fr_hex(k), f"scalar {keys.index(k)}"), {}
+
+    def nest(pairs: list[tuple]) -> dict:
+      """Return a table of pairs of scalars, by the first then the second."""
+      out: dict = {}
+      for name_a, a, name_b, b in pairs:
+        key_a, row_a = scalar(name_a, a, "a")
+        key_b, row_b = scalar(name_b, b, "b")
+        out.setdefault(key_a, {})[key_b] = {**row_a, **row_b}
+      return out
+
+    multiplied = [*edges, (None, keys[0]), (None, keys[1])]
     pairs = [
-      ("the generators", 1, 1),
-      ("small multiples", 2, 3),
-      ("r - 1 and one", r - 1, 1),
-      ("scalars 0 and 1", keys[0][1], keys[1][1]),
-      ("scalars 2 and 3", keys[2][1], keys[3][1]),
+      ("1", 1, "1", 1),
+      ("2", 2, "3", 3),
+      ("r - 1", r - 1, "1", 1),
+      (None, keys[0], None, keys[1]),
+      (None, keys[2], None, keys[3]),
     ]
     # The roots of x^3 + b are abscissas of points of order 2. A point decodes
     # exactly when r times it is the point at infinity.
@@ -718,18 +772,9 @@ class Derived:
         "mul",
         "Scalars that multiply the generators. They are 0 to 3, |x0|,"
         " (r - 1) / 2 and r - 1, then scalars 0 and 1.",
-        [
-          {"comment": note, "k": self.fr_hex(k)} for note, k in edges + keys[:2]
-        ],
+        dict(scalar(name, k, "k") for name, k in multiplied),
       ),
-      (
-        "pairing",
-        "Scalars a and b of e([a] g1, [b] g2).",
-        [
-          {"comment": note, "a": self.fr_hex(a), "b": self.fr_hex(b)}
-          for note, a, b in pairs
-        ],
-      ),
+      ("pairing", "Scalars a and b of e([a] g1, [b] g2).", nest(pairs)),
       (
         "decode_g1",
         "Encodings of abscissas of E, with the verdicts the derivation"
@@ -743,80 +788,124 @@ class Derived:
         self.decode_rows(self.e2, self.g2, "G2"),
       ),
     ]
-    signers = [("one", 1), ("r - 1", r - 1), *keys[:2]]
-    ids = [1, 2, 3, self.scalar(4), 7]
+    signers = [("1", 1), ("r - 1", r - 1), (None, keys[0]), (None, keys[1])]
+    ids = [1, 2, 3, keys[4], 7]
 
     def listed(pairs: list[tuple[int, int]]) -> list[dict[str, str]]:
       return [
-        {"sk": self.fr_hex(keys[k][1]), "msg": MESSAGES[m][1].hex()}
+        {"sk": self.fr_hex(keys[k]), "msg": MESSAGES[m][1].hex()}
         for k, m in pairs
       ]
 
-    # The keys that sign are the least, the greatest, and scalars 0 and 1.
-    # The aggregates sum the signatures of scalars 0 to 2. The first three
-    # list their signers, and the last three a pair that signed nothing.
-    #
-    # The thresholds take scalars 0 to 2 as coefficients. Their ids are 1 to
-    # 3, scalar 4 of full width and 7 past a gap. Each recovers from exactly
-    # enough shares and from more.
+    def signed(name: str | None, sk: int) -> tuple[str, dict]:
+      """Return the key of *sk* and its messages, each with the key."""
+      key, row = scalar(name, sk, "sk")
+      return key, {Key(msg.hex(), note): row for note, msg in MESSAGES}
+
+    thresholds: dict = {}
+    for threshold, count in THRESHOLDS:
+      thresholds.setdefault(str(threshold), {})[str(count)] = {
+        "msg": MESSAGES[1][1].hex(),
+        "coefficients": [self.fr_hex(k) for k in keys[:threshold]],
+        "ids": [self.fr_hex(i) for i in ids[:count]],
+      }
+
+    # The last three aggregates list a pair that signed nothing. Scalar 4 is
+    # an id of full width, and the id 7 follows a gap.
     return [
       *members,
       (
         "hash",
         "The messages of appendix J of RFC 9380, under both tags.",
-        [
-          {"comment": note, "dst": self.dst(kind), "msg": msg.hex()}
-          for kind in ("SIG", "POP")
+        {
+          Key(msg.hex(), note): {
+            kind.lower(): {"dst": self.dst(kind)} for kind in ("SIG", "POP")
+          }
           for note, msg in HASH_MESSAGES
-        ],
+        },
       ),
       (
         "sign",
         "Secret keys and the messages they sign.",
-        [
-          {"comment": f"{key}, {note}", "sk": self.fr_hex(sk), "msg": msg.hex()}
-          for key, sk in signers
-          for note, msg in MESSAGES
-        ],
+        dict(signed(name, sk) for name, sk in signers),
       ),
       (
         "aggregate",
         "Signers whose signatures add up, and the pairs listed against them.",
         [
-          {
-            "comment": note,
-            "signers": listed(signed),
-            "listed": listed(other or signed),
-          }
-          for note, signed, other in AGGREGATES
+          Noted(
+            note,
+            {"signers": listed(signing), "listed": listed(other or signing)},
+          )
+          for note, signing, other in AGGREGATES
         ],
       ),
       (
         "threshold",
         "Coefficients of a polynomial, the constant first, and the ids that"
-        " sign abc.",
-        [
-          {
-            "comment": f"{threshold} of {count} shares",
-            "msg": MESSAGES[1][1].hex(),
-            "coefficients": [self.fr_hex(k) for _, k in keys[:threshold]],
-            "ids": [self.fr_hex(i) for i in ids[:count]],
-          }
-          for threshold, count in THRESHOLDS
-        ],
+        " sign abc, by threshold and count.",
+        thresholds,
       ),
     ]
 
 
+def comment(note: str, pad: str) -> str:
+  """Return *note* as a comment line at *pad*, within `COLUMNS`."""
+  line = f"{pad}// {note}"
+  require(len(line) <= COLUMNS, f"the note {note!r} spans lines")
+  return line + "\n"
+
+
+def dump(value: object, pad: str = "") -> str:
+  """Return *value* as JSON, with the notes of `Key` and `Noted` above them.
+
+  Without notes, the layout is that of `json.dumps` with an indent of 2.
+  """
+  inner = pad + "  "
+  if isinstance(value, dict) and value:
+    items = [
+      (comment(k.note, inner) if isinstance(k, Key) else "")
+      + f"{inner}{json.dumps(str(k))}: {dump(v, inner)}"
+      for k, v in value.items()
+    ]
+    return "{\n" + ",\n".join(items) + f"\n{pad}}}"
+  if isinstance(value, list) and value:
+    items = [
+      comment(v.note, inner) + f"{inner}{dump(v.value, inner)}"
+      if isinstance(v, Noted)
+      else f"{inner}{dump(v, inner)}"
+      for v in value
+    ]
+    return "[\n" + ",\n".join(items) + f"\n{pad}]"
+  return json.dumps(value)
+
+
+def noted(out: object, given: object) -> object:
+  """Return *out* with the notes that *given* holds above what they share."""
+  if isinstance(out, dict) and isinstance(given, dict):
+    keys = {str(key): key for key in given}
+    return {keys.get(k, k): noted(v, given.get(k)) for k, v in out.items()}
+  if isinstance(out, list) and isinstance(given, list):
+    return [
+      Noted(g.note, v) if isinstance(g, Noted) else v
+      for v, g in zip(out, given, strict=True)
+    ]
+  return out
+
+
+def annotate(body: bytes | str, members: list[Member]) -> str:
+  """Return the JSON *body* with the notes of the inputs its rows answer."""
+  inputs = {name: rows for name, _, rows in members}
+  corpus = {
+    section: noted(rows, inputs["mul" if section[:4] == "mul_" else section])
+    for section, rows in json.loads(body).items()
+  }
+  return dump(corpus) + "\n"
+
+
 def render(members: list[Member]) -> str:
-  """Return JSON whose members each follow a note of one line."""
-  lines = ["{"]
-  for index, (key, note, value) in enumerate(members):
-    require(len(note) <= WIDTH, f"the note of {key} spans lines")
-    body = json.dumps(value, indent=2).replace("\n", "\n  ")
-    comma = "" if index + 1 == len(members) else ","
-    lines += [f"  // {note}", f'  "{key}": {body}{comma}']
-  return "\n".join([*lines, "}"]) + "\n"
+  """Return JSON5 whose members each follow a note of one line."""
+  return dump({Key(key, note): value for key, note, value in members}) + "\n"
 
 
 def main() -> None:

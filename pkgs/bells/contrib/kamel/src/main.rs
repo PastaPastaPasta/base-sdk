@@ -15,6 +15,8 @@ use pairings::{BLS24Curves, Pairings, PairingsEngine, BLS24};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use std::collections::BTreeMap;
+
 /// The constants of `gen_bls24_curve.py` that the library holds as well.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
 struct Curve {
@@ -30,32 +32,33 @@ struct Curve {
   g2: [Vec<String>; 2],
 }
 
+/// A scalar that an expression names. A scalar keyed by its own hex has no
+/// field.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
 struct Scalar {
-  comment: String,
-  k: String,
+  k: Option<String>,
 }
 
+/// Scalars that expressions name, each absent where its key is its hex.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
 struct Pair {
-  comment: String,
-  a: String,
-  b: String,
+  a: Option<String>,
+  b: Option<String>,
 }
 
 /// The inputs of `gen_bls24_curve.py` that the library has an answer to.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]
 struct Inputs {
-  mul: Vec<Scalar>,
-  pairing: Vec<Pair>,
+  mul: BTreeMap<String, Scalar>,
+  pairing: BTreeMap<String, BTreeMap<String, Pair>>,
 }
 
 /// `k` times the generators, as affine coordinates over the tower of
 /// kamel78. The point at infinity has none.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize)]
 struct Multiple {
-  comment: String,
-  k: String,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  k: Option<String>,
   g1: Option<Vec<String>>,
   g2: Option<[Vec<String>; 2]>,
 }
@@ -63,16 +66,17 @@ struct Multiple {
 /// The trace over the base field of `e([a] g1, [b] g2)`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize)]
 struct Pairing {
-  comment: String,
-  a: String,
-  b: String,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  a: Option<String>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  b: Option<String>,
   trace: String,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize)]
 struct Corpus {
-  mul: Vec<Multiple>,
-  pairing: Vec<Pairing>,
+  mul: BTreeMap<String, Multiple>,
+  pairing: BTreeMap<String, BTreeMap<String, Pairing>>,
 }
 
 /// Reads JSON whose comments fill lines of their own.
@@ -136,30 +140,37 @@ fn corpus<const R: usize, const N: usize, const C1: usize, const S: usize, const
   let mul = inputs
     .mul
     .iter()
-    .map(|input| {
-      let scalar = engine.fr.from_hex_str(&input.k);
+    .map(|(name, input)| {
+      let scalar = engine.fr.from_hex_str(input.k.as_ref().unwrap_or(name));
       // The plain multiplication, as the recoding of the faster one panics at
       // `r - 1` on BLS24-477.
       let (p1, p2) = (g1.multiply(&scalar), g2.multiply(&scalar));
-      Multiple {
-        comment: input.comment.clone(),
+      let multiple = Multiple {
         k: input.k.clone(),
         g1: (!p1.point.is_infinit()).then(|| affine1(&p1.to_affine())),
         g2: (!p2.point.is_infinit()).then(|| affine2(&p2.to_affine())),
-      }
+      };
+      (name.clone(), multiple)
     })
     .collect();
   let pairing = inputs
     .pairing
     .iter()
-    .map(|input| {
-      let (a, b) = (engine.fr.from_hex_str(&input.a), engine.fr.from_hex_str(&input.b));
-      Pairing {
-        comment: input.comment.clone(),
-        a: input.a.clone(),
-        b: input.b.clone(),
-        trace: trace(&engine.paire(&g1.multiply(&a), &g2.multiply(&b))),
-      }
+    .map(|(first, seconds)| {
+      let row = seconds
+        .iter()
+        .map(|(second, input)| {
+          let a = engine.fr.from_hex_str(input.a.as_ref().unwrap_or(first));
+          let b = engine.fr.from_hex_str(input.b.as_ref().unwrap_or(second));
+          let pairing = Pairing {
+            a: input.a.clone(),
+            b: input.b.clone(),
+            trace: trace(&engine.paire(&g1.multiply(&a), &g2.multiply(&b))),
+          };
+          (second.clone(), pairing)
+        })
+        .collect();
+      (first.clone(), row)
     })
     .collect();
   Corpus { mul, pairing }

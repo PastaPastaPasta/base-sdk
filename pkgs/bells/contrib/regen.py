@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from common import fetch_submodule, git_out, submodule_pin, write_atomic
+from gen_bls24_curve import Derived, annotate
 from gen_keygen import load
 
 HERE = Path(__file__).resolve().parent
@@ -165,11 +166,17 @@ def check_verdicts(name: str, body: bytes, inputs: Path) -> None:
   """Fail unless *body* decodes each abscissa as the derivation expects."""
   expected, answered = load(inputs), json.loads(body)
   for section in ("decode_g1", "decode_g2"):
-    rows = zip(answered.get(section, []), expected[section], strict=False)
-    for got, want in rows:
-      if got["out"] != want["expect"]:
-        found = f"{got['out']} at {want['comment']}"
-        raise RegenError(f"{name} finds {found}, not {want['expect']}")
+    if section not in answered:
+      continue
+    cases = {case: set(signs) for case, signs in expected[section].items()}
+    if {case: set(signs) for case, signs in answered[section].items()} != cases:
+      raise RegenError(f"{name} decodes other abscissas in {section}")
+    for case, signs in answered[section].items():
+      for sign, got in signs.items():
+        want = expected[section][case][sign]["expect"]
+        if got["out"] != want:
+          found = f"{got['out']} at {case}, {sign}"
+          raise RegenError(f"{name} finds {found}, not {want}")
 
 
 def write(path: Path, program: Path, body: bytes) -> None:
@@ -220,6 +227,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
   args = parse_args()
   check_pins()
+  inputs = Derived().input_members()
   programs = build(args.build.resolve(), args.jobs)
   derived = args.build.resolve() / "derived"
   output = derive(derived)
@@ -228,7 +236,7 @@ def main() -> None:
     name = f"bls24_509_{program}"
     body = run([programs[program], *read])
     check_verdicts(name, body, read[1])
-    output[name] = (source, body)
+    output[name] = (source, annotate(body, inputs).encode())
   keygen = HERE / "gen_keygen.py"
   constants = derived / "bls24_509_curve.json5"
   output["bls24_509_keygen"] = (
