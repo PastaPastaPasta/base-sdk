@@ -9,9 +9,9 @@
 
 """Write the BLS24-509 corpora from the derivation of bells under SageMath.
 
-Reads the constants and the inputs in `pkgs/bells/corpus`, and signs and deals
-shares over the curve and the hashing of `pkgs/bells/contrib/gen_sage.py`.
-Nothing is written unless every corpus is computed.
+Reads `pkgs/bells/corpus`, and signs, deals shares and aggregates over the
+curve, hashing and pairing of `pkgs/bells/contrib/gen_sage.py`. Nothing is
+written unless every corpus is computed.
 
 Usage:
 
@@ -34,7 +34,7 @@ from common import fetch_submodule, git_out, submodule_pin, write_atomic
 if TYPE_CHECKING:
   from types import ModuleType
 
-  from gen_sage import Curve, Hasher
+  from gen_sage import Curve, Hasher, Pairer
 
 HERE = Path(__file__).resolve().parent
 
@@ -44,8 +44,8 @@ ROOT = HERE.parents[2]
 # The programs and the derivation of bells.
 BELLS = ROOT / "pkgs" / "bells"
 
-# The submodule `gen_sage.py` hashes by.
-SUBMODULES = ("draft-irtf-cfrg-hash-to-curve",)
+# The submodules `gen_sage.py` hashes and pairs by.
+SUBMODULES = ("draft-irtf-cfrg-hash-to-curve", "snark-2-chains")
 
 # Where the corpora are written by default.
 CORPUS = HERE.parent / "corpus"
@@ -138,6 +138,39 @@ def thresholds(
   return out
 
 
+def aggregates(
+  c: Curve, hasher: Hasher, pairer: Pairer, curve: dict, rows: list
+) -> list:
+  """Return the sum of the signatures of *rows*, and the verdict on it.
+
+  The listed pairs verify exactly when the product of their pairings is the
+  pairing of the sum with the generator of G2.
+  """
+  out = []
+  for row in rows:
+    sig = c.g1_curve(0)
+    for signer in row["signers"]:
+      base = hasher.hash(bytes.fromhex(signer["msg"]), curve["sig_dst"])
+      sig += int(signer["sk"], 16) * base
+    pairs = [
+      (
+        hasher.hash(bytes.fromhex(listed["msg"]), curve["sig_dst"]),
+        int(listed["sk"], 16) * c.g2,
+      )
+      for listed in row["listed"]
+    ]
+    holds = pairer.product([*pairs, (-sig, c.g2)]) == 1
+    out.append(
+      {
+        "pks": [c.encode_g2(pk) for _, pk in pairs],
+        "msgs": [listed["msg"] for listed in row["listed"]],
+        "sig": c.encode_g1(sig),
+        "out": "valid" if holds else "invalid",
+      }
+    )
+  return out
+
+
 def render(s: ModuleType) -> dict[str, str]:
   """Return the text of each corpus under its name."""
   from gen_bls24_curve import Derived, annotate
@@ -150,7 +183,9 @@ def render(s: ModuleType) -> dict[str, str]:
   c = s.Curve(curve)
   with tempfile.TemporaryDirectory() as build:
     hasher = s.Hasher(c, curve, Path(build))
+    pairer = s.Pairer(c, curve)
     corpora = {
+      "aggregate": aggregates(c, hasher, pairer, curve, inputs["aggregate"]),
       "sign": signatures(s, c, hasher, curve, inputs["sign"]),
       "threshold": thresholds(s, c, hasher, curve, inputs["threshold"]),
     }

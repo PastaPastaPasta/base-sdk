@@ -21,6 +21,7 @@ published test suite, or SageMath over the derivation of bells.
 | `bls12_serialize.json5` | `gen_serialize.cpp` | ✅ | | | | | |
 | `bls12_sign.json5` | `gen_sign.cpp` | ✅ | | | | | |
 | `bls12_threshold.json5` | `gen_threshold.cpp` | ✅ | | | | | |
+| `bls24_aggregate.json5` | `regen_bls24.py` | | | | | ✅ | |
 | `bls24_sign.json5` | `regen_bls24.py` | | | | | ✅ | |
 | `bls24_threshold.json5` | `regen_bls24.py` | | | | | ✅ | |
 | `ecdh_secp256k1.json5` | _Not applicable_ | | | | | | ✅ |
@@ -61,9 +62,9 @@ they required transcription in order to be consumed here.
 encapsulates each vector again with ELIP-0222's reference implementation, then seals with the pure-Python HKDF-SHA256 and
 AES-256-GCM of [tlslite-ng](https://github.com/tlsfuzzer/tlslite-ng).
 
-`bls24_sign.json5` and `bls24_threshold.json5` sign and deal shares of the inputs of `pkgs/bells/corpus` under
-SageMath, over the curve of bells' `gen_sage.py` and the reference code of RFC 9380 that it hashes by. Their keys follow
-the rules of the corpora of bells.
+The BLS24 corpora sign, deal shares and aggregate the inputs of `pkgs/bells/corpus` under SageMath, over the curve of
+bells' `gen_sage.py`, the reference code of RFC 9380 that it hashes by and the Miller loop of snark-2-chains that it
+pairs by. `pkgs/bells/contrib/README.md` describes how they key their rows.
 
 The SLH-DSA corpora hold the SLH-DSA-SHA2-192s test groups of NIST's ACVP-Server, as the published files cover every
 parameter set are heavy to read and process. `regen_acvp.py` writes them from the commit pinned by the
@@ -111,8 +112,8 @@ pkgs/pkc/contrib/regen_hke.py
 ```
 
 `regen_bls24.py` requires Python 3.11.4 or later, Git, and the `corpora` extra of `pyproject.toml`. It fetches the
-pinned reference code of RFC 9380, and reads the constants and the inputs of bells. Nothing is written unless every
-corpus is computed.
+pinned reference code of RFC 9380 and snark-2-chains, and reads the constants and the inputs of bells. Nothing is
+written unless every corpus is computed.
 
 ```bash
 pkgs/pkc/contrib/regen_bls24.py
