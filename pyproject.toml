@@ -6,6 +6,7 @@ requires-python = ">=3.11"
 [project.optional-dependencies]
 corpora = [
   "kyber-py>=1.2.0",
+  "passagemath-schemes>=10.8.16",
   "tlslite-ng>=0.8.2",
 ]
 dev = ["dash-base-sdk[tools,lib]"]

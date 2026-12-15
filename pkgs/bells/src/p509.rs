@@ -184,15 +184,15 @@ mod tests {
     out: String,
   }
 
-  /// Multiples of the generators against RELIC.
+  /// Multiples of the generators against a generator program.
   #[rstest]
-  fn relic_multiples() {
-    for (case, v) in rows::<MultipleVector>("bls24_509_relic", "mul_g1") {
+  fn multiples(#[values("bls24_509_relic", "bls24_509_sage")] name: &str) {
+    for (case, v) in rows::<MultipleVector>(name, "mul_g1") {
       let k = Fr::from_be_bytes_reduced(&vec_from_hex(given(v.k.as_deref(), &case)));
       let point = G1::<Params>::generator() * k;
       assert_eq!(Signature(point).to_bytes(), Repr(arr_from_hex(&v.out)), "{case}");
     }
-    for (case, v) in rows::<MultipleVector>("bls24_509_relic", "mul_g2") {
+    for (case, v) in rows::<MultipleVector>(name, "mul_g2") {
       let k = Fr::from_be_bytes_reduced(&vec_from_hex(given(v.k.as_deref(), &case)));
       let point = G2::<Params>::generator() * k;
       assert_eq!(PublicKey(point).to_bytes(), Repr(arr_from_hex(&v.out)), "{case}");

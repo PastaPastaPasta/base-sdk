@@ -26,6 +26,17 @@ let
         (old.nativeBuildInputs or [ ]) ++ final.resolveBuildSystem { setuptools = [ ]; };
     });
 
+    # memory-allocator doesn't publish wheels for ARM64 Linux, and its sdist
+    # builds with 'setuptools' and 'cython' (see rjsmin).
+    memory-allocator = prev.memory-allocator.overrideAttrs (old: {
+      nativeBuildInputs =
+        (old.nativeBuildInputs or [ ])
+        ++ final.resolveBuildSystem {
+          setuptools = [ ];
+          cython = [ ];
+        };
+    });
+
     # `lief` links the C++ runtime, `autoPatchelfHook` has to find it for Linux.
     lief = prev.lief.overrideAttrs (old: {
       buildInputs =

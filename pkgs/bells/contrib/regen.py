@@ -51,10 +51,11 @@ CORPUS = HERE.parent / "corpus"
 # Where the programs are built by default.
 BUILD = ROOT / "target" / "bells-corpus"
 
-# The source of each program that links a library.
+# The source of each generator program.
 PROGRAMS = {
   "kamel": HERE / "kamel" / "src" / "main.rs",
   "relic": HERE / "relic" / "gen_relic.cpp",
+  "sage": HERE / "gen_sage.py",
 }
 
 
@@ -101,8 +102,8 @@ def check_pins() -> None:
     print(f"regen: {path} at {pin}", file=sys.stderr)
 
 
-def build(out: Path, jobs: int) -> dict[str, Path]:
-  """Build the programs under *out* and return them by name.
+def build(out: Path, jobs: int) -> dict[str, list[str | Path]]:
+  """Build the programs under *out* and return their commands by name.
 
   The output goes to a log there, named in the error when a build fails.
   """
@@ -110,6 +111,8 @@ def build(out: Path, jobs: int) -> dict[str, Path]:
   kamel = out / "kamel"
   manifest = HERE / "kamel" / "Cargo.toml"
   out.mkdir(parents=True, exist_ok=True)
+  # SageMath keeps its state under DOT_SAGE, which is ~/.sage when unset.
+  os.environ["DOT_SAGE"] = str(out / "sage")
   log = out / "build.log"
   with log.open("wb") as sink:
     for cmd in [
@@ -141,8 +144,9 @@ def build(out: Path, jobs: int) -> dict[str, Path]:
       except RegenError as err:
         raise RegenError(f"the build failed, see {log}") from err
   return {
-    "kamel": kamel / "release" / "bells-corpus-kamel",
-    "relic": relic / "gen_relic",
+    "kamel": [kamel / "release" / "bells-corpus-kamel"],
+    "relic": [relic / "gen_relic"],
+    "sage": [sys.executable, PROGRAMS["sage"]],
   }
 
 
@@ -234,7 +238,7 @@ def main() -> None:
   read = [derived / f"bls24_509_{kind}.json5" for kind in ("curve", "inputs")]
   for program, source in PROGRAMS.items():
     name = f"bls24_509_{program}"
-    body = run([programs[program], *read])
+    body = run([*programs[program], *read])
     check_verdicts(name, body, read[1])
     output[name] = (source, annotate(body, inputs).encode())
   keygen = HERE / "gen_keygen.py"

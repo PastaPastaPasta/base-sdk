@@ -9,6 +9,7 @@ crate's own derivation of the curve, which every generator program and the crate
 | `bls24_509_keygen.json5` | `gen_keygen.py` | KeyGen of draft-irtf-cfrg-bls-signature-07 over the Python standard library |
 | `bls24_509_kamel.json5` | `kamel` | kamel78/efficient-rust-pairings |
 | `bls24_509_relic.json5` | `relic` | RELIC |
+| `bls24_509_sage.json5` | `gen_sage.py` | SageMath, as passagemath publishes it |
 | `rfc9380_xmd.json5` | _Not applicable_ | Appendices K.1, K.2 and K.3 of RFC 9380 |
 
 RELIC and kamel78/efficient-rust-pairings are submodules of `third_party`, pinned at the commits the corpora come from.
@@ -60,6 +61,9 @@ own encoding of the abscissa is that of the derivation. `[r]P` is computed with 
 projective ones fail at the points of order 2 and 6. It compresses RELIC's points itself, as section 5 of
 draft-irtf-cfrg-pairing-friendly-curves-16 specifies, since RELIC writes points in another format.
 
+`gen_sage.py` holds no curve of SageMath's own. It builds the curve and its twist over the tower of the crate from the
+derivation, and stops unless both generators have order `r` and the constant of the twist is `b / v`.
+
 The kamel78 program decodes nothing. The subgroup check of G1 of the library takes the points of order 2 for points of
 G1, and its square root loops at zero.
 
@@ -76,6 +80,7 @@ manually if attempting to run the script outside said environment
 * C99 and C++20 compilers
 * nlohmann/json
 * A Rust toolchain for an x86-64 host, which kamel78/efficient-rust-pairings requires
+* The `corpora` extra of `pyproject.toml`, which holds passagemath for `gen_sage.py`
 
 It fetches the `third_party/relic`, `third_party/efficient-rust-pairings` and `third_party/wycheproof` submodules at
 their pins when they are absent. Under `target/bells-corpus`, CMake builds RELIC and its program, and Cargo the kamel78
