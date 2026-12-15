@@ -5,7 +5,7 @@
 *.actual
 
 # Generated source-line data
-lib/source_lines.qll
+source_lines.model.yml
 
 # Test files / folders
 test.ql
