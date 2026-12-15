@@ -226,6 +226,38 @@ def hashes(c: Curve, hasher: Hasher, rows: dict) -> dict:
   }
 
 
+def split(digits: str, degree: int) -> list[str]:
+  """Return the *degree* coefficients of *digits*, c0 first."""
+  width = len(digits) // degree
+  return [digits[i * width : (i + 1) * width] for i in range(degree)]
+
+
+def verdicts(c: Curve, rows: dict, g2: bool) -> dict:
+  """Return what decoding finds at each abscissa of *rows*.
+
+  An abscissa whose `x^3 + b` has no square root lies on no point, and a
+  point lies in the group exactly when `r` times it is the point at infinity.
+  """
+  curve = c.g2_curve if g2 else c.g1_curve
+  out = {}
+  for case, signs in rows.items():
+    out[case] = {}
+    for sign, row in signs.items():
+      digits = row.get("x") or split(case, 4 if g2 else 1)
+      abscissa = "".join(reversed(digits))
+      encoded = c.compress(abscissa, sign == "true", len(digits) * c.size)
+      require(encoded == row["in"], "an encoding holds another abscissa")
+      x = c.read_fp4(digits) if g2 else c.read_fp(digits[0])
+      if not (x**3 + curve.a6()).is_square():
+        found = "not_on_curve"
+      elif (c.r * curve.lift_x(x)).is_zero():
+        found = "valid"
+      else:
+        found = "not_in_subgroup"
+      out[case][sign] = {"in": row["in"], "out": found}
+  return out
+
+
 def multiples(c: Curve, rows: dict, g2: bool) -> dict:
   """Return each scalar of *rows* times the generator of G1 or of G2."""
   generator, encode = (c.g2, c.encode_g2) if g2 else (c.g1, c.encode_g1)
@@ -249,6 +281,8 @@ def main() -> None:
       "hash": hashes(c, hasher, inputs["hash"]),
       "mul_g1": multiples(c, inputs["mul"], g2=False),
       "mul_g2": multiples(c, inputs["mul"], g2=True),
+      "decode_g1": verdicts(c, inputs["decode_g1"], g2=False),
+      "decode_g2": verdicts(c, inputs["decode_g2"], g2=True),
     }
   sys.stdout.write(json.dumps(corpus, indent=2, sort_keys=True) + "\n")
 

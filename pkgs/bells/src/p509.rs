@@ -206,11 +206,11 @@ mod tests {
     assert_traces::<Params>("bls24_509_kamel");
   }
 
-  /// RELIC's verdicts on compressed points, near the curve's points of small
-  /// order, and off the curve.
+  /// A generator program's verdicts on compressed points, near the curve's
+  /// points of small order, and off the curve.
   #[rstest]
-  fn relic_decode() {
-    assert_decodes::<Params>("bls24_509_relic");
+  fn decode(#[values("bls24_509_relic", "bls24_509_sage")] name: &str) {
+    assert_decodes::<Params>(name);
   }
 
   #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq)]

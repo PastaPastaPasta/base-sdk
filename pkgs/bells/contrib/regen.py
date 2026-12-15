@@ -173,19 +173,21 @@ def derive(out: Path) -> dict[str, tuple[Path, bytes]]:
 
 def check_verdicts(name: str, body: bytes, inputs: Path) -> None:
   """Fail unless *body* decodes each abscissa as the derivation expects."""
+  # The kamel program decodes nothing.
+  if name == "bls24_509_kamel":
+    return
   expected, answered = load(inputs), json.loads(body)
   for section in ("decode_g1", "decode_g2"):
-    if section not in answered:
-      continue
     cases = {case: set(signs) for case, signs in expected[section].items()}
-    if {case: set(signs) for case, signs in answered[section].items()} != cases:
+    found = answered.get(section, {})
+    if {case: set(signs) for case, signs in found.items()} != cases:
       raise RegenError(f"{name} decodes other abscissas in {section}")
-    for case, signs in answered[section].items():
+    for case, signs in found.items():
       for sign, got in signs.items():
         want = expected[section][case][sign]["expect"]
         if got["out"] != want:
-          found = f"{got['out']} at {case}, {sign}"
-          raise RegenError(f"{name} finds {found}, not {want}")
+          verdict = f"{got['out']} at {case}, {sign}"
+          raise RegenError(f"{name} finds {verdict}, not {want}")
 
 
 def write(path: Path, program: Path, body: bytes) -> None:
