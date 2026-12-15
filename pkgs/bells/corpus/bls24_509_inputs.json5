@@ -1,8 +1,4 @@
-// pkgs/bells/contrib/gen_bls24_curve.py, 2026-12-11T07:17:47Z
-// The inputs of the generator programs of BLS24-509, which gen_bls24_curve.py derives. It is this crate's own
-// derivation, kept as an exception to the rule that corpora hold third-party values, so that the generator programs
-// and the crate read one curve. Scalar i is hash_to_field of RFC 9380, section 5.2, into the scalars. Its message is
-// the four big-endian bytes of i, its tag is BELLS_TEST_SCALAR_, and it expands by SHA-384 at k = 192.
+// pkgs/bells/contrib/gen_bls24_curve.py, 2026-12-15T13:01:31Z
 {
   // Scalars that multiply the generators. They are 0 to 3, |x0|, (r - 1) / 2 and r - 1, then scalars 0 and 1.
   "mul": [
@@ -71,9 +67,7 @@
       "b": "00791637f20d6b5ff7170c9987a5537a6844024e2109e4a2ed450902429f0878b064fa5d4d31b0a47b31cd1f73f51c6718134734"
     }
   ],
-  // Encodings of abscissas of E to decode. They are 0 to 4, the roots of x^3 + b where E has points of order 2, the
-  // generator and its double. Each says what the derivation finds there, and expects the point to decode exactly when r
-  // times it is the point at infinity.
+  // Encodings of abscissas of E, with the verdicts the derivation expects.
   "decode_g1": [
     {
       "comment": "x = 0, a point of order 3, sign clear",
@@ -236,8 +230,7 @@
       "expect": "valid"
     }
   ],
-  // Encodings of abscissas of E' to decode. They are 0 to 4, 1 to 4 times the element whose coefficients are all one,
-  // the roots of x^3 + b' where E' has points of order 2, the generator and its double.
+  // Encodings of abscissas of E', with the verdicts the derivation expects.
   "decode_g2": [
     {
       "comment": "x = 0, no point, sign clear",
@@ -482,7 +475,7 @@
       "expect": "valid"
     }
   ],
-  // The messages of the vectors of appendix J of RFC 9380, under the tags of signatures and of proofs of possession.
+  // The messages of appendix J of RFC 9380, under both tags.
   "hash": [
     {
       "comment": "empty",
@@ -535,7 +528,7 @@
       "msg": "613531325f6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161"
     }
   ],
-  // Secret keys and the messages they sign. The keys are the least, the greatest, and scalars 0 and 1.
+  // Secret keys and the messages they sign.
   "sign": [
     {
       "comment": "one, the empty message of appendix J of RFC 9380",
@@ -598,8 +591,7 @@
       "msg": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
     }
   ],
-  // Signers whose signatures add up, and the pairs of a key and a message listed against the sum. The keys are scalars 0
-  // to 2. The first three list their signers, and the last three list a pair that signed nothing.
+  // Signers whose signatures add up, and the pairs listed against them.
   "aggregate": [
     {
       "comment": "a shared message",
@@ -740,9 +732,7 @@
       ]
     }
   ],
-  // Coefficients of a secret polynomial, the constant first, and the ids of the shares that sign abc. The coefficients
-  // are scalars 0 to 2. The ids are 1 to 3, scalar 4 of full width, and 7 past a gap. Each degree is recovered from
-  // exactly enough shares and from more.
+  // Coefficients of a polynomial, the constant first, and the ids that sign abc.
   "threshold": [
     {
       "comment": "2 of 2 shares",

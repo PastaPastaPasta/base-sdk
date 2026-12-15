@@ -9,7 +9,7 @@
 
 """Derive BLS24-509 from its seed, and the inputs of the generator programs.
 
-`CHOICE` holds what is chosen for the curve, with the source of each choice.
+`CHOICE` holds what is chosen for the curve, and its comment cites each source.
 Every other constant follows by the rule its function cites, from the standard
 library alone. `regen.py` writes both outputs to `corpus`.
 
@@ -27,7 +27,6 @@ import json
 import math
 import re
 import sys
-import textwrap
 from dataclasses import dataclass
 from itertools import islice
 from typing import TYPE_CHECKING
@@ -47,8 +46,8 @@ Point = tuple[Element, Element] | None
 # A member of the output, as its name, its comment and its value.
 Member = tuple[str, str, object]
 
-# Width of a comment of the output.
-WIDTH = 116
+# The widest note of a member, which keeps its comment within 120 columns.
+WIDTH = 115
 
 
 class DeriveError(Exception):
@@ -63,31 +62,20 @@ def require(condition: bool, what: str) -> None:
 
 @dataclass(frozen=True)
 class Choice:
-  """What is chosen for the curve, and where each choice comes from."""
+  """What is chosen for the curve."""
 
   # The bits of `p`, which name the curve.
   bits: int
   # The seed `x0` of the family, as a sum of powers of two.
   seed: str
-  seed_source: str
   # The security level `k` of hash_to_field, in bits.
   level: int
-  level_source: str
-  # Where the generators, of the larger ordinate by sign_GF_p, come from.
-  larger_source: str
 
 
-CHOICE = Choice(
-  bits=509,
-  seed="-2^51 - 2^28 + 2^11 - 2^0",
-  seed_source="Table 4 of ePrint 2011/465 lists it, with weight 4.",
-  level=192,
-  level_source="Table 5 of ePrint 2024/1223 estimates 193 bits.",
-  larger_source=(
-    "BLS24_509_PARAMS of kamel78/efficient-rust-pairings bc646242 holds"
-    " these points."
-  ),
-)
+# Table 4 of ePrint 2011/465 lists the seed, with weight 4. Table 5 of ePrint
+# 2024/1223 estimates the level at 193 bits. BLS24_509_PARAMS of
+# kamel78/efficient-rust-pairings bc646242 holds the generators of the seed.
+CHOICE = Choice(bits=509, seed="-2^51 - 2^28 + 2^11 - 2^0", level=192)
 
 # `b` and the type of the twist by the seed modulo 72, for the rows of table
 # 1 of ePrint 2011/465.
@@ -593,51 +581,32 @@ class Derived:
     return int.from_bytes(uniform, "big") % self.r
 
   def curve_members(self) -> list[Member]:
-    """Return each constant with its name and the rule it follows."""
+    """Return each constant with its name and a one-line note."""
     c, p, r = self.choice, self.p, self.r
     twist = "b / v" if self.twist == "D" else "b v"
     return [
       ("bits", "The bits of p, which name the curve.", c.bits),
-      ("seed", f"The seed x0 = {c.seed}. {c.seed_source}", self.x0),
-      (
-        "p",
-        "The prime of the base field, equation 1 of ePrint 2011/465.",
-        self.fp_hex((p,))[0],
-      ),
-      (
-        "r",
-        "The prime order of G1 and G2, equation 1 of ePrint 2011/465.",
-        self.fr_hex(r),
-      ),
-      (
-        "b",
-        "b of E, y^2 = x^3 + b, table 1 of ePrint 2011/465.",
-        self.b,
-      ),
+      ("seed", f"The seed x0 = {c.seed}.", self.x0),
+      # p and r follow equation 1 of ePrint 2011/465, and b its table 1.
+      ("p", "The prime of the base field.", self.fp_hex((p,))[0]),
+      ("r", "The prime order of G1 and G2.", self.fr_hex(r)),
+      ("b", "b of E, y^2 = x^3 + b.", self.b),
       ("h1", "The cofactor of G1.", even_hex(self.h1)),
+      # The type of the twist follows proposition 4 of ePrint 2011/465.
       (
         "twist",
-        "The type of the twist E' that carries G2, proposition 4 of ePrint"
-        f" 2011/465. E' is y^2 = x^3 + {twist} over Fp4.",
+        f"The type of the twist E', y^2 = x^3 + {twist} over Fp4.",
         self.twist,
       ),
-      (
-        "twist_b",
-        "The constant of E' as c0 to c3 of (c0 + c1 u) + (c2 + c3 u) v,"
-        " which is how every element of Fp4 below is written.",
-        self.fp_hex(self.e2.b),
-      ),
+      # An element of Fp4 is c0 to c3 of (c0 + c1 u) + (c2 + c3 u) v.
+      ("twist_b", "The constant of E'.", self.fp_hex(self.e2.b)),
       ("h2", "The cofactor of G2.", even_hex(self.h2)),
-      (
-        "h_eff",
-        "h_eff of section 7 of RFC 9380, by the method of section 5 of"
-        " ePrint 2019/403.",
-        self.h_eff,
-      ),
+      # The effective cofactor of RFC 9380, section 7, is found by the method
+      # of ePrint 2019/403, section 5.
+      ("h_eff", "h_eff of hash_to_curve into G1.", self.h_eff),
       (
         "beta",
-        "The cube root of one for which (BETA x, y) is -x0^4 times (x, y)"
-        " on G1.",
+        "The cube root of one for which (BETA x, y) is -x0^4 (x, y) on G1.",
         self.fp_hex((self.beta,))[0],
       ),
       ("frobenius_v", "v^(p - 1), in Fp2.", self.fp_hex(self.frobenius_v)),
@@ -646,16 +615,16 @@ class Derived:
         "w^(p - 1) / v, in Fp2.",
         self.fp_hex(self.frobenius_w),
       ),
+      # The generators are h1 and h2 times the points of least abscissa, each
+      # with the ordinate that sign_GF_p^m of pairing-friendly-curves-16 marks.
       (
         "g1",
-        f"The generator of G1, h1 times the point of abscissa {self.g1_x}"
-        f" with the larger ordinate by sign_GF_p. {c.larger_source}",
+        f"The generator of G1, of abscissa {self.g1_x} before the cofactor.",
         self.fp_hex(self.g1[0] + self.g1[1]),
       ),
       (
         "g2",
-        f"The generator of G2, h2 times the point of abscissa {self.g2_x}"
-        " with the larger ordinate.",
+        f"The generator of G2, of abscissa {self.g2_x} before the cofactor.",
         [self.fp_hex(self.g2[0]), self.fp_hex(self.g2[1])],
       ),
       (
@@ -663,41 +632,19 @@ class Derived:
         "The least generator of the multiplicative group of the scalars.",
         self.scalar_generator,
       ),
-      (
-        "svdw_z",
-        "Z of the Shallue-van de Woestijne map, appendix H.1 of RFC 9380.",
-        self.svdw_z,
-      ),
-      (
-        "svdw_c",
-        "c1 to c4 of appendix F.1 of RFC 9380.",
-        self.fp_hex(self.svdw_c),
-      ),
+      # Z follows appendix H.1 of RFC 9380, and c1 to c4 appendix F.1.
+      ("svdw_z", "Z of the Shallue-van de Woestijne map.", self.svdw_z),
+      ("svdw_c", "c1 to c4 of the map.", self.fp_hex(self.svdw_c)),
       ("fp_bytes", "Bytes of a coordinate.", self.fp_bytes),
       ("fr_bytes", "Bytes of a scalar.", self.fr_bytes),
-      ("level", f"k of hash_to_field, in bits. {c.level_source}", c.level),
-      (
-        "expand_hash",
-        "The hash of expand_message_xmd, RFC 9380, section 5.3.1.",
-        self.expand_hash,
-      ),
-      ("l", "L of hash_to_field, RFC 9380, section 5.", self.l),
-      (
-        "key_hash",
-        "H of KeyGen, bls-signature-07, section 2.2.",
-        self.key_hash,
-      ),
-      (
-        "keygen_l",
-        "L of KeyGen, bls-signature-07, section 2.3.",
-        self.keygen_l,
-      ),
-      (
-        "sig_dst",
-        "The tag of signatures, by bls-signature-07, section 4.1, over the"
-        " suite of RFC 9380, section 8.10.",
-        self.dst("SIG"),
-      ),
+      ("level", "k of hash_to_field, in bits.", c.level),
+      ("expand_hash", "The hash of expand_message_xmd.", self.expand_hash),
+      ("l", "L of hash_to_field.", self.l),
+      ("key_hash", "H of KeyGen.", self.key_hash),
+      ("keygen_l", "L of KeyGen.", self.keygen_l),
+      # Section 4.1 of bls-signature-07 forms the tags over the suite of RFC
+      # 9380, section 8.10.
+      ("sig_dst", "The tag of signatures.", self.dst("SIG")),
       ("pop_dst", "The tag of proofs of possession.", self.dst("POP")),
     ]
 
@@ -745,7 +692,7 @@ class Derived:
     return rows
 
   def input_members(self) -> list[Member]:
-    """Return each table of inputs with its name and its rationale."""
+    """Return each table of inputs with its name and a one-line note."""
     r = self.r
     edges = [
       ("zero", 0),
@@ -764,6 +711,8 @@ class Derived:
       ("scalars 0 and 1", keys[0][1], keys[1][1]),
       ("scalars 2 and 3", keys[2][1], keys[3][1]),
     ]
+    # The roots of x^3 + b are abscissas of points of order 2. A point decodes
+    # exactly when r times it is the point at infinity.
     members: list[Member] = [
       (
         "mul",
@@ -783,19 +732,14 @@ class Derived:
       ),
       (
         "decode_g1",
-        "Encodings of abscissas of E to decode. They are 0 to 4, the roots"
-        " of x^3 + b where E has points of order 2, the generator and its"
-        " double. Each says what the derivation finds there, and expects"
-        " the point to decode exactly when r times it is the point at"
-        " infinity.",
+        "Encodings of abscissas of E, with the verdicts the derivation"
+        " expects.",
         self.decode_rows(self.e1, self.g1, "G1"),
       ),
       (
         "decode_g2",
-        "Encodings of abscissas of E' to decode. They are 0 to 4, 1 to 4"
-        " times the element whose coefficients are all one, the roots of"
-        " x^3 + b' where E' has points of order 2, the generator and its"
-        " double.",
+        "Encodings of abscissas of E', with the verdicts the derivation"
+        " expects.",
         self.decode_rows(self.e2, self.g2, "G2"),
       ),
     ]
@@ -808,12 +752,18 @@ class Derived:
         for k, m in pairs
       ]
 
+    # The keys that sign are the least, the greatest, and scalars 0 and 1.
+    # The aggregates sum the signatures of scalars 0 to 2. The first three
+    # list their signers, and the last three a pair that signed nothing.
+    #
+    # The thresholds take scalars 0 to 2 as coefficients. Their ids are 1 to
+    # 3, scalar 4 of full width and 7 past a gap. Each recovers from exactly
+    # enough shares and from more.
     return [
       *members,
       (
         "hash",
-        "The messages of the vectors of appendix J of RFC 9380, under the"
-        " tags of signatures and of proofs of possession.",
+        "The messages of appendix J of RFC 9380, under both tags.",
         [
           {"comment": note, "dst": self.dst(kind), "msg": msg.hex()}
           for kind in ("SIG", "POP")
@@ -822,8 +772,7 @@ class Derived:
       ),
       (
         "sign",
-        "Secret keys and the messages they sign. The keys are the least,"
-        " the greatest, and scalars 0 and 1.",
+        "Secret keys and the messages they sign.",
         [
           {"comment": f"{key}, {note}", "sk": self.fr_hex(sk), "msg": msg.hex()}
           for key, sk in signers
@@ -832,10 +781,7 @@ class Derived:
       ),
       (
         "aggregate",
-        "Signers whose signatures add up, and the pairs of a key and a"
-        " message listed against the sum. The keys are scalars 0 to 2. The"
-        " first three list their signers, and the last three list a pair"
-        " that signed nothing.",
+        "Signers whose signatures add up, and the pairs listed against them.",
         [
           {
             "comment": note,
@@ -847,11 +793,8 @@ class Derived:
       ),
       (
         "threshold",
-        "Coefficients of a secret polynomial, the constant first, and the"
-        " ids of the shares that sign abc. The coefficients are scalars 0"
-        " to 2. The ids are 1 to 3, scalar 4 of full width, and 7 past a"
-        " gap. Each degree is recovered from exactly enough shares and from"
-        " more.",
+        "Coefficients of a polynomial, the constant first, and the ids that"
+        " sign abc.",
         [
           {
             "comment": f"{threshold} of {count} shares",
@@ -865,20 +808,14 @@ class Derived:
     ]
 
 
-def render(header: str, members: list[Member]) -> str:
-  """Return JSON whose members each follow a comment."""
-
-  def comment(text: str, indent: str) -> list[str]:
-    wrapped = textwrap.wrap(
-      text, WIDTH, break_long_words=False, break_on_hyphens=False
-    )
-    return [f"{indent}// {line}" for line in wrapped]
-
-  lines = [*comment(header, ""), "{"]
+def render(members: list[Member]) -> str:
+  """Return JSON whose members each follow a note of one line."""
+  lines = ["{"]
   for index, (key, note, value) in enumerate(members):
+    require(len(note) <= WIDTH, f"the note of {key} spans lines")
     body = json.dumps(value, indent=2).replace("\n", "\n  ")
     comma = "" if index + 1 == len(members) else ","
-    lines += [*comment(note, "  "), f'  "{key}": {body}{comma}']
+    lines += [f"  // {note}", f'  "{key}": {body}{comma}']
   return "\n".join([*lines, "}"]) + "\n"
 
 
@@ -889,27 +826,13 @@ def main() -> None:
   parser.add_argument("output", choices=["curve", "inputs"])
   args = parser.parse_args()
   derived = Derived()
-  exception = (
-    " It is this crate's own derivation, kept as an exception to the rule"
-    " that corpora hold third-party values, so that the generator programs"
-    " and the crate read one curve."
-  )
+  # Both outputs are this crate's own derivation, kept as an exception to the
+  # rule that corpora hold third-party values, so that the generator programs
+  # and the crate read one curve.
   if args.output == "curve":
-    header = (
-      f"The constants of BLS24-{CHOICE.bits}, which gen_bls24_curve.py"
-      f" derives from the seed.{exception} A number in quotes is big-endian"
-      " hex."
-    )
-    text = render(header, derived.curve_members())
+    text = render(derived.curve_members())
   else:
-    header = (
-      f"The inputs of the generator programs of BLS24-{CHOICE.bits}, which"
-      f" gen_bls24_curve.py derives.{exception} Scalar i is hash_to_field"
-      " of RFC 9380, section 5.2, into the scalars. Its message is the four"
-      " big-endian bytes of i, its tag is BELLS_TEST_SCALAR_, and it"
-      f" expands by {derived.expand_hash} at k = {derived.choice.level}."
-    )
-    text = render(header, derived.input_members())
+    text = render(derived.input_members())
   sys.stdout.buffer.write(text.encode("latin-1"))
 
 
