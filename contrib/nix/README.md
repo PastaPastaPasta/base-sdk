@@ -42,7 +42,7 @@ nix develop ./contrib/nix#devenv
 * `lite` builds for the host and WebAssembly, which covers most checks and the documentation
 * `devenv` adds interactive tools, and is the shell of `just env`
 * `runner` adds Bazel, CodeQL and cross-compilation, and serves continuous integration
-* `full` adds the C++ libraries of the programs that write the test corpora
+* `full` adds the C++ libraries and Python packages that write the test corpora
 * `mntenv` adds interactive tools, and is the shell of `just menv`
 
 `just lint` needs Bazel and CodeQL. In Nix, run it from `just menv`.

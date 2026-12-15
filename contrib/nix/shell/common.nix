@@ -19,6 +19,16 @@ let
 
   fhs = import ../mods/fhs.nix { inherit pkgs lib; };
 
+  pythonWith =
+    extras:
+    import ../mods/python.nix {
+      inherit pkgs lib extras;
+      inherit (inputs) uv2nix pyproject-nix pyproject-build-systems;
+      workspaceRoot = root;
+      # Must match `project.requires-python` in pyproject.toml, effective floor.
+      python = pkgs.python311;
+    };
+
   rsComponents = (lib.importTOML (root + "/rust-toolchain.toml")).toolchain.components;
 
   hostTriple = pkgs.stdenv.hostPlatform.rust.rustcTarget;
@@ -100,13 +110,11 @@ in
     inherit fhs;
     interactive = import ../mods/interactive.nix { inherit pkgs lib; };
     nixpkgs = import ../mods/nixpkgs.nix { inherit pkgs llvm; };
-    python = import ../mods/python.nix {
-      inherit pkgs lib;
-      inherit (inputs) uv2nix pyproject-nix pyproject-build-systems;
-      workspaceRoot = root;
-      # Must match `project.requires-python` in pyproject.toml, effective floor.
-      python = pkgs.python311;
-    };
+    python = pythonWith [ "lib" ];
+    pythonCorpora = pythonWith [
+      "corpora"
+      "lib"
+    ];
     rust = rustWith commonTargets;
     rustCross = rustWith (commonTargets ++ crossTargets ++ foreignTargets);
     wasm = cxx.forWasm commonTargets;

@@ -8,6 +8,7 @@
   pyproject-build-systems,
   workspaceRoot,
   python,
+  extras,
 }:
 
 let
@@ -79,8 +80,10 @@ let
   );
 
   # '.dev' is a union of '.lib' and '.tools', '.tools' is sourced from nixpkgs.
-  # Sourcing '.lib' satisfies '.dev', completing the dependency list.
-  venv = pythonSet.mkVirtualEnv "dash-base-sdk-lib" { dash-base-sdk = [ "lib" ]; };
+  # Sourcing '.lib' satisfies '.dev', and a shell may name further extras.
+  venv = pythonSet.mkVirtualEnv "dash-base-sdk-${lib.concatStringsSep "-" extras}" {
+    dash-base-sdk = extras;
+  };
 in
 {
   packages = [

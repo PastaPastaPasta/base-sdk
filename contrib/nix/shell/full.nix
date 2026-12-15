@@ -1,5 +1,14 @@
 # Development shell that also writes the test corpora
 
-{ mods, runner, ... }:
+{
+  mods,
+  runner,
+  without,
+  ...
+}:
 
-runner ++ [ mods.corpora ]
+without [ "python" ] runner
+++ [
+  mods.corpora
+  mods.pythonCorpora
+]
