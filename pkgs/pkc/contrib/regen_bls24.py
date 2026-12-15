@@ -9,9 +9,9 @@
 
 """Write the BLS24-509 corpora from the derivation of bells under SageMath.
 
-Reads the constants and the inputs in `pkgs/bells/corpus`, and signs over the
-curve and the hashing of `pkgs/bells/contrib/gen_sage.py`. Nothing is written
-unless every corpus is computed.
+Reads the constants and the inputs in `pkgs/bells/corpus`, and signs and deals
+shares over the curve and the hashing of `pkgs/bells/contrib/gen_sage.py`.
+Nothing is written unless every corpus is computed.
 
 Usage:
 
@@ -98,6 +98,46 @@ def signatures(
   return out
 
 
+def thresholds(
+  s: ModuleType, c: Curve, hasher: Hasher, curve: dict, rows: dict
+) -> dict:
+  """Return the shares of each polynomial of *rows* and what they recover.
+
+  A share is the polynomial at its id over the scalars, and recovery sums the
+  signature shares times their Lagrange coefficients at zero.
+  """
+  fr = s.GF(c.r)
+  out: dict = {}
+  for threshold, counts in rows.items():
+    for count, row in counts.items():
+      base = hasher.hash(bytes.fromhex(row["msg"]), curve["sig_dst"])
+      coefficients = [fr(int(k, 16)) for k in row["coefficients"]]
+      ids = [fr(int(i, 16)) for i in row["ids"]]
+      shares = [sum(k * i**n for n, k in enumerate(coefficients)) for i in ids]
+      sigs = [int(share) * base for share in shares]
+      sig = int(coefficients[0]) * base
+      recovered = c.g1_curve(0)
+      for i, (x, share) in enumerate(zip(ids, sigs, strict=True)):
+        weight = fr(1)
+        for y in ids[:i] + ids[i + 1 :]:
+          weight *= y / (y - x)
+        recovered += int(weight) * share
+      s.require(recovered == sig, "the shares do not recover the signature")
+      out.setdefault(threshold, {})[count] = {
+        "msg": row["msg"],
+        "ids": row["ids"],
+        "master_sks": row["coefficients"],
+        "master_pks": [c.encode_g2(int(k) * c.g2) for k in coefficients],
+        "sk_shares": [
+          f"{int(share):0{2 * curve['fr_bytes']}x}" for share in shares
+        ],
+        "pk_shares": [c.encode_g2(int(share) * c.g2) for share in shares],
+        "sig_shares": [c.encode_g1(sig_share) for sig_share in sigs],
+        "sig": c.encode_g1(sig),
+      }
+  return out
+
+
 def render(s: ModuleType) -> dict[str, str]:
   """Return the text of each corpus under its name."""
   from gen_bls24_curve import Derived, annotate
@@ -112,6 +152,7 @@ def render(s: ModuleType) -> dict[str, str]:
     hasher = s.Hasher(c, curve, Path(build))
     corpora = {
       "sign": signatures(s, c, hasher, curve, inputs["sign"]),
+      "threshold": thresholds(s, c, hasher, curve, inputs["threshold"]),
     }
   return {
     f"bls24_{name}": annotate(json.dumps({name: body}, sort_keys=True), members)

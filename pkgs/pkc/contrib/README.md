@@ -22,6 +22,7 @@ published test suite, or SageMath over the derivation of bells.
 | `bls12_sign.json5` | `gen_sign.cpp` | ✅ | | | | | |
 | `bls12_threshold.json5` | `gen_threshold.cpp` | ✅ | | | | | |
 | `bls24_sign.json5` | `regen_bls24.py` | | | | | ✅ | |
+| `bls24_threshold.json5` | `regen_bls24.py` | | | | | ✅ | |
 | `ecdh_secp256k1.json5` | _Not applicable_ | | | | | | ✅ |
 | `ecdsa_envelope.json5` | _Not applicable_ | | ✅ | | | | |
 | `hke_elip0222.json5` | _Not applicable_ | | | ✅ | | | |
@@ -60,8 +61,9 @@ they required transcription in order to be consumed here.
 encapsulates each vector again with ELIP-0222's reference implementation, then seals with the pure-Python HKDF-SHA256 and
 AES-256-GCM of [tlslite-ng](https://github.com/tlsfuzzer/tlslite-ng).
 
-`bls24_sign.json5` signs the inputs of `pkgs/bells/corpus` under SageMath, over the curve of bells' `gen_sage.py` and
-the reference code of RFC 9380 that it hashes by. Its keys follow the rules of the corpora of bells.
+`bls24_sign.json5` and `bls24_threshold.json5` sign and deal shares of the inputs of `pkgs/bells/corpus` under
+SageMath, over the curve of bells' `gen_sage.py` and the reference code of RFC 9380 that it hashes by. Their keys follow
+the rules of the corpora of bells.
 
 The SLH-DSA corpora hold the SLH-DSA-SHA2-192s test groups of NIST's ACVP-Server, as the published files cover every
 parameter set are heavy to read and process. `regen_acvp.py` writes them from the commit pinned by the
