@@ -5,36 +5,37 @@
 > be enabled to ensure expected behaviour, see [guidance](https://gitforwindows.org/symbolic-links.html) for more
 > information.
 
-The corpora in `pkgs/pkc/corpus` hold values a third party produced, either a reference implementation release or a
-published test suite.
+The corpora in `pkgs/pkc/corpus` hold values a third party produced, either a reference implementation release, a
+published test suite, or SageMath over the derivation of bells.
 
-| Corpus | Generator | Dash Core | dashj | ELIP-0222 | NIST | Wycheproof |
-| --- | --- | --- | --- | --- | --- | --- |
-| `aes_cbc_pkcs5.json5` | _Not applicable_ | | | | | ✅ |
-| `bls12_aggregate.json5` | `gen_aggregate.cpp` | ✅ | | | | |
-| `bls12_envelope.json5` | `gen_envelope.cpp` | ✅ | | | | |
-| `bls12_hash.json5` | `gen_hash.cpp` | ✅ | | | | |
-| `bls12_keygen.json5` | `gen_keygen.cpp` | ✅ | | | | |
-| `bls12_llmq_100.json5` | `gen_llmq_100.cpp` | ✅ | | | | |
-| `bls12_read.json5` | `gen_read.cpp` | ✅ | | | | |
-| `bls12_secure_aggregate.json5` | `gen_secure_aggregate.cpp` | ✅ | | | | |
-| `bls12_serialize.json5` | `gen_serialize.cpp` | ✅ | | | | |
-| `bls12_sign.json5` | `gen_sign.cpp` | ✅ | | | | |
-| `bls12_threshold.json5` | `gen_threshold.cpp` | ✅ | | | | |
-| `ecdh_secp256k1.json5` | _Not applicable_ | | | | | ✅ |
-| `ecdsa_envelope.json5` | _Not applicable_ | | ✅ | | | |
-| `hke_elip0222.json5` | _Not applicable_ | | | ✅ | | |
-| `hke_envelope.json5` | `regen_hke.py` | | | ✅ | | |
-| `mldsa_65_sign_seed.json5` | _Not applicable_ | | | | | ✅ |
-| `mldsa_65_verify.json5` | _Not applicable_ | | | | | ✅ |
-| `mlkem_768.json5` | _Not applicable_ | | | | | ✅ |
-| `mlkem_768_encaps.json5` | _Not applicable_ | | | | | ✅ |
-| `mlkem_768_keygen_seed.json5` | _Not applicable_ | | | | | ✅ |
-| `slhdsa_sha2_192s_keygen.json5` | `regen_acvp.py` | | | | ✅ | |
-| `slhdsa_sha2_192s_sign.json5` | `regen_acvp.py` | | | | ✅ | |
-| `slhdsa_sha2_192s_verify.json5` | `regen_acvp.py` | | | | ✅ | |
+| Corpus | Generator | Dash Core | dashj | ELIP-0222 | NIST | SageMath | Wycheproof |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `aes_cbc_pkcs5.json5` | _Not applicable_ | | | | | | ✅ |
+| `bls12_aggregate.json5` | `gen_aggregate.cpp` | ✅ | | | | | |
+| `bls12_envelope.json5` | `gen_envelope.cpp` | ✅ | | | | | |
+| `bls12_hash.json5` | `gen_hash.cpp` | ✅ | | | | | |
+| `bls12_keygen.json5` | `gen_keygen.cpp` | ✅ | | | | | |
+| `bls12_llmq_100.json5` | `gen_llmq_100.cpp` | ✅ | | | | | |
+| `bls12_read.json5` | `gen_read.cpp` | ✅ | | | | | |
+| `bls12_secure_aggregate.json5` | `gen_secure_aggregate.cpp` | ✅ | | | | | |
+| `bls12_serialize.json5` | `gen_serialize.cpp` | ✅ | | | | | |
+| `bls12_sign.json5` | `gen_sign.cpp` | ✅ | | | | | |
+| `bls12_threshold.json5` | `gen_threshold.cpp` | ✅ | | | | | |
+| `bls24_sign.json5` | `regen_bls24.py` | | | | | ✅ | |
+| `ecdh_secp256k1.json5` | _Not applicable_ | | | | | | ✅ |
+| `ecdsa_envelope.json5` | _Not applicable_ | | ✅ | | | | |
+| `hke_elip0222.json5` | _Not applicable_ | | | ✅ | | | |
+| `hke_envelope.json5` | `regen_hke.py` | | | ✅ | | | |
+| `mldsa_65_sign_seed.json5` | _Not applicable_ | | | | | | ✅ |
+| `mldsa_65_verify.json5` | _Not applicable_ | | | | | | ✅ |
+| `mlkem_768.json5` | _Not applicable_ | | | | | | ✅ |
+| `mlkem_768_encaps.json5` | _Not applicable_ | | | | | | ✅ |
+| `mlkem_768_keygen_seed.json5` | _Not applicable_ | | | | | | ✅ |
+| `slhdsa_sha2_192s_keygen.json5` | `regen_acvp.py` | | | | ✅ | | |
+| `slhdsa_sha2_192s_sign.json5` | `regen_acvp.py` | | | | ✅ | | |
+| `slhdsa_sha2_192s_verify.json5` | `regen_acvp.py` | | | | ✅ | | |
 
-The programs here write the BLS corpora from libraries used by the release implementation. Each program prints its
+The programs here write the BLS12 corpora from libraries used by the release implementation. Each program prints its
 corpus on stdout.
 
 `bls12_llmq_100.json5`'s `member_pks` and `member_sig` values are fixed inputs derived from a LLMQ session conducted on
@@ -58,6 +59,9 @@ they required transcription in order to be consumed here.
 `hke_envelope.json5` seals a plaintext under the `K` of each valid vector in `hke_elip0222.json5`. `regen_hke.py`
 encapsulates each vector again with ELIP-0222's reference implementation, then seals with the pure-Python HKDF-SHA256 and
 AES-256-GCM of [tlslite-ng](https://github.com/tlsfuzzer/tlslite-ng).
+
+`bls24_sign.json5` signs the inputs of `pkgs/bells/corpus` under SageMath, over the curve of bells' `gen_sage.py` and
+the reference code of RFC 9380 that it hashes by. Its keys follow the rules of the corpora of bells.
 
 The SLH-DSA corpora hold the SLH-DSA-SHA2-192s test groups of NIST's ACVP-Server, as the published files cover every
 parameter set are heavy to read and process. `regen_acvp.py` writes them from the commit pinned by the
@@ -102,6 +106,14 @@ the pinned ELIP revision. Nothing is written unless every vector's capsule and `
 
 ```bash
 pkgs/pkc/contrib/regen_hke.py
+```
+
+`regen_bls24.py` requires Python 3.11.4 or later, Git, and the `corpora` extra of `pyproject.toml`. It fetches the
+pinned reference code of RFC 9380, and reads the constants and the inputs of bells. Nothing is written unless every
+corpus is computed.
+
+```bash
+pkgs/pkc/contrib/regen_bls24.py
 ```
 
 To write the corpora from another release, check the submodule out, then fetch and check out the release's tag and stage

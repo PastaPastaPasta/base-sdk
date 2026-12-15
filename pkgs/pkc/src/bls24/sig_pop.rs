@@ -33,9 +33,12 @@ impl Bls24PublicKey {
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;
-  use crate::tests::bls24::SEEDS;
+  use crate::prelude::*;
+  use crate::tests::bls24::{nested_rows, SEEDS};
 
+  use dash_dev::{arr_from_hex, vec_from_hex};
   use rstest::rstest;
+  use serde::Deserialize;
 
   #[rstest]
   fn possession_proofs_bind_their_key() {
@@ -44,5 +47,31 @@ mod tests {
     let proof = sk.prove_possession();
     assert_eq!(sk.public_key().verify_possession(&proof), Ok(()));
     assert_eq!(other.verify_possession(&proof), Err(BlsError::VerifyFailed));
+  }
+
+  #[derive(Deserialize)]
+  struct SignVector {
+    sk: Option<String>,
+    pk: String,
+    sig: String,
+    pop: String,
+  }
+
+  /// SkToPk, Sign and PopProve against SageMath, and their verification. A
+  /// row without `sk` is keyed by its secret key in hex.
+  #[rstest]
+  fn signing_matches_vectors() {
+    for (key, msg, v) in nested_rows::<SignVector>("sign") {
+      let sk = Bls24SecretKey::from_bytes(&arr_from_hex(v.sk.as_deref().unwrap_or(&key))).unwrap();
+      let pk = Bls24PublicKey::from_bytes(&arr_from_hex(&v.pk)).unwrap();
+      let sig = Bls24Signature::from_bytes(&arr_from_hex(&v.sig)).unwrap();
+      let pop = Bls24Signature::from_bytes(&arr_from_hex(&v.pop)).unwrap();
+      let signed = vec_from_hex(&msg);
+      assert_eq!(sk.public_key(), pk, "{key}, {msg}");
+      assert_eq!(sk.sign_message(&signed), sig, "{key}, {msg}");
+      assert_eq!(sk.prove_possession(), pop, "{key}, {msg}");
+      assert_eq!(pk.verify_message(&signed, &sig), Ok(()));
+      assert_eq!(pk.verify_possession(&pop), Ok(()));
+    }
   }
 }
