@@ -33,6 +33,35 @@ extensions:
       - ["dash-types-marker",  ""]
       - ["dash-types",         "enforced"]
 
+  # Type names that read as secret, each of which needs a `secretTypes` row
+  - addsTo:
+      pack: base-sdk/codeql-rust
+      extensible: secretNamePatterns
+    data:
+      - [".*(Secret|Private|Seed|Password|Mnemonic|SkBytes|DkBytes|DecapKey).*"]
+      # `Shared` names a shared secret at the end of a name, and qualifies the word it precedes anywhere else
+      - ["(?!.*Shared.).*Share.*"]
+      # Scalar of a curve
+      - ["Fr"]
+
+  # Types whose names read as secret, though what they hold is public
+  - addsTo:
+      pack: base-sdk/codeql-rust
+      extensible: publicTypes
+    data:
+      # Identifies a participant to every member of the quorum
+      - ["dash_pkc::bls::share_id::BlsShareId"]
+      # Shares of a public key and of a signature are published
+      - ["dash_pkc::bls12::share_ops::Bls12PkShare"]
+      - ["dash_pkc::bls12::share_ops::Bls12SigShare"]
+      - ["dash_pkc::bls24::share_ops::Bls24PkShare"]
+      - ["dash_pkc::bls24::share_ops::Bls24SigShare"]
+      # Public script and signature
+      - ["dash_primitives::provider::proupsharetx::ProUpShareTx"]
+      # Public scripts, key ids and amounts
+      - ["dash_primitives::provider::share::CollateralShare"]
+      - ["dash_primitives::provider::share::PayoutShare"]
+
   # Re-exports of a foreign crate each crate is allowed to make
   - addsTo:
       pack: base-sdk/codeql-rust

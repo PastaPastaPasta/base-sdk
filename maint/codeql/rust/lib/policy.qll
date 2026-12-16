@@ -21,6 +21,30 @@ predicate isNotEncodable(TypeItem t) {
   not implementsTrait(t, "Hashable")
 }
 
+/**
+ * Holds if a type whose name matches the regular expression `pattern` reads as
+ * one that holds secret material. Rows live in `policy.model.yml`.
+ */
+extensible private predicate secretNamePatterns(string pattern);
+
+/**
+ * Holds if the type at `path` is public despite a name that matches
+ * `secretNamePatterns`. Rows live in `policy.model.yml`.
+ */
+extensible private predicate publicTypes(string path);
+
+/** A type path a `publicTypes` row names. */
+class PublicTypePath extends ModelPath {
+  PublicTypePath() { publicTypes(this) }
+}
+
+/** Holds if the name of `t` reads as secret and no row declares it public. */
+predicate isNamedSecret(TypeItem t) {
+  exists(string pattern | secretNamePatterns(pattern) and nameOf(t).regexpMatch(pattern)) and
+  not t = itemOf(any(PublicTypePath p)) and
+  not isSerdeInternalType(t)
+}
+
 /** Holds if `t` is an iterator type (name ends with Iterator or Iter). */
 predicate isIteratorType(TypeItem t) {
   nameOf(t).matches("%Iterator") or
