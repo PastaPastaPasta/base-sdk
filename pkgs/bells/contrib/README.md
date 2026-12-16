@@ -62,8 +62,8 @@ G1, and its square root loops at zero.
 
 ## Regenerating
 
-`regen.py` requires the following dependencies, they are provided in the development shell but must be obtained manually
-if attempting to run the script outside said environment
+`regen.py` requires the following dependencies, they are provided in the `full` development shell but must be obtained
+manually if attempting to run the script outside said environment
 
 * Python 3.11.4 or later
 * Git

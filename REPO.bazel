@@ -1,0 +1,10 @@
+"""Directories that hold no packages of the workspace."""
+
+ignore_directories([
+    "**/.cache",
+    ".venv",
+    "docs/.site",
+    "public",
+    "target",
+    "third_party",
+])

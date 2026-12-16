@@ -1,7 +1,5 @@
 # Recipes for the dash-pow C bindings, run as `just pow::ffi::c::<recipe>`
 
-import '../../../../bazel/mod.just'
-
 # Build static and shared libraries with Bazel
 zbuild *args:
     bazel build {{ args }} //pkgs/pow/ffi/...

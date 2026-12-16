@@ -4,16 +4,18 @@ version = "0.0.0"
 requires-python = ">=3.11"
 
 [project.optional-dependencies]
+corpora = [
+  "kyber-py>=1.2.0",
+  "tlslite-ng>=0.8.2",
+]
 dev = ["dash-base-sdk[tools,lib]"]
 lib = [
-  "kyber-py>=1.2.0",
   "lief>=1.0",
   "Markdown>=3.7",
   "pygments-styles>=0.3.0",
   "pymarkdownlnt>=0.9.37",
   "pytest>=8",
   "rjsmin>=1.2",
-  "tlslite-ng>=0.8.2",
 ]
 tools = [
   "check-jsonschema>=0.38",

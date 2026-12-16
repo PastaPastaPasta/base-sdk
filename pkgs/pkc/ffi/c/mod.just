@@ -1,7 +1,5 @@
 # Recipes for the dash-pkc C bindings, run as `just pkc::ffi::c::<recipe>`
 
-import '../../../../bazel/mod.just'
-
 # Build static and shared libraries with Bazel
 zbuild *args:
     bazel build {{ args }} //pkgs/pkc/ffi/...

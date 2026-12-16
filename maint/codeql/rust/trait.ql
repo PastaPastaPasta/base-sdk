@@ -12,7 +12,7 @@
  * @tags correctness maintainability
  */
 
-import lib.fmt
+import dashpay.rust.common.fmt
 import lib.policy
 import lib.traits
 import rust

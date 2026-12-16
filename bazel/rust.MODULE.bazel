@@ -18,7 +18,4 @@ rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
 
 # An empty `versions` stops rules_rust registering a toolchain for its own
 # default release.
-rust.toolchain(
-    extra_target_triples = [],
-    versions = [],
-)
+rust.toolchain(versions = [])

@@ -17,7 +17,6 @@ mod primitives "pkgs/primitives/mod.just"
 mod script "pkgs/script/mod.just"
 mod types "pkgs/types/mod.just"
 
-import "bazel/mod.just"
 import "pkgs/cargo.just"
 
 crates := "--workspace"
@@ -60,8 +59,11 @@ mutants *args:
 mutants *args:
     cargo mutants {{ args }}
 
-sh:
-    nix develop ./contrib/nix#dev
+env:
+    nix develop ./contrib/nix#devenv
+
+menv:
+    nix develop ./contrib/nix#mntenv
 
 preview:
     {{ python }} docs/build_docs.py preview

@@ -31,4 +31,10 @@ dependencies:
     version: 2.0.41
   codeql/util:
     version: 2.0.44
+  dashpay/codeql-rust-common:
+    version: 20261215.0.0
+  dashpay/codeql-rust-subtle:
+    version: 20261215.0.0
+  dashpay/codeql-rust-zeroize:
+    version: 20261215.0.0
 compiled: false

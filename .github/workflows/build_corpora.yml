@@ -59,7 +59,7 @@ jobs:
 
     defaults:
       run:
-        shell: nix develop ./contrib/nix#ci --command bash -eo pipefail {0}
+        shell: nix develop ./contrib/nix#full --command bash -eo pipefail {0}
 
     steps:
       - name: Checkout
@@ -103,16 +103,12 @@ jobs:
           key-id: ${{ vars.CACHE_GHA_KEY_ID }}
           auth: ${{ steps.cache_write.outputs.allowed == 'true' && secrets.CACHE_GHA_AUTH || '' }}
 
-      - name: Write the corpora
+      - name: Write corpora
         run: |
           pkgs/pkc/contrib/regen.py
           pkgs/bells/contrib/regen.py
-
-      - name: Write the ACVP corpora
-        run: pkgs/pkc/contrib/regen_acvp.py
-
-      - name: Write the HKE envelope corpus
-        run: pkgs/pkc/contrib/regen_hke.py
+          pkgs/pkc/contrib/regen_acvp.py
+          pkgs/pkc/contrib/regen_hke.py
 
       - name: Show the build logs
         if: failure()

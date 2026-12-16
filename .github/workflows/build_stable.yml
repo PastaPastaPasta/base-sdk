@@ -24,7 +24,7 @@ jobs:
 
     defaults:
       run:
-        shell: nix develop ./contrib/nix#ci --command bash -eo pipefail {0}
+        shell: nix develop ./contrib/nix#runner --command bash -eo pipefail {0}
 
     steps:
       - name: Checkout
@@ -76,7 +76,7 @@ jobs:
           NIKS3_SERVER_URL: ${{ vars.CACHE_NIX_URL }}
           NIKS3_TOKEN_SCRIPT: ${{ steps.niks3.outputs.auth-token-script }}
         run: |
-          nix develop ./contrib/nix#ci --profile "${RUNNER_TEMP}/devshell" --command true
+          nix develop ./contrib/nix#runner --profile "${RUNNER_TEMP}/devshell" --command true
           "${NIKS3}" push --server-url "${NIKS3_SERVER_URL}" --auth-token-script "${NIKS3_TOKEN_SCRIPT}" \
             "$(readlink -f "${RUNNER_TEMP}/devshell")"
 

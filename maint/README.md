@@ -41,3 +41,11 @@ dependencies are pinned.
 # After modifying pyproject.toml
 uv lock
 ```
+
+The lint suite installs the CodeQL packs each `codeql-pack.lock.yml` pins, and fails if one no longer satisfies its
+`qlpack.yml`. After modifying a `qlpack.yml`, refresh the lockfile beside it.
+
+```bash
+# After modifying maint/codeql/rust/qlpack.yml
+codeql pack install maint/codeql/rust
+```

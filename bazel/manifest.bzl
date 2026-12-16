@@ -4,8 +4,6 @@ A library's pkg-config definition and Windows version resource restate the
 name, description and version its crate's `Cargo.toml` holds.
 """
 
-load(":chars.bzl", "ASCII_PKGCONFIGSAFE", "ASCII_QUOTESAFE")
-
 _COPYRIGHT = "Copyright (c) 2026-present, The Dash Core developers"
 
 _PRODUCT = "Dash Base SDK"
@@ -27,9 +25,10 @@ def _package_field(text, key, manifest):
 def _check_description(description, manifest):
     """Fail on a character a resource script or pkg-config would alter."""
     for c in description.elems():
-        if c not in ASCII_QUOTESAFE:
+        # Printable ASCII runs from the space to the tilde.
+        if c < " " or c > "~" or c in "\"\\":
             fail("{}: `description` holds {}, which a resource script cannot quote".format(manifest, repr(c)))
-        if c not in ASCII_PKGCONFIGSAFE:
+        if c in "#$":
             fail("{}: `description` holds {}, which pkg-config expands".format(manifest, repr(c)))
 
 def _crate_manifests_impl(rctx):
@@ -84,16 +83,14 @@ def abi(version):
         return major + "." + minor
     return major + "." + minor + "." + patch
 
-def _resource_numbers(version):
-    """Return `version` as the four numbers a Windows resource takes."""
-    return ",".join((release(version) + ["0", "0", "0"])[:4])
-
 def resource_script(lib, manifest):
     """Return the lines of the Windows version resource of `lib`.
 
     `manifest` is the entry of the wrapped crate in `CRATES`.
     """
-    numbers = _resource_numbers(manifest["version"])
+
+    # A Windows resource takes the version as four numbers.
+    numbers = ",".join((release(manifest["version"]) + ["0", "0", "0"])[:4])
     values = [
         ("FileDescription", manifest["description"]),
         ("FileVersion", manifest["version"]),

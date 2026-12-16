@@ -202,6 +202,17 @@ let
         "CARGO_TARGET_${cargoKey t}_LINKER" = "${cc}/bin/${t}-cc";
       };
     };
+
+  hostDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+
+  # `rustc` asks `xcrun` for the SDK and picks its own deployment target, so
+  # both are set shell-wide rather than per target. A native macOS build has to
+  # resolve against the same pinned SDK as a cross target.
+  darwinSdk = {
+    MACOS_SDK_VERSION = xcodeSdk.sdkVersion;
+    MACOSX_DEPLOYMENT_TARGET = xcodeSdk.minVersion;
+    SDKROOT = xcodeSdk.sysroot;
+  };
 in
 {
   # Adding clang to packages would not displace the cc-wrapper the default
@@ -212,6 +223,8 @@ in
       llvm.bintools
       pkgs.doxygen
     ];
+    # A native macOS build resolves against the pinned SDK in every shell.
+    env = lib.optionalAttrs hostDarwin darwinSdk;
   };
 
   # attrNames does not force the values, so listing targets is cheap even
@@ -223,14 +236,10 @@ in
     let
       wired = map wire targets;
 
-      # `rustc` asks `xcrun` for the SDK and picks its own deployment target, so
-      # both are set shell-wide rather than per target. A native macOS build
-      # has to resolve against the same pinned SDK as a cross target.
-      darwin = lib.optionalAttrs (lib.any (t: (defFor t).kind == "darwin") targets) {
-        MACOS_SDK_VERSION = xcodeSdk.sdkVersion;
-        MACOSX_DEPLOYMENT_TARGET = xcodeSdk.minVersion;
-        SDKROOT = xcodeSdk.sysroot;
-      };
+      # A macOS host takes the SDK from `compiler` already.
+      darwin = lib.optionalAttrs (
+        !hostDarwin && lib.any (t: (defFor t).kind == "darwin") targets
+      ) darwinSdk;
     in
     {
       packages = lib.concatMap (w: w.packages) wired;

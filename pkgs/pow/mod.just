@@ -1,6 +1,5 @@
 # Recipes for dash-pow, run as `just pow::<recipe>`
 
-import '../../bazel/mod.just'
 import '../cargo.just'
 
 crates := "-p dash-pow -p dash-pow-ffi"

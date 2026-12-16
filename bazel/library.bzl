@@ -50,13 +50,6 @@ def _check_package(crate, subpackage):
     if native.package_name() != expected:
         fail("the bindings to `{}` belong in `//{}`".format(crate, expected))
 
-def _rust_targets(crate):
-    """Return the names of the static and shared libraries of `crate`.
-
-    The graph check pairs a static library `<name>` with `<name>-shared`.
-    """
-    return struct(static = crate + "-ffi", shared = crate + "-ffi-shared")
-
 def _shared_names(crate):
     """Return per system the file names of the shared library of `crate`.
 
@@ -93,7 +86,6 @@ def dash_ffi_rust(crate, crate_features, portable = False, deps = []):
     manifest = _manifest(crate)
     version = manifest["version"]
     names = _shared_names(crate)
-    targets = _rust_targets(crate)
     common = {
         "crate_features": crate_features,
         "crate_name": lib,
@@ -105,7 +97,7 @@ def dash_ffi_rust(crate, crate_features, portable = False, deps = []):
         "visibility": ["//{}/ffi/c:__pkg__".format(_package(crate))],
     }
 
-    dash_rust_static_library(name = targets.static, **common)
+    dash_rust_static_library(name = crate + "-ffi", **common)
 
     write_file(
         name = "rc",
@@ -131,8 +123,9 @@ def dash_ffi_rust(crate, crate_features, portable = False, deps = []):
         tool = "//bazel:llvm_windres",
     )
 
+    # The graph check pairs a static library `<name>` with `<name>-shared`.
     dash_rust_shared_library(
-        name = targets.shared,
+        name = crate + "-ffi-shared",
         compile_data = select({
             "@platforms//os:windows": [":resource"],
             "//conditions:default": [],
@@ -166,10 +159,8 @@ def dash_ffi_c(crate, hdrs):
     """
     _check_package(crate, "c")
     lib = _lib(crate)
-    rust = "//{}/ffi/rust".format(_package(crate))
-    targets = _rust_targets(crate)
-    static = "{}:{}".format(rust, targets.static)
-    shared = "{}:{}".format(rust, targets.shared)
+    static = "//{}/ffi/rust:{}-ffi".format(_package(crate), crate)
+    shared = static + "-shared"
     names = _shared_names(crate)
 
     # C callers link the crate statically through this target.

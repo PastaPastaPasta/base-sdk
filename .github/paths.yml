@@ -10,8 +10,6 @@ build:
   - uv.lock
 
 bazel:
-  - .bazelignore
-  - .bazeliskrc
   - .bazelrc
   - .bazelversion
   - .github/actions/bazel_remote/**
@@ -24,6 +22,7 @@ bazel:
   - MODULE.bazel
   - MODULE.bazel.lock
   - pkgs/**
+  - REPO.bazel
 
 corpora:
   - .github/actions/cache_write/**

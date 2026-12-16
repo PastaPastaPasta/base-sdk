@@ -35,14 +35,23 @@ runs:
           echo "build --remote_upload_local_results=false" >> .bazelrc.user
         fi
 
+    - name: Place Bazel downloads
+      shell: bash
+      run: |
+        temp="${RUNNER_TEMP//\\//}"
+        echo "BAZELISK_HOME=${temp}/bazelisk" >> "${GITHUB_ENV}"
+        echo "common --repository_cache=${temp}/bazel-repos" >> .bazelrc.user
+        # The contents cache defaults to a folder of the repository cache, which GitHub's cache would then save as well.
+        echo "common --repo_contents_cache=" >> .bazelrc.user
+
     # GitHub's cache scopes entries to their branch, so untrusted runs may save.
     - name: Manage Bazel downloads
       if: inputs.url == '' || inputs.auth == ''
       uses: actions/cache@v6
       with:
         path: |
-          .cache/bazel/cache/repos
-          .cache/bazelisk
+          ${{ runner.temp }}/bazel-repos
+          ${{ runner.temp }}/bazelisk
         key: bazel-repos-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.bazelversion', 'MODULE.bazel', 'MODULE.bazel.lock', 'bazel/*.MODULE.bazel') }}
         restore-keys: |
           bazel-repos-${{ runner.os }}-${{ runner.arch }}-

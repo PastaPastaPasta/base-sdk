@@ -65,8 +65,8 @@ parameter set are heavy to read and process. `regen_acvp.py` writes them from th
 
 ## Regenerating
 
-`regen.py` requires the following dependencies, they are provided in the development shell but must be obtained manually
-if attempting to run the script outside said environment
+`regen.py` requires the following dependencies, they are provided in the `full` development shell but must be obtained
+manually if attempting to run the script outside said environment
 
 * Python 3.11.4 or later
 * Git
@@ -97,7 +97,7 @@ checks out only files it needs. Nothing is written unless each file holds exactl
 pkgs/pkc/contrib/regen_acvp.py
 ```
 
-`regen_hke.py` requires Python 3.11.4 or later, Git, and the `kyber-py` and `tlslite-ng` packages. It fetches
+`regen_hke.py` requires Python 3.11.4 or later, Git, and the `corpora` extra of `pyproject.toml`. It fetches
 the pinned ELIP revision. Nothing is written unless every vector's capsule and `K` match the published values.
 
 ```bash

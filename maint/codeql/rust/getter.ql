@@ -12,9 +12,9 @@
  * @tags maintainability
  */
 
+import dashpay.rust.common.fmt
 import lib.crates
 import lib.filters
-import lib.fmt
 import lib.policy
 import lib.traits
 import rust

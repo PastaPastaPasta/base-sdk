@@ -1,6 +1,6 @@
 disable-default-queries: true
 paths-ignore:
-  - .cache
+  - "**/.cache"
   - public
   - target
   - third_party

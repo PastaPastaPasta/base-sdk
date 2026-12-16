@@ -63,8 +63,5 @@ in
 
   shellHook = ''
     export BUILDIFIER=${buildifier}/bin/buildifier
-    if root=$(git rev-parse --show-toplevel 2> /dev/null); then
-      export BAZELISK_HOME="$root/.cache/bazelisk"
-    fi
   '';
 }

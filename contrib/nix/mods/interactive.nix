@@ -1,20 +1,8 @@
-# Development shell for interactive instances
+# Packages and configuration for interactive shells
 
-{
-  ci,
-  cxx,
-  crossTargets,
-  foreignTargets,
-  lib,
-  nightlyWith,
-  pkgs,
-  ...
-}:
+{ pkgs, lib }:
 
 let
-  cross = cxx.forTargets foreignTargets;
-  toolchain = nightlyWith (crossTargets ++ foreignTargets);
-
   ohMyBash = pkgs.fetchFromGitHub {
     owner = "ohmybash";
     repo = "oh-my-bash";
@@ -59,23 +47,15 @@ let
   # Darwin carries `ping` in its base system, Linux does not.
   ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.iputils ];
 in
+{
+  packages = utilities;
 
-ci.overrideAttrs (
-  old:
-  {
-    # mkShell places `packages` here.
-    nativeBuildInputs = old.nativeBuildInputs ++ cross.packages ++ utilities ++ [ toolchain ];
-
-    # oh-my-bash is meant for interactive use. `--command` has no use for it.
-    shellHook = (old.shellHook or "") + ''
-      export PATH="${toolchain}/bin:$PATH"
-
-      export OSH="${ohMyBash}"
-      if [[ $- == *i* ]]; then
-        OSH_THEME="rr"
-        source "$OSH/oh-my-bash.sh"
-      fi
-    '';
-  }
-  // cross.env
-)
+  # oh-my-bash is meant for interactive use. `--command` has no use for it.
+  shellHook = ''
+    export OSH="${ohMyBash}"
+    if [[ $- == *i* ]]; then
+      OSH_THEME="rr"
+      source "$OSH/oh-my-bash.sh"
+    fi
+  '';
+}

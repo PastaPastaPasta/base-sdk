@@ -11,7 +11,6 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 
@@ -35,16 +34,6 @@ def main() -> int:
   repo_root = root_dir()
   tools = repo_root / "maint" / "go" / "go.mod"
   config = repo_root / "maint" / ".golangci.yml"
-  cache = repo_root / ".cache"
-  env = {
-    **os.environ,
-    "GOPATH": str(cache / "go"),
-    "GOMODCACHE": str(cache / "go" / "mod"),
-    "GOCACHE": str(cache / "go" / "build"),
-    "GOLANGCI_LINT_CACHE": str(cache / "golangci-lint"),
-    "GOFLAGS": "-modcacherw",
-  }
-
   found = repo_files(
     repo_root, ":(glob)**/go.mod", ":(exclude)third_party/**",
   )
@@ -64,7 +53,6 @@ def main() -> int:
       ],
       check=False,
       cwd=str(module),
-      env=env,
     )
     failed = failed or result.returncode != 0
   return RETCODE_ERR if failed else RETCODE_PASS

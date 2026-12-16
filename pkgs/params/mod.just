@@ -1,6 +1,5 @@
 # Recipes for dash-params, run as `just params::<recipe>`
 
-import '../../bazel/mod.just'
 import '../cargo.just'
 
 crates := "-p dash-params"
