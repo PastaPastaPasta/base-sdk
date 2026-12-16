@@ -59,10 +59,84 @@ public:
   static BlsResult<Bls24Signature> from_bytes(std::span<const uint8_t, kBls24SigLen> bytes);
 
   /**
+   * Sums signatures.
+   *
+   * @param[in] sigs The signatures.
+   *
+   * @return The sum, or the failure.
+   */
+  static BlsResult<Bls24Signature> aggregate(std::span<const Bls24Signature> sigs);
+
+  /**
    * Copies the encoding.
    *
    * @return The compressed point.
    */
   [[nodiscard]] std::array<uint8_t, kBls24SigLen> to_bytes() const;
+
+  /**
+   * Subtracts a signature from this aggregate, leaving the aggregate of the
+   * rest. Nothing checks that the signature is part of the aggregate.
+   *
+   * @param[in] other The signature to remove.
+   *
+   * @return The difference, or the failure.
+   */
+  BlsResult<Bls24Signature> sub_insecure(const Bls24Signature& other) const;
+
+  /**
+   * Verifies this aggregate of signatures, each by one key over the digest at
+   * that key's index. Verify each key's proof of possession first.
+   *
+   * @param[in] digests One digest per key.
+   * @param[in] pks     The public keys.
+   *
+   * @return Nothing when the aggregate verifies, or the failure.
+   */
+  BlsResult<void> verify_aggregates_digests(
+    std::span<const std::array<uint8_t, kBls24DigestLen>> digests,
+    std::span<const Bls24PublicKey> pks
+  ) const;
+
+  /**
+   * Verifies this aggregate of signatures, each by one key over the message
+   * at that key's index. Verify each key's proof of possession first.
+   *
+   * @param[in] msgs One message per key.
+   * @param[in] pks  The public keys.
+   *
+   * @return Nothing when the aggregate verifies, or the failure.
+   */
+  BlsResult<void> verify_aggregates_messages(
+    std::span<const std::span<const uint8_t>> msgs, std::span<const Bls24PublicKey> pks
+  ) const;
+
+  /**
+   * Verifies this aggregate of signatures, every one over one digest. Only
+   * the sum of the keys is bound, so verify each key's proof of possession
+   * first.
+   *
+   * @param[in] digest The digest.
+   * @param[in] pks    The public keys.
+   *
+   * @return Nothing when the aggregate verifies, or the failure.
+   */
+  BlsResult<void> fast_verify_aggregates_digest(
+    const std::array<uint8_t, kBls24DigestLen>& digest, std::span<const Bls24PublicKey> pks
+  ) const;
+
+  /**
+   * Verifies this aggregate of signatures, every one over one message. Only
+   * the sum of the keys is bound, so verify each key's proof of possession
+   * first.
+   *
+   * @param[in] msg The message.
+   * @param[in] pks The public keys.
+   *
+   * @return Nothing when the aggregate verifies, or the failure.
+   */
+  BlsResult<void> fast_verify_aggregates_message(
+    std::span<const uint8_t> msg, std::span<const Bls24PublicKey> pks
+  ) const;
 };
 } // namespace dashpay::pkc

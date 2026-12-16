@@ -74,6 +74,15 @@ public:
   static BlsResult<Bls24SecretKey> generate();
 
   /**
+   * Sums secret keys, modulo the group order.
+   *
+   * @param[in] sks The keys.
+   *
+   * @return The sum, or the failure.
+   */
+  static BlsResult<Bls24SecretKey> aggregate(std::span<const Bls24SecretKey> sks);
+
+  /**
    * Borrows the encoding.
    *
    * @return The big-endian scalar.

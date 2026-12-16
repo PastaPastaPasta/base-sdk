@@ -60,6 +60,16 @@ public:
   static BlsResult<Bls24PublicKey> from_bytes(std::span<const uint8_t, kBls24PkLen> bytes);
 
   /**
+   * Sums public keys. The sum admits rogue keys, so verify each key's proof
+   * of possession first.
+   *
+   * @param[in] pks The keys.
+   *
+   * @return The sum, or the failure.
+   */
+  static BlsResult<Bls24PublicKey> aggregate(std::span<const Bls24PublicKey> pks);
+
+  /**
    * Copies the encoding.
    *
    * @return The compressed point.
