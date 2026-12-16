@@ -12,10 +12,7 @@ let
   # Target platform for web demos bundled with documentation.
   commonTargets = [ "wasm32-unknown-unknown" ];
 
-  cxx = import ../mods/cxx.nix {
-    inherit pkgs lib llvm;
-    xcodeSdk = import ../mods/xcode_sdk.nix { inherit pkgs; };
-  };
+  cxx = import ../mods/llvm.nix { inherit pkgs lib llvm; };
 
   fhs = import ../mods/fhs.nix { inherit pkgs lib; };
 
@@ -39,7 +36,7 @@ let
   foreignTargets = lib.filter (t: t != hostTriple && !sameOs t) cxx.knownTargets;
 
   # rust-overlay propagates a C compiler wrapper with every toolchain, which
-  # would take precedence over `cxx.nix`'s definitions. We strip it here so that
+  # would take precedence over `llvm.nix`'s definitions. We strip it here so that
   # every shell reaching for a toolchain respects our definitions.
   bare =
     toolchain:
@@ -120,6 +117,6 @@ in
     ];
     rust = rustWith commonTargets;
     rustCross = rustWith (commonTargets ++ crossTargets ++ foreignTargets);
-    wasm = cxx.forWasm commonTargets;
+    wasm = cxx.forTargets commonTargets;
   };
 }
