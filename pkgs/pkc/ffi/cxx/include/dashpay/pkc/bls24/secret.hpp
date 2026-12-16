@@ -10,6 +10,7 @@
 #include <dashpay/pkc/bls/error.hpp>
 #include <dashpay/pkc/bls/share_id.hpp>
 #include <dashpay/pkc/bls24.h>
+#include <dashpay/pkc/bls24/encrypt.hpp>
 #include <dashpay/pkc/bls24/public.hpp>
 #include <dashpay/pkc/bls24/sign.hpp>
 
@@ -191,15 +192,42 @@ public:
   BlsResult<std::vector<Bls24SkShare>>
   split(size_t threshold, std::span<const BlsShareId> ids) const;
 
-private:
   /**
-   * Lays copies of secret keys end to end.
+   * Computes the Diffie-Hellman shared key with a peer.
    *
-   * @param[in] sks The secret keys.
+   * @param[in] peer_pk The peer's public key.
    *
-   * @return The copies as the C interface takes a list of them, or the failure.
+   * @return The shared key, or the failure.
    */
-  static BlsResult<_private::FfiVector<dashpkc_bls24_sk>> raws(std::span<const Bls24SecretKey> sks);
+  BlsResult<Bls24Shared> dh_exchange(const Bls24PublicKey& peer_pk) const;
+
+  /**
+   * Decrypts an envelope, checking associated data alongside it.
+   *
+   * @param[in] envelope The envelope.
+   * @param[in] index    0 for a standalone envelope, or the recipient index
+   *                     of one lifted out of a multi-recipient envelope.
+   * @param[in] aad      The associated data.
+   *
+   * @return The plaintext, or the failure.
+   */
+  BlsResult<BlsPlaintext> decrypt_es_aes256gcm_hkdfsha256(
+    const Bls24EsEnvelope& envelope, size_t index, std::span<const uint8_t> aad
+  ) const;
+
+  /**
+   * Decrypts one recipient's ciphertext out of a multi-recipient envelope,
+   * checking associated data alongside it.
+   *
+   * @param[in] envelope The envelope.
+   * @param[in] index    The recipient index.
+   * @param[in] aad      The associated data.
+   *
+   * @return The plaintext, or the failure.
+   */
+  BlsResult<BlsPlaintext> decrypt_multi_es_aes256gcm_hkdfsha256(
+    const Bls24EsMultiEnvelope& envelope, size_t index, std::span<const uint8_t> aad
+  ) const;
 };
 
 /** A participant's share of a secret key. */

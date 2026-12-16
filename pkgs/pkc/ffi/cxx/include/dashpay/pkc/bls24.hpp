@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <dashpay/pkc/bls24/encrypt.hpp>
 #include <dashpay/pkc/bls24/public.hpp>
 #include <dashpay/pkc/bls24/secret.hpp>
 #include <dashpay/pkc/bls24/sign.hpp>

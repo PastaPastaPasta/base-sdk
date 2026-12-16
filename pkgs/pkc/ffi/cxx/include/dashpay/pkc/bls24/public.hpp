@@ -24,12 +24,13 @@ inline constexpr size_t kBls24PkLen{DASHPKC_BLS24_PK_SIZE};
 /** Bytes in a secret key, a big-endian scalar. */
 inline constexpr size_t kBls24SkLen{DASHPKC_BLS24_SK_SIZE};
 
+class Bls24EsEnvelope;
+class Bls24EsMultiEnvelope;
 class Bls24PkShare;
 
 /** A public key, valid since it parsed. */
 class Bls24PublicKey
 {
-  friend class Bls24SecretKey;
   friend _details::BlsFfi;
 
 private:
@@ -89,6 +90,23 @@ public:
    * @return The recovered key, or the failure.
    */
   static BlsResult<Bls24PublicKey> recover_shares(std::span<const Bls24PkShare> shares);
+
+  /**
+   * Encrypts one plaintext per recipient under one fresh ephemeral key, with
+   * AES-256-GCM keyed by HKDF-SHA256. The process aborts when the system's
+   * random source fails. The header defining the envelope completes the result.
+   *
+   * @param[in] recipients The recipients' keys.
+   * @param[in] plaintexts One plaintext per recipient.
+   * @param[in] aad        The associated data authenticated alongside.
+   *
+   * @return The envelope, or the failure.
+   */
+  static BlsResult<Bls24EsMultiEnvelope> encrypt_multi_es_aes256gcm_hkdfsha256(
+    std::span<const Bls24PublicKey> recipients,
+    std::span<const std::span<const uint8_t>> plaintexts,
+    std::span<const uint8_t> aad
+  );
 
   /**
    * Copies the encoding.
@@ -152,6 +170,21 @@ public:
    * @return The negation, or the failure.
    */
   BlsResult<Bls24PublicKey> negate() const;
+
+  /**
+   * Encrypts a plaintext to this key under a fresh ephemeral key, with
+   * AES-256-GCM keyed by HKDF-SHA256. The process aborts when the system's
+   * random source fails. The header defining the envelope completes the result.
+   *
+   * @param[in] plaintext The plaintext.
+   * @param[in] aad       The associated data authenticated alongside.
+   *
+   * @return The envelope, which decrypts at recipient index 0, or the
+   *         failure.
+   */
+  BlsResult<Bls24EsEnvelope> encrypt_es_aes256gcm_hkdfsha256(
+    std::span<const uint8_t> plaintext, std::span<const uint8_t> aad
+  ) const;
 };
 
 /** A participant's share of a public key. */
