@@ -39,7 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   string and `MlDsaError`.
 - The `mlkem` module and feature for ML-KEM-768 (FIPS 203) key encapsulation, adding `MlKemDecapKey`, `MlKemEncapKey`,
   their byte types `MlKemDkBytes` and `MlKemEkBytes`, `MlKemCapsule`, `MlKemShared` and `MlKemError`.
-- The `slhdsa` module and feature for SLH-DSA-SHA2-192s (FIPS 205) signatures, adding `SlhDsaSecretKey`,
+- The `slhdsa` module and feature for SLH-DSA-SHA2-128s (FIPS 205) signatures, adding `SlhDsaSecretKey`,
   `SlhDsaPublicKey`, `SlhDsaSignature`, their byte types `SlhDsaSkBytes`, `SlhDsaPkBytes` and `SlhDsaSigBytes`, the
   `SlhDsaCtxStr` context string and `SlhDsaError`.
 
