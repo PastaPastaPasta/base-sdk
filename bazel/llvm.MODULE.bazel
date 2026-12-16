@@ -1,5 +1,5 @@
-# Linux and Windows targets compile C and C++ with a pinned LLVM against a
-# pinned sysroot, so no artifact depends on what the builder has installed.
+# Windows targets compile C and C++ with a pinned LLVM against a pinned
+# sysroot, so no artifact depends on what the builder has installed.
 
 single_version_override(
     module_name = "toolchains_llvm",
@@ -21,11 +21,9 @@ llvm.toolchain(
         "windows-x86_64": ["-l:libpthread.a"],
     },
     llvm_version = "20.1.3",
-    # The Debian sysroots carry libstdc++ as a shared library only, and the
-    # MinGW one links it statically, so no DLL has to travel with a binary.
+    # The MinGW sysroot links libstdc++ statically, so no DLL has to travel
+    # with a binary.
     stdlib = {
-        "linux-aarch64": "dynamic-stdc++",
-        "linux-x86_64": "dynamic-stdc++",
         "windows-x86_64": "stdc++",
     },
 )

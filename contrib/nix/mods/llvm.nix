@@ -27,6 +27,7 @@ let
   # What each system offers a program to talk to it, apart from the
   # compiler, its runtime and its tools.
   sdks = {
+    sysrootGlibc = import ./sysroot_glibc.nix { inherit pkgs; };
     sysrootXcode = import ./sysroot_xcode.nix { inherit pkgs; };
   };
 
