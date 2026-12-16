@@ -13,11 +13,13 @@ load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "pkg_mklink")
 load("//bazel/rust:manifest.bzl", "abi", "pkg_config", "release", "resource_script")
 load("//bazel/rust:targets.bzl", "dash_rust_shared_library", "dash_rust_static_library")
 
-# Per system, rustc reports these libraries for a static library with
-# `--print=native-static-libs`.
+# Per system, the libraries a program adds to link the static library, out of
+# those rustc reports with `--print=native-static-libs`. A glibc compiler
+# driver picks libgcc and libc itself, as `-static-libgcc` asks it to.
 _NATIVE_STATIC_LIBS = {
-    "@platforms//os:linux": "-lgcc_s -lutil -lrt -lpthread -lm -ldl -lc",
+    "@platforms//os:linux": "-lpthread -lm -ldl",
     "@platforms//os:macos": "-lSystem -lc -lm",
+    "//bazel:linux_musl": "-lunwind -lc",
 }
 
 # Every binding builds on this package's crate and installs its headers.
@@ -28,6 +30,13 @@ _WINDRES_TARGET = "pe-x86-64"
 
 _UNIX_ONLY = select({
     "@platforms//os:windows": ["@platforms//:incompatible"],
+    "//conditions:default": [],
+})
+
+# musl targets get the static library alone. A shared library or a test
+# program would need a musl dynamic link, which the sysroot leaves out.
+_NOT_MUSL = select({
+    "//bazel:linux_musl": ["@platforms//:incompatible"],
     "//conditions:default": [],
 })
 
@@ -144,6 +153,7 @@ def dash_ffi_rust(crate, crate_features, portable = False, deps = []):
             "@platforms//os:windows": ["-Clink-arg=$(execpath :resource)"],
             "//conditions:default": [],
         }),
+        target_compatible_with = _NOT_MUSL,
         **common
     )
 
@@ -182,6 +192,7 @@ def dash_ffi_c(crate, hdrs):
         cc_test(
             name = src.removeprefix("tests/").replace(".", "_"),
             srcs = [src],
+            target_compatible_with = _NOT_MUSL,
             deps = [":" + lib],
         )
 
@@ -232,21 +243,21 @@ def dash_ffi_c(crate, hdrs):
         srcs = [shared],
         prefix = "lib",
         renames = select({os: {shared: n.file} for os, n in names.items()}),
-        target_compatible_with = _UNIX_ONLY,
+        target_compatible_with = _UNIX_ONLY + _NOT_MUSL,
     )
 
     pkg_mklink(
         name = "lib_soname",
         link_name = select({os: "lib/" + n.soname for os, n in names.items()}),
         target = select({os: n.file for os, n in names.items()}),
-        target_compatible_with = _UNIX_ONLY,
+        target_compatible_with = _UNIX_ONLY + _NOT_MUSL,
     )
 
     pkg_mklink(
         name = "lib_devname",
         link_name = select({os: "lib/" + n.devname for os, n in names.items()}),
         target = select({os: n.soname for os, n in names.items()}),
-        target_compatible_with = _UNIX_ONLY,
+        target_compatible_with = _UNIX_ONLY + _NOT_MUSL,
     )
 
     # `bazel run -c opt :install -- --destdir=<prefix>` lays out the prefix.
@@ -267,5 +278,6 @@ def dash_ffi_c(crate, hdrs):
                 ":lib_soname",
             ],
         }),
+        target_compatible_with = _NOT_MUSL,
         tags = ["manual"],
     )

@@ -1,8 +1,10 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 
 # Each target OS the devshell carries a compiler for. The probes are skipped
-# elsewhere.
+# elsewhere. The musl sysroot holds the static C library alone, which the
+# probes outgrow.
 DEVSHELL_TARGET = select({
+    "//bazel:linux_musl": ["@platforms//:incompatible"],
     "@platforms//os:linux": [],
     "@platforms//os:osx": [],
     "@platforms//os:windows": [],

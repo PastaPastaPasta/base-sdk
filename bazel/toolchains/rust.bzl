@@ -11,11 +11,11 @@ load(
 )
 load(
     "//bazel/rust:workspace.bzl",
-    "BASELINE_TARGET_CPUS",
     "BUILD_PROFILES",
     "PROFILE_RUSTC_FLAGS",
     "RUST_EDITION",
     "TARGET_RUSTC_FLAGS",
+    "TRIPLES",
 )
 load(":repository.bzl", "constraints")
 
@@ -25,7 +25,7 @@ def _rustc_flags(name, profile):
     if workspace_flags:
         target_flags = TARGET_RUSTC_FLAGS[name.split("-")[0]]
     else:
-        target_flags = ["-Ctarget-cpu=" + BASELINE_TARGET_CPUS[name]]
+        target_flags = ["-Ctarget-cpu=" + TRIPLES[name][3]]
     return target_flags + PROFILE_RUSTC_FLAGS[cargo_profile]
 
 def env_rust_toolchains(name, channel, date, host, std, version):

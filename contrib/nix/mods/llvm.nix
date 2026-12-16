@@ -16,6 +16,7 @@ let
   sdks = {
     sysrootGlibc = import ./sysroot_glibc.nix { inherit pkgs; };
     sysrootMingw64 = import ./sysroot_mingw64.nix { inherit pkgs; };
+    sysrootMusl = import ./sysroot_musl.nix { inherit pkgs; };
     sysrootXcode = import ./sysroot_xcode.nix { inherit pkgs; };
   };
 
@@ -83,6 +84,8 @@ let
     let
       d = (ownerOf t).triples.${t};
       cOnly = d.cOnly or false;
+      # A target with no C++ runtime takes a C driver alone.
+      hasCxx = !cOnly && d.cxxFlags != null;
       cc = driver "${t}-cc" "clang" d [ ];
       cxx = driver "${t}-c++" "clang++" d d.cxxFlags;
       ccPath = "${cc}/bin/${t}-cc";
@@ -92,13 +95,13 @@ let
       stdenvLinks = t == hostTriple && pkgs.stdenv.hostPlatform.isLinux;
     in
     {
-      packages = [ cc ] ++ lib.optional (!cOnly) cxx;
+      packages = [ cc ] ++ lib.optional hasCxx cxx;
       env = {
         "CC_${ccKey t}" = ccPath;
         "AR_${ccKey t}" = ar;
         "STRIP_${ccKey t}" = "${llvm.llvm}/bin/llvm-strip";
       }
-      // lib.optionalAttrs (!cOnly) { "CXX_${ccKey t}" = cxxPath; }
+      // lib.optionalAttrs hasCxx { "CXX_${ccKey t}" = cxxPath; }
       // lib.optionalAttrs (!cOnly && !stdenvLinks) { "CARGO_TARGET_${cargoKey t}_LINKER" = ccPath; };
 
       # A macOS host's driver is also the default compiler. The stdenv's own
@@ -119,7 +122,7 @@ in
     ];
   };
 
-  # Triples with a C and a C++ driver, which a build may run on or target.
+  # Triples with a linker driver, which a build may run on or target.
   knownTargets = lib.attrNames (lib.filterAttrs (t: s: !(s.triples.${t}.cOnly or false)) owners);
 
   forTargets =

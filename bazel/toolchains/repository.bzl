@@ -20,9 +20,13 @@ _SEARCH_PATHS = [
 ]
 
 def constraints(name):
-    """Returns the constraints a platform of the triple `name` meets."""
-    cpu, os = TRIPLES[name]
-    return ["@platforms//cpu:" + cpu, "@platforms//os:" + os]
+    """Returns the constraints a platform of the triple `name` meets.
+
+    rules_rust gives a musl triple the constraints of its glibc twin, so the
+    C library tells the two apart.
+    """
+    cpu, os, libc, _ = TRIPLES[name]
+    return ["@platforms//cpu:" + cpu, "@platforms//os:" + os] + (["@@//bazel:" + libc] if libc else [])
 
 def _getenv(rctx, names):
     """Returns the first non-empty variable among `names`."""
@@ -109,7 +113,9 @@ def _wrap_cc(rctx, name, host):
         return [stem + "_" + key] + ([stem] if native else [])
 
     cc = _find(rctx, variable("CC"), ["cc"] if native else [])
-    cxx = _find(rctx, variable("CXX"), ["c++"] if native else [])
+
+    # A target with no C++ compiler runs its C compiler for every action.
+    cxx = _find(rctx, variable("CXX"), ["c++"] if native else []) or cc
 
     # The binary tools are LLVM's, which serve every object format and run on
     # every host.

@@ -1,9 +1,10 @@
-# Linux targets, built against glibc with Debian's GCC runtime
+# Linux targets, built against glibc with Debian's GCC runtime or against musl
 
 {
   pkgs,
   ldFor,
   sysrootGlibc,
+  sysrootMusl,
   ...
 }:
 
@@ -52,15 +53,27 @@ let
     ];
     cxxFlags = [ ];
   };
+
+  # C alone, as the sysroot carries no C++ runtime.
+  muslTarget = clangTarget: arch: {
+    inherit clangTarget;
+    flags = [
+      "--sysroot=${sysrootMusl.${arch}}"
+      (ldFor "ld.lld")
+    ];
+    cxxFlags = null;
+  };
 in
 {
   triples = {
     "aarch64-unknown-linux-gnu" =
       target "aarch64-unknown-linux-gnu" "aarch64"
         "/lib/ld-linux-aarch64.so.1";
+    "aarch64-unknown-linux-musl" = muslTarget "aarch64-unknown-linux-musl" "aarch64";
     "x86_64-unknown-linux-gnu" =
       target "x86_64-unknown-linux-gnu" "x86_64"
         "/lib64/ld-linux-x86-64.so.2";
+    "x86_64-unknown-linux-musl" = muslTarget "x86_64-unknown-linux-musl" "x86_64";
   };
 
   packages = [ ];

@@ -129,12 +129,13 @@ _LINT_LEVELS = {"allow": "A", "deny": "D", "forbid": "F", "warn": "W"}
 # A '.cargo/config.toml' target key naming one architecture.
 _TARGET_ARCH_RE = re.compile(r'^cfg\(target_arch = "(\w+)"\)$')
 
-# The halves of a `//bazel` platform name, as 'bazel/BUILD.bazel' spells
+# The parts of a `//bazel` platform name, as 'bazel/BUILD.bazel' spells
 # them, keyed by the parts of the triple they stand for.
 _PLATFORM_OS = {
-  "apple-darwin": "macos",
-  "pc-windows-gnu": "windows",
-  "unknown-linux-gnu": "linux",
+  "apple-darwin": "macos_{}",
+  "pc-windows-gnu": "windows_{}",
+  "unknown-linux-gnu": "linux_{}_glibc",
+  "unknown-linux-musl": "linux_{}_musl",
 }
 _PLATFORM_ARCH = {"aarch64": "arm64", "x86_64": "x86_64"}
 
@@ -142,7 +143,7 @@ _PLATFORM_ARCH = {"aarch64": "arm64", "x86_64": "x86_64"}
 def _platform(triple: str) -> str:
   """Return the `//bazel` platform label that builds for *triple*."""
   arch, _, rest = triple.partition("-")
-  return f"//bazel:{_PLATFORM_OS[rest]}_{_PLATFORM_ARCH[arch]}"
+  return "//bazel:" + _PLATFORM_OS[rest].format(_PLATFORM_ARCH[arch])
 
 
 def _profile_flags(settings: dict[str, object]) -> set[str]:

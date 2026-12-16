@@ -78,8 +78,8 @@ TARGETS = [
 # their binaries. Each probe is held to them, since a cross build that quietly
 # produced the host's binary would still exit 0. Mach-O versions are Bazel's.
 PLATFORMS = [
-  ("linux_arm64", "ELF", "arm64", ""),
-  ("linux_x86_64", "ELF", "x86_64", ""),
+  ("linux_arm64_glibc", "ELF", "arm64", ""),
+  ("linux_x86_64_glibc", "ELF", "x86_64", ""),
   ("macos_arm64", "Mach-O", "arm64", ""),
   ("macos_x86_64", "Mach-O", "x86_64", ""),
   ("windows_x86_64", "PE", "x86_64", ".exe"),
@@ -373,7 +373,9 @@ def macos_pins() -> tuple[str, str]:
 def host_platform() -> str:
   """Return the `//bazel` platform naming the host."""
   kind = host_kind()
-  return f"{'macos' if kind.fmt == 'Mach-O' else 'linux'}_{kind.arch}"
+  if kind.fmt == "Mach-O":
+    return f"macos_{kind.arch}"
+  return f"linux_{kind.arch}_glibc"
 
 
 def cross(report: Report, root: Path, probes: dict[str, Path]) -> None:
