@@ -7,7 +7,7 @@
 # See the accompanying file LICENSE or https://opensource.org/license/MIT
 #
 
-"""Print the KeyGen vectors of a curve as JSON.
+"""Print the KeyGen vectors of a curve as JSON5.
 
 KeyGen of draft-irtf-cfrg-bls-signature-07, section 2.3, over the constants
 of `gen_bls24_curve.py`, from the standard library alone. Its HKDF is checked
@@ -26,6 +26,8 @@ import json
 import sys
 from pathlib import Path
 
+from gen_bls24_curve import Key, dump
+
 CRATE = Path(__file__).resolve().parent.parent
 WYCHEPROOF = CRATE.parent.parent / "third_party/wycheproof/testvectors_v1"
 
@@ -41,7 +43,6 @@ IKMS = [
   (bytes(range(64)), "the bytes 0 to 63"),
 ]
 KEY_INFOS = [(b"", "no key_info"), (b"bells", "a key_info")]
-SALTS = [(None, "the default salt"), (SALT, "the salt before version 4")]
 
 
 def load(path: Path) -> dict:
@@ -108,19 +109,24 @@ def main() -> None:
   scheme = KeyGen(load(Path(sys.argv[1])))
   checked = scheme.check_hkdf()
   print(f"HKDF matches {checked} Wycheproof vectors", file=sys.stderr)
-  rows = [
-    {
-      "comment": f"{ikm_note}, {info_note}, {salt_note}",
-      "ikm": ikm.hex(),
-      "salt": None if salt is None else salt.hex(),
-      "key_info": info.hex(),
-      "sk": f"{scheme.key_gen(ikm, salt, info):0{2 * scheme.sk_bytes}x}",
+  # Each salt is keyed by its bytes, the default one as KeyGen derives it.
+  salts = [
+    (hashlib.new(scheme.hash, SALT).digest(), "the default salt"),
+    (SALT, "the salt before version 4"),
+  ]
+  rows = {
+    Key(ikm.hex(), ikm_note): {
+      Key(salt.hex(), salt_note): {
+        Key(info.hex(), info_note): {
+          "sk": f"{scheme.key_gen(ikm, salt, info):0{2 * scheme.sk_bytes}x}"
+        }
+        for info, info_note in KEY_INFOS
+      }
+      for salt, salt_note in salts
     }
     for ikm, ikm_note in IKMS
-    for salt, salt_note in SALTS
-    for info, info_note in KEY_INFOS
-  ]
-  sys.stdout.write(json.dumps({"keygen": rows}, indent=2) + "\n")
+  }
+  sys.stdout.write(dump({"keygen": rows}) + "\n")
 
 
 if __name__ == "__main__":

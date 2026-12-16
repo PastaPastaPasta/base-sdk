@@ -276,6 +276,34 @@ void ReadFp4(fp4_t out, const Json& coefficients)
   }
 }
 
+/**
+ * @param[in] row    Row of the inputs.
+ * @param[in] field  Name of an input of the row.
+ * @param[in] key    Key of the row, the input in hex where the row omits it.
+ *
+ * @return The input, from @p row or else from @p key.
+ */
+Json Input(const Json& row, const char* field, const std::string& key)
+{
+  return row.contains(field) ? row.at(field) : Json(key);
+}
+
+/**
+ * @param[in] hex     Coefficients in hex, c0 first, all of one width.
+ * @param[in] degree  Count of the coefficients.
+ *
+ * @return Each coefficient of @p hex.
+ */
+Json Coefficients(const std::string& hex, size_t degree)
+{
+  Json out = Json::array();
+  const size_t width = hex.size() / degree;
+  for (size_t i = 0; i < degree; ++i) {
+    out.push_back(hex.substr(i * width, width));
+  }
+  return out;
+}
+
 G1 Generator1()
 {
   G1 out;
@@ -506,13 +534,16 @@ void CheckCurve()
 /** @return hash_to_curve of each message under its tag. */
 Json HashRows()
 {
-  Json rows = Json::array();
-  for (const Json& input : Source().inputs.at("hash")) {
-    const G1 point = Hash(Unhex(Text(input.at("msg"))), Text(input.at("dst")));
-    Require(ep_on_curve(point.v) == 1 && InSubgroup(point), "a hash left G1");
-    Json row = input;
-    row["out"] = Encode(point);
-    rows.push_back(row);
+  Json rows = Json::object();
+  for (const auto& message : Source().inputs.at("hash").items()) {
+    for (const auto& tag : message.value().items()) {
+      const Json& input = tag.value();
+      const G1 point = Hash(Unhex(message.key()), Text(input.at("dst")));
+      Require(ep_on_curve(point.v) == 1 && InSubgroup(point), "a hash left G1");
+      Json row = input;
+      row["out"] = Encode(point);
+      rows[message.key()][tag.key()] = row;
+    }
   }
   return rows;
 }
@@ -525,13 +556,13 @@ Json HashRows()
 template <typename Point>
 Json MultipleRows(const Point& generator)
 {
-  Json rows = Json::array();
-  for (const Json& input : Source().inputs.at("mul")) {
-    const Point point = generator * Number(input.at("k"));
+  Json rows = Json::object();
+  for (const auto& entry : Source().inputs.at("mul").items()) {
+    const Point point = generator * Number(Input(entry.value(), "k", entry.key()));
     Require(InSubgroup(point), "a multiple left the group");
-    Json row = input;
+    Json row = entry.value();
     row["out"] = Encode(point);
-    rows.push_back(row);
+    rows[entry.key()] = row;
   }
   return rows;
 }
@@ -550,22 +581,25 @@ G1 HashToSign(const Json& msg)
 Json SignRows()
 {
   const G2 g2 = Generator2();
-  Json rows = Json::array();
-  for (const Json& input : Source().inputs.at("sign")) {
-    const Int sk = Number(input.at("sk"));
-    const G2 pk = g2 * sk;
-    const std::string pk_hex = Encode(pk);
-    const G1 pop_base = Hash(Unhex(pk_hex), Text(Source().curve.at("pop_dst")));
-    const G1 pop = pop_base * sk;
-    Require(Pairing(pop, g2) == Pairing(pop_base, pk), "a proof of possession fails");
-    const G1 base = HashToSign(input.at("msg"));
-    const G1 sig = base * sk;
-    Require(Pairing(sig, g2) == Pairing(base, pk), "a signature fails");
-    Json row = input;
-    row["pk"] = pk_hex;
-    row["sig"] = Encode(sig);
-    row["pop"] = Encode(pop);
-    rows.push_back(row);
+  Json rows = Json::object();
+  for (const auto& key : Source().inputs.at("sign").items()) {
+    for (const auto& message : key.value().items()) {
+      const Json& input = message.value();
+      const Int sk = Number(Input(input, "sk", key.key()));
+      const G2 pk = g2 * sk;
+      const std::string pk_hex = Encode(pk);
+      const G1 pop_base = Hash(Unhex(pk_hex), Text(Source().curve.at("pop_dst")));
+      const G1 pop = pop_base * sk;
+      Require(Pairing(pop, g2) == Pairing(pop_base, pk), "a proof of possession fails");
+      const G1 base = HashToSign(message.key());
+      const G1 sig = base * sk;
+      Require(Pairing(sig, g2) == Pairing(base, pk), "a signature fails");
+      Json row = input;
+      row["pk"] = pk_hex;
+      row["sig"] = Encode(sig);
+      row["pop"] = Encode(pop);
+      rows[key.key()][message.key()] = row;
+    }
   }
   return rows;
 }
@@ -581,8 +615,7 @@ Json AggregateRows()
       sig = sig + HashToSign(signer.at("msg")) * Number(signer.at("sk"));
     }
     Gt product;
-    Json row =
-      Json{{"comment", input.at("comment")}, {"pks", Json::array()}, {"msgs", Json::array()}};
+    Json row = Json{{"pks", Json::array()}, {"msgs", Json::array()}};
     for (const Json& listed : input.at("listed")) {
       const G2 pk = g2 * Number(listed.at("sk"));
       product = product * Pairing(HashToSign(listed.at("msg")), pk);
@@ -634,33 +667,35 @@ Int Lagrange(const std::vector<Int>& ids, size_t i)
 Json ThresholdRows()
 {
   const G2 g2 = Generator2();
-  Json rows = Json::array();
-  for (const Json& input : Source().inputs.at("threshold")) {
-    const G1 base = HashToSign(input.at("msg"));
-    Json row =
-      Json{{"comment", input.at("comment")}, {"msg", input.at("msg")}, {"ids", input.at("ids")}};
-    std::vector<Int> coefficients;
-    for (const Json& coefficient : input.at("coefficients")) {
-      coefficients.push_back(Number(coefficient));
-      row["master_pks"].push_back(Encode(g2 * coefficients.back()));
+  Json rows = Json::object();
+  for (const auto& threshold : Source().inputs.at("threshold").items()) {
+    for (const auto& count : threshold.value().items()) {
+      const Json& input = count.value();
+      const G1 base = HashToSign(input.at("msg"));
+      Json row = Json{{"msg", input.at("msg")}, {"ids", input.at("ids")}};
+      std::vector<Int> coefficients;
+      for (const Json& coefficient : input.at("coefficients")) {
+        coefficients.push_back(Number(coefficient));
+        row["master_pks"].push_back(Encode(g2 * coefficients.back()));
+      }
+      std::vector<Int> ids;
+      std::vector<G1> sigs;
+      for (const Json& id : input.at("ids")) {
+        ids.push_back(Number(id));
+        const Int share = Evaluate(coefficients, ids.back());
+        sigs.push_back(base * share);
+        row["pk_shares"].push_back(Encode(g2 * share));
+        row["sig_shares"].push_back(Encode(sigs.back()));
+      }
+      const G1 sig = base * coefficients.at(0);
+      G1 recovered;
+      for (size_t i = 0; i < ids.size(); ++i) {
+        recovered = recovered + sigs.at(i) * Lagrange(ids, i);
+      }
+      Require(recovered == sig, "the shares do not recover the signature");
+      row["sig"] = Encode(sig);
+      rows[threshold.key()][count.key()] = row;
     }
-    std::vector<Int> ids;
-    std::vector<G1> sigs;
-    for (const Json& id : input.at("ids")) {
-      ids.push_back(Number(id));
-      const Int share = Evaluate(coefficients, ids.back());
-      sigs.push_back(base * share);
-      row["pk_shares"].push_back(Encode(g2 * share));
-      row["sig_shares"].push_back(Encode(sigs.back()));
-    }
-    const G1 sig = base * coefficients.at(0);
-    G1 recovered;
-    for (size_t i = 0; i < ids.size(); ++i) {
-      recovered = recovered + sigs.at(i) * Lagrange(ids, i);
-    }
-    Require(recovered == sig, "the shares do not recover the signature");
-    row["sig"] = Encode(sig);
-    rows.push_back(row);
   }
   return rows;
 }
@@ -688,15 +723,18 @@ Json PairingRows()
   const G2 g2 = Generator2();
   const Gt base = Pairing(g1, g2);
   Require(!(base == Gt()) && base.Pow(Order()) == Gt(), "the pairing degenerates");
-  Json rows = Json::array();
-  for (const Json& input : Source().inputs.at("pairing")) {
-    const Int a = Number(input.at("a"));
-    const Int b = Number(input.at("b"));
-    const Gt e = Pairing(g1 * a, g2 * b);
-    Require(e == base.Pow(a * b), "the pairing is not bilinear");
-    Json row = input;
-    row["out"] = GtCoefficients(e);
-    rows.push_back(row);
+  Json rows = Json::object();
+  for (const auto& first : Source().inputs.at("pairing").items()) {
+    for (const auto& second : first.value().items()) {
+      const Json& input = second.value();
+      const Int a = Number(Input(input, "a", first.key()));
+      const Int b = Number(Input(input, "b", second.key()));
+      const Gt e = Pairing(g1 * a, g2 * b);
+      Require(e == base.Pow(a * b), "the pairing is not bilinear");
+      Json row = input;
+      row["out"] = GtCoefficients(e);
+      rows[first.key()][second.key()] = row;
+    }
   }
   return rows;
 }
@@ -741,24 +779,52 @@ std::string_view DecodeG2(const fp4_t x)
 }
 
 /**
- * @param[in] input  Encoding of an abscissa, beside its coefficients.
- * @param[in] out    What decoding finds there.
+ * @param[in] row     Row of the inputs to decode.
+ * @param[in] key     Key of the row, the abscissa in hex where the row omits it.
+ * @param[in] degree  Count of the coefficients of the abscissa.
+ *
+ * @return The coefficients of the abscissa, each in hex.
+ */
+Json AbscissaHex(const Json& row, const std::string& key, size_t degree)
+{
+  return row.contains("x") ? row.at("x") : Coefficients(key, degree);
+}
+
+/**
+ * @param[in] x     Abscissa of a point.
+ * @param[in] sign  Whether the point has the larger ordinate, as JSON spells it.
+ *
+ * @return The compressed encoding of the point in hex.
+ */
+template <typename Element>
+std::string Encoded(const Element& x, const std::string& sign)
+{
+  return Hex(Abscissa(x, kCompressed | (sign == "true" ? kSign : 0)));
+}
+
+/**
+ * @param[in] input    Encoding of an abscissa, beside its coefficients.
+ * @param[in] encoded  RELIC's encoding of those coefficients.
+ * @param[in] out      What decoding finds there.
  *
  * @return The encoding with RELIC's verdict.
  */
-Json Decoded(const Json& input, std::string_view out)
+Json Decoded(const Json& input, const std::string& encoded, std::string_view out)
 {
-  return Json{{"comment", input.at("comment")}, {"in", input.at("in")}, {"out", out}};
+  Require(encoded == Text(input.at("in")), "an encoding holds another abscissa");
+  return Json{{"in", input.at("in")}, {"out", out}};
 }
 
 /** @return RELIC's verdict on compressed points of G1. */
 Json DecodeG1Rows()
 {
-  Json rows = Json::array();
-  for (const Json& input : Source().inputs.at("decode_g1")) {
-    fp_t x{};
-    ReadFp(x, input.at("x").at(0));
-    rows.push_back(Decoded(input, DecodeG1(x)));
+  Json rows = Json::object();
+  for (const auto& found : Source().inputs.at("decode_g1").items()) {
+    for (const auto& sign : found.value().items()) {
+      fp_t x{};
+      ReadFp(x, AbscissaHex(sign.value(), found.key(), 1).at(0));
+      rows[found.key()][sign.key()] = Decoded(sign.value(), Encoded(x, sign.key()), DecodeG1(x));
+    }
   }
   return rows;
 }
@@ -766,11 +832,13 @@ Json DecodeG1Rows()
 /** @return RELIC's verdict on compressed points of G2. */
 Json DecodeG2Rows()
 {
-  Json rows = Json::array();
-  for (const Json& input : Source().inputs.at("decode_g2")) {
-    fp4_t x{};
-    ReadFp4(x, input.at("x"));
-    rows.push_back(Decoded(input, DecodeG2(x)));
+  Json rows = Json::object();
+  for (const auto& found : Source().inputs.at("decode_g2").items()) {
+    for (const auto& sign : found.value().items()) {
+      fp4_t x{};
+      ReadFp4(x, AbscissaHex(sign.value(), found.key(), 4));
+      rows[found.key()][sign.key()] = Decoded(sign.value(), Encoded(x, sign.key()), DecodeG2(x));
+    }
   }
   return rows;
 }

@@ -9,7 +9,7 @@
 
 """Derive BLS24-509 from its seed, and the inputs of the generator programs.
 
-`CHOICE` holds what is chosen for the curve, with the source of each choice.
+`CHOICE` holds what is chosen for the curve, and its comment cites each source.
 Every other constant follows by the rule its function cites, from the standard
 library alone. `regen.py` writes both outputs to `corpus`.
 
@@ -27,7 +27,6 @@ import json
 import math
 import re
 import sys
-import textwrap
 from dataclasses import dataclass
 from itertools import islice
 from typing import TYPE_CHECKING
@@ -47,8 +46,27 @@ Point = tuple[Element, Element] | None
 # A member of the output, as its name, its comment and its value.
 Member = tuple[str, str, object]
 
-# Width of a comment of the output.
-WIDTH = 116
+# The widest line of a corpus, comments included.
+COLUMNS = 120
+
+
+class Key(str):
+  """A key of a corpus, written below a comment of one line."""
+
+  note: str
+
+  def __new__(cls, key: str, note: str) -> Key:
+    out = super().__new__(cls, key)
+    out.note = note
+    return out
+
+
+@dataclass(frozen=True)
+class Noted:
+  """A member of a list of a corpus, written below a comment of one line."""
+
+  note: str
+  value: object
 
 
 class DeriveError(Exception):
@@ -63,37 +81,26 @@ def require(condition: bool, what: str) -> None:
 
 @dataclass(frozen=True)
 class Choice:
-  """What is chosen for the curve, and where each choice comes from."""
+  """What is chosen for the curve."""
 
   # The bits of `p`, which name the curve.
   bits: int
   # The seed `x0` of the family, as a sum of powers of two.
   seed: str
-  seed_source: str
   # The security level `k` of hash_to_field, in bits.
   level: int
-  level_source: str
-  # Where the generators, of the larger ordinate by sign_GF_p, come from.
-  larger_source: str
 
 
-CHOICE = Choice(
-  bits=509,
-  seed="-2^51 - 2^28 + 2^11 - 2^0",
-  seed_source="Table 4 of ePrint 2011/465 lists it, with weight 4.",
-  level=192,
-  level_source="Table 5 of ePrint 2024/1223 estimates 193 bits.",
-  larger_source=(
-    "BLS24_509_PARAMS of kamel78/efficient-rust-pairings bc646242 holds"
-    " these points."
-  ),
-)
+# Table 4 of ePrint 2011/465 lists the seed, with weight 4. Table 5 of ePrint
+# 2024/1223 estimates the level at 193 bits. BLS24_509_PARAMS of
+# kamel78/efficient-rust-pairings bc646242 holds the generators of the seed.
+CHOICE = Choice(bits=509, seed="-2^51 - 2^28 + 2^11 - 2^0", level=192)
 
 # `b` and the type of the twist by the seed modulo 72, for the rows of table
 # 1 of ePrint 2011/465.
 TABLE_1 = {7: (1, "D"), 16: (4, "M")}
 
-# Messages that keys sign, with where each comes from.
+# Messages that keys sign, each with the note above its bytes in hex.
 MESSAGES = [
   ("the empty message of appendix J of RFC 9380", b""),
   ("abc of appendix J of RFC 9380", b"abc"),
@@ -102,7 +109,7 @@ MESSAGES = [
 
 # The five messages of the vectors of appendix J of RFC 9380.
 HASH_MESSAGES = [
-  ("empty", b""),
+  ("the empty message", b""),
   ("abc", b"abc"),
   ("abcdef0123456789", b"abcdef0123456789"),
   ("q128_ and 128 of q", b"q128_" + b"q" * 128),
@@ -593,51 +600,32 @@ class Derived:
     return int.from_bytes(uniform, "big") % self.r
 
   def curve_members(self) -> list[Member]:
-    """Return each constant with its name and the rule it follows."""
+    """Return each constant with its name and a one-line note."""
     c, p, r = self.choice, self.p, self.r
     twist = "b / v" if self.twist == "D" else "b v"
     return [
       ("bits", "The bits of p, which name the curve.", c.bits),
-      ("seed", f"The seed x0 = {c.seed}. {c.seed_source}", self.x0),
-      (
-        "p",
-        "The prime of the base field, equation 1 of ePrint 2011/465.",
-        self.fp_hex((p,))[0],
-      ),
-      (
-        "r",
-        "The prime order of G1 and G2, equation 1 of ePrint 2011/465.",
-        self.fr_hex(r),
-      ),
-      (
-        "b",
-        "b of E, y^2 = x^3 + b, table 1 of ePrint 2011/465.",
-        self.b,
-      ),
+      ("seed", f"The seed x0 = {c.seed}.", self.x0),
+      # p and r follow equation 1 of ePrint 2011/465, and b its table 1.
+      ("p", "The prime of the base field.", self.fp_hex((p,))[0]),
+      ("r", "The prime order of G1 and G2.", self.fr_hex(r)),
+      ("b", "b of E, y^2 = x^3 + b.", self.b),
       ("h1", "The cofactor of G1.", even_hex(self.h1)),
+      # The type of the twist follows proposition 4 of ePrint 2011/465.
       (
         "twist",
-        "The type of the twist E' that carries G2, proposition 4 of ePrint"
-        f" 2011/465. E' is y^2 = x^3 + {twist} over Fp4.",
+        f"The type of the twist E', y^2 = x^3 + {twist} over Fp4.",
         self.twist,
       ),
-      (
-        "twist_b",
-        "The constant of E' as c0 to c3 of (c0 + c1 u) + (c2 + c3 u) v,"
-        " which is how every element of Fp4 below is written.",
-        self.fp_hex(self.e2.b),
-      ),
+      # An element of Fp4 is c0 to c3 of (c0 + c1 u) + (c2 + c3 u) v.
+      ("twist_b", "The constant of E'.", self.fp_hex(self.e2.b)),
       ("h2", "The cofactor of G2.", even_hex(self.h2)),
-      (
-        "h_eff",
-        "h_eff of section 7 of RFC 9380, by the method of section 5 of"
-        " ePrint 2019/403.",
-        self.h_eff,
-      ),
+      # The effective cofactor of RFC 9380, section 7, is found by the method
+      # of ePrint 2019/403, section 5.
+      ("h_eff", "h_eff of hash_to_curve into G1.", self.h_eff),
       (
         "beta",
-        "The cube root of one for which (BETA x, y) is -x0^4 times (x, y)"
-        " on G1.",
+        "The cube root of one for which (BETA x, y) is -x0^4 (x, y) on G1.",
         self.fp_hex((self.beta,))[0],
       ),
       ("frobenius_v", "v^(p - 1), in Fp2.", self.fp_hex(self.frobenius_v)),
@@ -646,16 +634,16 @@ class Derived:
         "w^(p - 1) / v, in Fp2.",
         self.fp_hex(self.frobenius_w),
       ),
+      # The generators are h1 and h2 times the points of least abscissa, each
+      # with the ordinate that sign_GF_p^m of pairing-friendly-curves-16 marks.
       (
         "g1",
-        f"The generator of G1, h1 times the point of abscissa {self.g1_x}"
-        f" with the larger ordinate by sign_GF_p. {c.larger_source}",
+        f"The generator of G1, of abscissa {self.g1_x} before the cofactor.",
         self.fp_hex(self.g1[0] + self.g1[1]),
       ),
       (
         "g2",
-        f"The generator of G2, h2 times the point of abscissa {self.g2_x}"
-        " with the larger ordinate.",
+        f"The generator of G2, of abscissa {self.g2_x} before the cofactor.",
         [self.fp_hex(self.g2[0]), self.fp_hex(self.g2[1])],
       ),
       (
@@ -663,41 +651,19 @@ class Derived:
         "The least generator of the multiplicative group of the scalars.",
         self.scalar_generator,
       ),
-      (
-        "svdw_z",
-        "Z of the Shallue-van de Woestijne map, appendix H.1 of RFC 9380.",
-        self.svdw_z,
-      ),
-      (
-        "svdw_c",
-        "c1 to c4 of appendix F.1 of RFC 9380.",
-        self.fp_hex(self.svdw_c),
-      ),
+      # Z follows appendix H.1 of RFC 9380, and c1 to c4 appendix F.1.
+      ("svdw_z", "Z of the Shallue-van de Woestijne map.", self.svdw_z),
+      ("svdw_c", "c1 to c4 of the map.", self.fp_hex(self.svdw_c)),
       ("fp_bytes", "Bytes of a coordinate.", self.fp_bytes),
       ("fr_bytes", "Bytes of a scalar.", self.fr_bytes),
-      ("level", f"k of hash_to_field, in bits. {c.level_source}", c.level),
-      (
-        "expand_hash",
-        "The hash of expand_message_xmd, RFC 9380, section 5.3.1.",
-        self.expand_hash,
-      ),
-      ("l", "L of hash_to_field, RFC 9380, section 5.", self.l),
-      (
-        "key_hash",
-        "H of KeyGen, bls-signature-07, section 2.2.",
-        self.key_hash,
-      ),
-      (
-        "keygen_l",
-        "L of KeyGen, bls-signature-07, section 2.3.",
-        self.keygen_l,
-      ),
-      (
-        "sig_dst",
-        "The tag of signatures, by bls-signature-07, section 4.1, over the"
-        " suite of RFC 9380, section 8.10.",
-        self.dst("SIG"),
-      ),
+      ("level", "k of hash_to_field, in bits.", c.level),
+      ("expand_hash", "The hash of expand_message_xmd.", self.expand_hash),
+      ("l", "L of hash_to_field.", self.l),
+      ("key_hash", "H of KeyGen.", self.key_hash),
+      ("keygen_l", "L of KeyGen.", self.keygen_l),
+      # Section 4.1 of bls-signature-07 forms the tags over the suite of RFC
+      # 9380, section 8.10.
+      ("sig_dst", "The tag of signatures.", self.dst("SIG")),
       ("pop_dst", "The tag of proofs of possession.", self.dst("POP")),
     ]
 
@@ -710,19 +676,30 @@ class Derived:
     out[0] |= 0xA0 if larger else 0x80
     return out.hex()
 
-  def decode_rows(self, curve: Curve, generator: Point, name: str) -> list:
-    """Return abscissas to decode, each with either sign."""
+  def decode_rows(self, curve: Curve, generator: Point, name: str) -> dict:
+    """Return abscissas to decode by what lies there, each with either sign.
+
+    Small abscissas are keyed by their expression and carry their
+    coefficients. Every other abscissa is keyed by its coefficients in hex.
+    """
     f = curve.field
     order = self.r * (self.h1 if f.degree == 1 else self.h2)
-    cases = [(f"x = {n}", f.lift(n)) for n in range(5)]
+    cases = [(str(n), f.lift(n)) for n in range(5)]
     if f.degree == 4:
-      cases += [(f"x = {n} (1 + u + v + u v)", (n,) * 4) for n in range(1, 5)]
+      cases += [(f"{n} (1 + u + v + u v)", (n,) * 4) for n in range(1, 5)]
     roots = curve.roots(order, self.beta)
-    cases += [("a root of x^3 + b", root) for root in roots]
+    ordinals = ("first", "second", "third")
+    cases += [
+      (Key("".join(self.fp_hex(root)), f"the {ordinal} root of x^3 + b"), root)
+      for ordinal, root in zip(ordinals, roots, strict=False)
+    ]
     double = curve.add(generator, generator)
-    cases += [("the generator", generator[0]), ("its double", double[0])]
-    rows = []
-    for note, x in cases:
+    cases += [
+      (Key("".join(self.fp_hex(generator[0])), "the generator"), generator[0]),
+      (Key("".join(self.fp_hex(double[0])), "its double"), double[0]),
+    ]
+    rows = {}
+    for key, x in cases:
       point = curve.lift_x(x, False)
       small = (n for n in range(2, 13) if curve.mul(n, point) is None)
       if point is None:
@@ -733,153 +710,202 @@ class Derived:
         found, verdict = f"a point of {name}", "valid"
       else:
         found, verdict = f"a point outside {name}", "not_in_subgroup"
-      rows += [
-        {
-          "comment": f"{note}, {found}, sign {side}",
+      named = isinstance(key, Key)
+      note = f"{key.note}, {found}" if named else found
+      given = {} if named else {"x": self.fp_hex(x)}
+      rows[Key(str(key), note)] = {
+        json.dumps(larger): {
           "in": self.encode(x, larger),
-          "x": self.fp_hex(x),
+          **given,
           "expect": verdict,
         }
-        for larger, side in ((False, "clear"), (True, "set"))
-      ]
+        for larger in (False, True)
+      }
     return rows
 
   def input_members(self) -> list[Member]:
-    """Return each table of inputs with its name and its rationale."""
+    """Return each table of inputs with its name and a one-line note.
+
+    A scalar that an expression names is keyed by the expression and carries
+    its value. Every other scalar is keyed by its value, the only place it is
+    written.
+    """
     r = self.r
     edges = [
-      ("zero", 0),
-      ("one", 1),
-      ("two", 2),
-      ("three", 3),
+      ("0", 0),
+      ("1", 1),
+      ("2", 2),
+      ("3", 3),
       ("|x0|", abs(self.x0)),
       ("(r - 1) / 2", (r - 1) // 2),
       ("r - 1", r - 1),
     ]
-    keys = [(f"scalar {i}", self.scalar(i)) for i in range(4)]
+    keys = [self.scalar(i) for i in range(5)]
+
+    def scalar(name: str | None, k: int, field: str) -> tuple[str, dict]:
+      """Return the key of *k* and the fields that carry it."""
+      if name is not None:
+        return name, {field: self.fr_hex(k)}
+      return Key(self.fr_hex(k), f"scalar {keys.index(k)}"), {}
+
+    def nest(pairs: list[tuple]) -> dict:
+      """Return a table of pairs of scalars, by the first then the second."""
+      out: dict = {}
+      for name_a, a, name_b, b in pairs:
+        key_a, row_a = scalar(name_a, a, "a")
+        key_b, row_b = scalar(name_b, b, "b")
+        out.setdefault(key_a, {})[key_b] = {**row_a, **row_b}
+      return out
+
+    multiplied = [*edges, (None, keys[0]), (None, keys[1])]
     pairs = [
-      ("the generators", 1, 1),
-      ("small multiples", 2, 3),
-      ("r - 1 and one", r - 1, 1),
-      ("scalars 0 and 1", keys[0][1], keys[1][1]),
-      ("scalars 2 and 3", keys[2][1], keys[3][1]),
+      ("1", 1, "1", 1),
+      ("2", 2, "3", 3),
+      ("r - 1", r - 1, "1", 1),
+      (None, keys[0], None, keys[1]),
+      (None, keys[2], None, keys[3]),
     ]
+    # The roots of x^3 + b are abscissas of points of order 2. A point decodes
+    # exactly when r times it is the point at infinity.
     members: list[Member] = [
       (
         "mul",
         "Scalars that multiply the generators. They are 0 to 3, |x0|,"
         " (r - 1) / 2 and r - 1, then scalars 0 and 1.",
-        [
-          {"comment": note, "k": self.fr_hex(k)} for note, k in edges + keys[:2]
-        ],
+        dict(scalar(name, k, "k") for name, k in multiplied),
       ),
-      (
-        "pairing",
-        "Scalars a and b of e([a] g1, [b] g2).",
-        [
-          {"comment": note, "a": self.fr_hex(a), "b": self.fr_hex(b)}
-          for note, a, b in pairs
-        ],
-      ),
+      ("pairing", "Scalars a and b of e([a] g1, [b] g2).", nest(pairs)),
       (
         "decode_g1",
-        "Encodings of abscissas of E to decode. They are 0 to 4, the roots"
-        " of x^3 + b where E has points of order 2, the generator and its"
-        " double. Each says what the derivation finds there, and expects"
-        " the point to decode exactly when r times it is the point at"
-        " infinity.",
+        "Encodings of abscissas of E, with the verdicts the derivation"
+        " expects.",
         self.decode_rows(self.e1, self.g1, "G1"),
       ),
       (
         "decode_g2",
-        "Encodings of abscissas of E' to decode. They are 0 to 4, 1 to 4"
-        " times the element whose coefficients are all one, the roots of"
-        " x^3 + b' where E' has points of order 2, the generator and its"
-        " double.",
+        "Encodings of abscissas of E', with the verdicts the derivation"
+        " expects.",
         self.decode_rows(self.e2, self.g2, "G2"),
       ),
     ]
-    signers = [("one", 1), ("r - 1", r - 1), *keys[:2]]
-    ids = [1, 2, 3, self.scalar(4), 7]
+    signers = [("1", 1), ("r - 1", r - 1), (None, keys[0]), (None, keys[1])]
+    ids = [1, 2, 3, keys[4], 7]
 
     def listed(pairs: list[tuple[int, int]]) -> list[dict[str, str]]:
       return [
-        {"sk": self.fr_hex(keys[k][1]), "msg": MESSAGES[m][1].hex()}
+        {"sk": self.fr_hex(keys[k]), "msg": MESSAGES[m][1].hex()}
         for k, m in pairs
       ]
 
+    def signed(name: str | None, sk: int) -> tuple[str, dict]:
+      """Return the key of *sk* and its messages, each with the key."""
+      key, row = scalar(name, sk, "sk")
+      return key, {Key(msg.hex(), note): row for note, msg in MESSAGES}
+
+    thresholds: dict = {}
+    for threshold, count in THRESHOLDS:
+      thresholds.setdefault(str(threshold), {})[str(count)] = {
+        "msg": MESSAGES[1][1].hex(),
+        "coefficients": [self.fr_hex(k) for k in keys[:threshold]],
+        "ids": [self.fr_hex(i) for i in ids[:count]],
+      }
+
+    # The last three aggregates list a pair that signed nothing. Scalar 4 is
+    # an id of full width, and the id 7 follows a gap.
     return [
       *members,
       (
         "hash",
-        "The messages of the vectors of appendix J of RFC 9380, under the"
-        " tags of signatures and of proofs of possession.",
-        [
-          {"comment": note, "dst": self.dst(kind), "msg": msg.hex()}
-          for kind in ("SIG", "POP")
+        "The messages of appendix J of RFC 9380, under both tags.",
+        {
+          Key(msg.hex(), note): {
+            kind.lower(): {"dst": self.dst(kind)} for kind in ("SIG", "POP")
+          }
           for note, msg in HASH_MESSAGES
-        ],
+        },
       ),
       (
         "sign",
-        "Secret keys and the messages they sign. The keys are the least,"
-        " the greatest, and scalars 0 and 1.",
-        [
-          {"comment": f"{key}, {note}", "sk": self.fr_hex(sk), "msg": msg.hex()}
-          for key, sk in signers
-          for note, msg in MESSAGES
-        ],
+        "Secret keys and the messages they sign.",
+        dict(signed(name, sk) for name, sk in signers),
       ),
       (
         "aggregate",
-        "Signers whose signatures add up, and the pairs of a key and a"
-        " message listed against the sum. The keys are scalars 0 to 2. The"
-        " first three list their signers, and the last three list a pair"
-        " that signed nothing.",
+        "Signers whose signatures add up, and the pairs listed against them.",
         [
-          {
-            "comment": note,
-            "signers": listed(signed),
-            "listed": listed(other or signed),
-          }
-          for note, signed, other in AGGREGATES
+          Noted(
+            note,
+            {"signers": listed(signing), "listed": listed(other or signing)},
+          )
+          for note, signing, other in AGGREGATES
         ],
       ),
       (
         "threshold",
-        "Coefficients of a secret polynomial, the constant first, and the"
-        " ids of the shares that sign abc. The coefficients are scalars 0"
-        " to 2. The ids are 1 to 3, scalar 4 of full width, and 7 past a"
-        " gap. Each degree is recovered from exactly enough shares and from"
-        " more.",
-        [
-          {
-            "comment": f"{threshold} of {count} shares",
-            "msg": MESSAGES[1][1].hex(),
-            "coefficients": [self.fr_hex(k) for _, k in keys[:threshold]],
-            "ids": [self.fr_hex(i) for i in ids[:count]],
-          }
-          for threshold, count in THRESHOLDS
-        ],
+        "Coefficients of a polynomial, the constant first, and the ids that"
+        " sign abc, by threshold and count.",
+        thresholds,
       ),
     ]
 
 
-def render(header: str, members: list[Member]) -> str:
-  """Return JSON whose members each follow a comment."""
+def comment(note: str, pad: str) -> str:
+  """Return *note* as a comment line at *pad*, within `COLUMNS`."""
+  line = f"{pad}// {note}"
+  require(len(line) <= COLUMNS, f"the note {note!r} spans lines")
+  return line + "\n"
 
-  def comment(text: str, indent: str) -> list[str]:
-    wrapped = textwrap.wrap(
-      text, WIDTH, break_long_words=False, break_on_hyphens=False
-    )
-    return [f"{indent}// {line}" for line in wrapped]
 
-  lines = [*comment(header, ""), "{"]
-  for index, (key, note, value) in enumerate(members):
-    body = json.dumps(value, indent=2).replace("\n", "\n  ")
-    comma = "" if index + 1 == len(members) else ","
-    lines += [*comment(note, "  "), f'  "{key}": {body}{comma}']
-  return "\n".join([*lines, "}"]) + "\n"
+def dump(value: object, pad: str = "") -> str:
+  """Return *value* as JSON, with the notes of `Key` and `Noted` above them.
+
+  Without notes, the layout is that of `json.dumps` with an indent of 2.
+  """
+  inner = pad + "  "
+  if isinstance(value, dict) and value:
+    items = [
+      (comment(k.note, inner) if isinstance(k, Key) else "")
+      + f"{inner}{json.dumps(str(k))}: {dump(v, inner)}"
+      for k, v in value.items()
+    ]
+    return "{\n" + ",\n".join(items) + f"\n{pad}}}"
+  if isinstance(value, list) and value:
+    items = [
+      comment(v.note, inner) + f"{inner}{dump(v.value, inner)}"
+      if isinstance(v, Noted)
+      else f"{inner}{dump(v, inner)}"
+      for v in value
+    ]
+    return "[\n" + ",\n".join(items) + f"\n{pad}]"
+  return json.dumps(value)
+
+
+def noted(out: object, given: object) -> object:
+  """Return *out* with the notes that *given* holds above what they share."""
+  if isinstance(out, dict) and isinstance(given, dict):
+    keys = {str(key): key for key in given}
+    return {keys.get(k, k): noted(v, given.get(k)) for k, v in out.items()}
+  if isinstance(out, list) and isinstance(given, list):
+    return [
+      Noted(g.note, v) if isinstance(g, Noted) else v
+      for v, g in zip(out, given, strict=True)
+    ]
+  return out
+
+
+def annotate(body: bytes | str, members: list[Member]) -> str:
+  """Return the JSON *body* with the notes of the inputs its rows answer."""
+  inputs = {name: rows for name, _, rows in members}
+  corpus = {
+    section: noted(rows, inputs["mul" if section[:4] == "mul_" else section])
+    for section, rows in json.loads(body).items()
+  }
+  return dump(corpus) + "\n"
+
+
+def render(members: list[Member]) -> str:
+  """Return JSON5 whose members each follow a note of one line."""
+  return dump({Key(key, note): value for key, note, value in members}) + "\n"
 
 
 def main() -> None:
@@ -889,27 +915,13 @@ def main() -> None:
   parser.add_argument("output", choices=["curve", "inputs"])
   args = parser.parse_args()
   derived = Derived()
-  exception = (
-    " It is this crate's own derivation, kept as an exception to the rule"
-    " that corpora hold third-party values, so that the generator programs"
-    " and the crate read one curve."
-  )
+  # Both outputs are this crate's own derivation, kept as an exception to the
+  # rule that corpora hold third-party values, so that the generator programs
+  # and the crate read one curve.
   if args.output == "curve":
-    header = (
-      f"The constants of BLS24-{CHOICE.bits}, which gen_bls24_curve.py"
-      f" derives from the seed.{exception} A number in quotes is big-endian"
-      " hex."
-    )
-    text = render(header, derived.curve_members())
+    text = render(derived.curve_members())
   else:
-    header = (
-      f"The inputs of the generator programs of BLS24-{CHOICE.bits}, which"
-      f" gen_bls24_curve.py derives.{exception} Scalar i is hash_to_field"
-      " of RFC 9380, section 5.2, into the scalars. Its message is the four"
-      " big-endian bytes of i, its tag is BELLS_TEST_SCALAR_, and it"
-      f" expands by {derived.expand_hash} at k = {derived.choice.level}."
-    )
-    text = render(header, derived.input_members())
+    text = render(derived.input_members())
   sys.stdout.buffer.write(text.encode("latin-1"))
 
 

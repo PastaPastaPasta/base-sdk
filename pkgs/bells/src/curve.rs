@@ -160,9 +160,7 @@ impl<C: CurveSpec> Projective<C> {
   ///
   /// # References
   ///
-  /// - Sections 2 and 3, "Preliminaries" and "Complete addition formulas",
-  ///   "Complete addition formulas for prime order elliptic curves", IACR
-  ///   ePrint 2015/1060 <https://eprint.iacr.org/2015/1060>
+  /// - Sections 2 and 3, "Preliminaries" and "Complete addition formulas", "Complete addition formulas for prime order elliptic curves", IACR ePrint 2015/1060 <https://eprint.iacr.org/2015/1060>
   ///
   ///   > Then either X3 , Y3 and Z3 are all zero at P and Q, or else
   ///   > (X3 : Y3 : Z3 ) is an element of E(K) and is equal to P + Q. If the
@@ -172,8 +170,7 @@ impl<C: CurveSpec> Projective<C> {
   ///   > Bosma and Lenstra prove that a pair of points (P, Q) is exceptional
   ///   > for this addition law if and only if P - Q is a point of order two.
   ///
-  /// - Section 2.2.1, "Elliptic Curves over Fp", SEC 1: Elliptic Curve
-  ///   Cryptography, version 2.0 <https://www.secg.org/sec1-v2.pdf>
+  /// - Section 2.2.1, "Elliptic Curves over Fp", SEC 1: Elliptic Curve Cryptography, version 2.0 <https://www.secg.org/sec1-v2.pdf>
   ///
   ///   > 3. Rule to add two points with the same x-coordinates when the points
   ///   > are either distinct or have y-coordinate 0

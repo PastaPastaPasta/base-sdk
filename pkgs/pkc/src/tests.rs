@@ -242,8 +242,11 @@ pub mod bls24 {
   lib_only! {
     use crate::bls::BlsShareId;
     use crate::bls24::BLS24_SK_LEN;
+    use crate::prelude::*;
 
+    use dash_dev::Corpus;
     use dash_types::Numeric;
+    use serde::de::DeserializeOwned;
 
     /// Key material, one seed per signer.
     pub const SEEDS: [[u8; 32]; 3] = [[1u8; 32], [2u8; 32], [3u8; 32]];
@@ -285,6 +288,12 @@ pub mod bls24 {
       let mut bytes = [0u8; BLS24_SK_LEN];
       bytes[BLS24_SK_LEN - 1] = v;
       bytes
+    }
+
+    /// The rows of the section `name` of the corpus `bls24_<name>`, keyed
+    /// twice, each with both of its keys.
+    pub fn nested_rows<T: DeserializeOwned>(name: &str) -> Vec<(String, String, T)> {
+      Corpus::open(env!("CARGO_MANIFEST_DIR"), &format!("bls24_{name}")).nested_rows(name)
     }
   }
 }

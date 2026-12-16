@@ -6,6 +6,8 @@ requires-python = ">=3.11"
 [project.optional-dependencies]
 corpora = [
   "kyber-py>=1.2.0",
+  "passagemath-repl>=10.8.16",
+  "passagemath-schemes>=10.8.16",
   "tlslite-ng>=0.8.2",
 ]
 dev = ["dash-base-sdk[tools,lib]"]
@@ -30,6 +32,9 @@ tools = [
 [build-system]
 requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
+
+[tool.uv]
+exclude-dependencies = ["ipykernel", "ipython", "ipywidgets", "jupyter-client"]
 
 [tool.pytest.ini_options]
 python_files = ["test_*.py", "*_test.py", "preprocess.py"]

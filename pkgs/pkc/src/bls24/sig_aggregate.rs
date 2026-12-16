@@ -166,7 +166,9 @@ mod tests {
   use super::*;
   use crate::tests::bls24::SEEDS;
 
+  use dash_dev::{arr_from_hex, vec_from_hex, Corpus};
   use rstest::rstest;
+  use serde::Deserialize;
   use zeroize::Zeroize;
 
   fn keys() -> Vec<Bls24SecretKey> {
@@ -277,5 +279,48 @@ mod tests {
       sum.fast_verify_aggregates_digest(&digest, &[]),
       Err(BlsError::EmptyAggregation)
     );
+  }
+
+  #[derive(Deserialize)]
+  struct AggregateVector {
+    pks: Vec<String>,
+    msgs: Vec<String>,
+    sig: String,
+    out: Verified,
+  }
+
+  /// SageMath's verdict on an aggregate signature, by its pairing product.
+  #[derive(Clone, Copy, Deserialize)]
+  #[serde(rename_all = "snake_case")]
+  enum Verified {
+    Valid,
+    Invalid,
+  }
+
+  /// AggregateVerify, and FastAggregateVerify where one message is signed,
+  /// against SageMath.
+  #[rstest]
+  fn aggregate_verification_matches_vectors() {
+    let vectors: Vec<AggregateVector> =
+      Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls24_aggregate").vectors("aggregate");
+    for (case, v) in vectors.into_iter().enumerate() {
+      let pks: Vec<Bls24PublicKey> = v
+        .pks
+        .iter()
+        .map(|pk| Bls24PublicKey::from_bytes(&arr_from_hex(pk)).unwrap())
+        .collect();
+      let pks: Vec<&Bls24PublicKey> = pks.iter().collect();
+      let msgs: Vec<Vec<u8>> = v.msgs.iter().map(|msg| vec_from_hex(msg)).collect();
+      let msgs: Vec<&[u8]> = msgs.iter().map(Vec::as_slice).collect();
+      let sig = Bls24Signature::from_bytes(&arr_from_hex(&v.sig)).unwrap();
+      let expected = match v.out {
+        Verified::Valid => Ok(()),
+        Verified::Invalid => Err(BlsError::VerifyFailed),
+      };
+      assert_eq!(sig.verify_aggregates_messages(&msgs, &pks), expected, "{case}");
+      if msgs.iter().all(|msg| *msg == msgs[0]) {
+        assert_eq!(sig.fast_verify_aggregates_message(msgs[0], &pks), expected, "{case}");
+      }
+    }
   }
 }

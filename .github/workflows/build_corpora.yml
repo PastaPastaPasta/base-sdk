@@ -107,6 +107,7 @@ jobs:
         run: |
           pkgs/pkc/contrib/regen.py
           pkgs/bells/contrib/regen.py
+          pkgs/pkc/contrib/regen_bls24.py
           pkgs/pkc/contrib/regen_acvp.py
           pkgs/pkc/contrib/regen_hke.py
 

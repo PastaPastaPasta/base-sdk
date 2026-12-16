@@ -177,6 +177,34 @@ impl Corpus {
     serde_json::from_value(val.clone()).unwrap_or_else(|e| panic!("{}: section '{section}': {e}", self.name))
   }
 
+  /// Returns a section of typed rows, each under its key.
+  ///
+  /// # Panics
+  ///
+  /// Panics if the section is missing, empty, or is not an object of `T`.
+  pub fn rows<T: DeserializeOwned>(&self, section: &str) -> BTreeMap<String, T> {
+    let rows: BTreeMap<String, T> = self.value(section);
+    assert!(!rows.is_empty(), "{}: section '{section}' empty", self.name);
+    rows
+  }
+
+  /// Returns a section of typed rows keyed twice, each with both of its keys.
+  ///
+  /// # Panics
+  ///
+  /// Panics if the section or an object within it is missing, empty, or is not
+  /// an object of `T`.
+  pub fn nested_rows<T: DeserializeOwned>(&self, section: &str) -> Vec<(String, String, T)> {
+    self
+      .rows::<BTreeMap<String, T>>(section)
+      .into_iter()
+      .flat_map(|(outer, inner)| {
+        assert!(!inner.is_empty(), "{}: section '{section}', '{outer}' empty", self.name);
+        inner.into_iter().map(move |(key, v)| (outer.clone(), key, v))
+      })
+      .collect()
+  }
+
   /// Returns the whole document as one typed value, for files whose root is
   /// not an object of sections.
   ///

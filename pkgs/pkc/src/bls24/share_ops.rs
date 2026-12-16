@@ -355,10 +355,13 @@ fn id_scalars(ids: &[BlsShareId]) -> Result<Vec<B24509Scalar>, BlsError> {
 mod tests {
   use super::*;
   use crate::bls24::BLS24_SK_LEN;
-  use crate::tests::bls24::{make_id, small_scalar, SEEDS};
+  use crate::tests::bls24::{make_id, nested_rows, small_scalar, SEEDS};
 
   use dash_dev::rng::{ReplayRng, SeededRng};
+  use dash_dev::{arr_from_hex, vec_from_hex};
+  use dash_types::Numeric;
   use rstest::rstest;
+  use serde::Deserialize;
   use zeroize::Zeroize;
 
   fn ids(n: u32) -> Vec<BlsShareId> {
@@ -621,6 +624,86 @@ mod tests {
       assert_eq!(
         Bls24Signature::recover_shares(&sigs.iter().collect::<Vec<_>>()),
         Err(expected)
+      );
+    }
+  }
+
+  #[derive(Deserialize)]
+  struct ThresholdVector {
+    msg: String,
+    ids: Vec<String>,
+    master_sks: Vec<String>,
+    master_pks: Vec<String>,
+    sk_shares: Vec<String>,
+    pk_shares: Vec<String>,
+    sig_shares: Vec<String>,
+    sig: String,
+  }
+
+  /// The participant id of a scalar in big-endian hex, if the scalar fits
+  /// the 32 bytes of an id.
+  fn share_id(hex: &str) -> Option<BlsShareId> {
+    let bytes = vec_from_hex(hex);
+    let (high, low) = bytes.split_at(bytes.len() - BLS_ID_LEN);
+    high
+      .iter()
+      .all(|&byte| byte == 0)
+      .then(|| BlsShareId::from_lendian(low.try_into().unwrap()))
+  }
+
+  /// Shares of keys and signatures against SageMath, by threshold and count,
+  /// and what they recover. A scalar wider than an id names no participant, so
+  /// its share only signs, and the remaining shares still reach the threshold.
+  #[rstest]
+  fn recovery_matches_vectors() {
+    let read_sk = |hex: &String| Bls24SecretKey::from_bytes(&arr_from_hex(hex)).unwrap();
+    let read_pk = |hex: &String| Bls24PublicKey::from_bytes(&arr_from_hex(hex)).unwrap();
+    let read_sig = |hex: &String| Bls24Signature::from_bytes(&arr_from_hex(hex)).unwrap();
+    for (threshold, count, v) in nested_rows::<ThresholdVector>("threshold") {
+      let case = format!("{threshold} of {count}");
+      let (threshold, count): (usize, usize) = (threshold.parse().unwrap(), count.parse().unwrap());
+      assert_eq!([&v.master_sks, &v.master_pks].map(Vec::len), [threshold; 2], "{case}");
+      let shares = [&v.ids, &v.sk_shares, &v.pk_shares, &v.sig_shares];
+      assert_eq!(shares.map(Vec::len), [count; 4], "{case}");
+
+      let msg = vec_from_hex(&v.msg);
+      let master_sks: Vec<Bls24SecretKey> = v.master_sks.iter().map(read_sk).collect();
+      let master_pks: Vec<Bls24PublicKey> = v.master_pks.iter().map(read_pk).collect();
+      let master_sigs: Vec<Bls24Signature> = master_sks.iter().map(|sk| sk.sign_message(&msg)).collect();
+      let master_sks: Vec<&Bls24SecretKey> = master_sks.iter().collect();
+      let master_pks: Vec<&Bls24PublicKey> = master_pks.iter().collect();
+      let master_sigs: Vec<&Bls24Signature> = master_sigs.iter().collect();
+
+      let (mut sk_shares, mut pk_shares, mut sig_shares) = (Vec::new(), Vec::new(), Vec::new());
+      for (i, id) in v.ids.iter().enumerate() {
+        let sk = read_sk(&v.sk_shares[i]);
+        let (pk, sig) = (read_pk(&v.pk_shares[i]), read_sig(&v.sig_shares[i]));
+        assert_eq!(sk.public_key(), pk, "{case}");
+        assert_eq!(sk.sign_message(&msg), sig, "{case}");
+        assert_eq!(pk.verify_message(&msg, &sig), Ok(()), "{case}");
+        let Some(id) = share_id(id) else { continue };
+        assert_eq!(Bls24SecretKey::derive_share(&master_sks, &id).unwrap(), sk, "{case}");
+        assert_eq!(Bls24PublicKey::derive_share(&master_pks, &id), Ok(pk), "{case}");
+        assert_eq!(Bls24Signature::derive_share(&master_sigs, &id), Ok(sig), "{case}");
+        sk_shares.push(Bls24SkShare::new(id, sk));
+        pk_shares.push(Bls24PkShare::new(id, pk));
+        sig_shares.push(Bls24SigShare::new(id, sig));
+      }
+      assert!(pk_shares.len() >= threshold, "{case}");
+
+      let sk_shares: Vec<&Bls24SkShare> = sk_shares.iter().collect();
+      let pk_shares: Vec<&Bls24PkShare> = pk_shares.iter().collect();
+      let sig_shares: Vec<&Bls24SigShare> = sig_shares.iter().collect();
+      assert_eq!(
+        Bls24SecretKey::recover_shares(&sk_shares).unwrap(),
+        *master_sks[0],
+        "{case}"
+      );
+      assert_eq!(Bls24PublicKey::recover_shares(&pk_shares), Ok(*master_pks[0]), "{case}");
+      assert_eq!(
+        Bls24Signature::recover_shares(&sig_shares),
+        Ok(read_sig(&v.sig)),
+        "{case}"
       );
     }
   }

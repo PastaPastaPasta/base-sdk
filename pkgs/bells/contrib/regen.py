@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from common import fetch_submodule, git_out, submodule_pin, write_atomic
+from gen_bls24_curve import Derived, annotate
 from gen_keygen import load
 
 HERE = Path(__file__).resolve().parent
@@ -41,7 +42,13 @@ ROOT = HERE.parents[2]
 # The submodules pinned at the programs and vectors the corpora come from.
 SUBMODULES = [
   ROOT / "third_party" / name
-  for name in ("relic", "efficient-rust-pairings", "wycheproof")
+  for name in (
+    "relic",
+    "efficient-rust-pairings",
+    "wycheproof",
+    "draft-irtf-cfrg-hash-to-curve",
+    "snark-2-chains",
+  )
 ]
 
 # Where the corpora are written by default.
@@ -50,10 +57,11 @@ CORPUS = HERE.parent / "corpus"
 # Where the programs are built by default.
 BUILD = ROOT / "target" / "bells-corpus"
 
-# The source of each program that links a library.
+# The source of each generator program.
 PROGRAMS = {
   "kamel": HERE / "kamel" / "src" / "main.rs",
   "relic": HERE / "relic" / "gen_relic.cpp",
+  "sage": HERE / "gen_sage.py",
 }
 
 
@@ -100,8 +108,8 @@ def check_pins() -> None:
     print(f"regen: {path} at {pin}", file=sys.stderr)
 
 
-def build(out: Path, jobs: int) -> dict[str, Path]:
-  """Build the programs under *out* and return them by name.
+def build(out: Path, jobs: int) -> dict[str, list[str | Path]]:
+  """Build the programs under *out* and return their commands by name.
 
   The output goes to a log there, named in the error when a build fails.
   """
@@ -109,6 +117,8 @@ def build(out: Path, jobs: int) -> dict[str, Path]:
   kamel = out / "kamel"
   manifest = HERE / "kamel" / "Cargo.toml"
   out.mkdir(parents=True, exist_ok=True)
+  # SageMath keeps its state under DOT_SAGE, which is ~/.sage when unset.
+  os.environ["DOT_SAGE"] = str(out / "sage")
   log = out / "build.log"
   with log.open("wb") as sink:
     for cmd in [
@@ -140,8 +150,9 @@ def build(out: Path, jobs: int) -> dict[str, Path]:
       except RegenError as err:
         raise RegenError(f"the build failed, see {log}") from err
   return {
-    "kamel": kamel / "release" / "bells-corpus-kamel",
-    "relic": relic / "gen_relic",
+    "kamel": [kamel / "release" / "bells-corpus-kamel"],
+    "relic": [relic / "gen_relic"],
+    "sage": [sys.executable, PROGRAMS["sage"]],
   }
 
 
@@ -163,13 +174,21 @@ def derive(out: Path) -> dict[str, tuple[Path, bytes]]:
 
 def check_verdicts(name: str, body: bytes, inputs: Path) -> None:
   """Fail unless *body* decodes each abscissa as the derivation expects."""
+  # The kamel program decodes nothing.
+  if name == "bls24_509_kamel":
+    return
   expected, answered = load(inputs), json.loads(body)
   for section in ("decode_g1", "decode_g2"):
-    rows = zip(answered.get(section, []), expected[section], strict=False)
-    for got, want in rows:
-      if got["out"] != want["expect"]:
-        found = f"{got['out']} at {want['comment']}"
-        raise RegenError(f"{name} finds {found}, not {want['expect']}")
+    cases = {case: set(signs) for case, signs in expected[section].items()}
+    found = answered.get(section, {})
+    if {case: set(signs) for case, signs in found.items()} != cases:
+      raise RegenError(f"{name} decodes other abscissas in {section}")
+    for case, signs in found.items():
+      for sign, got in signs.items():
+        want = expected[section][case][sign]["expect"]
+        if got["out"] != want:
+          verdict = f"{got['out']} at {case}, {sign}"
+          raise RegenError(f"{name} finds {verdict}, not {want}")
 
 
 def write(path: Path, program: Path, body: bytes) -> None:
@@ -220,15 +239,16 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
   args = parse_args()
   check_pins()
+  inputs = Derived().input_members()
   programs = build(args.build.resolve(), args.jobs)
   derived = args.build.resolve() / "derived"
   output = derive(derived)
   read = [derived / f"bls24_509_{kind}.json5" for kind in ("curve", "inputs")]
   for program, source in PROGRAMS.items():
     name = f"bls24_509_{program}"
-    body = run([programs[program], *read])
+    body = run([*programs[program], *read])
     check_verdicts(name, body, read[1])
-    output[name] = (source, body)
+    output[name] = (source, annotate(body, inputs).encode())
   keygen = HERE / "gen_keygen.py"
   constants = derived / "bls24_509_curve.json5"
   output["bls24_509_keygen"] = (
