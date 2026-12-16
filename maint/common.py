@@ -59,6 +59,12 @@ CXX_INCLUDES: dict[str, tuple[str, ...]] = {
   "fuzz/pow": ("third_party/sphlib/c",),
   # `dash_ffi_c` builds the tests against the binding's and the shared headers.
   "pkgs/pkc/ffi/c/tests": ("meta/ffi/include", "pkgs/pkc/ffi/c/include"),
+  "pkgs/pkc/ffi/cxx/src": (
+    "meta/ffi/include",
+    "pkgs/pkc/ffi/c/include",
+    "pkgs/pkc/ffi/cxx/include",
+    "pkgs/pkc/ffi/cxx/src",
+  ),
   "pkgs/pow/ffi/c/tests": ("meta/ffi/include", "pkgs/pow/ffi/c/include"),
   # The last build of `regen.py`, absent until it runs.
   "pkgs/bells/contrib/relic": (
@@ -84,6 +90,7 @@ CXX_VENDORED: tuple[str, ...] = ("meta/ffi/include/dashpay/_private/tl",)
 CXX_STDS: dict[str, str] = {
   "pkgs/bells/contrib/relic": "c++20",
   "pkgs/pkc/contrib": "c++20",
+  "pkgs/pkc/ffi/cxx/src": "c++20",
 }
 
 # Assumed base branch for codebase.
