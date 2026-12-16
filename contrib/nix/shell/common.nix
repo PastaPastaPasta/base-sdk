@@ -53,9 +53,12 @@ let
     targets:
     import ../mods/rust.nix {
       inherit lib;
-      default = "nightly";
+      default = "stable";
+      # `rustfmt.toml` sets options only a nightly rustfmt reads, so this one
+      # formats while the stable toolchain builds.
+      rustfmt = pkgs.rust-bin.nightly."2026-02-24".rustfmt;
       toolchains = {
-        nightly = bare (
+        stable = bare (
           (pkgs.rust-bin.fromRustupToolchainFile (root + "/rust-toolchain.toml")).override {
             inherit targets;
           }
