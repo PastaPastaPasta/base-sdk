@@ -1,0 +1,69 @@
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
+
+#pragma once
+
+#include <dashpay/pkc/bls/error.hpp>
+#include <dashpay/pkc/bls/share_id.hpp>
+#include <dashpay/pkc/bls24.h>
+#include <dashpay/pkc/bls24/sign.hpp>
+
+#include <array>
+#include <compare>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+namespace dashpay::pkc {
+/** Bytes in a compressed public key, a point in G2. */
+inline constexpr size_t kBls24PkLen{DASHPKC_BLS24_PK_SIZE};
+
+/** Bytes in a secret key, a big-endian scalar. */
+inline constexpr size_t kBls24SkLen{DASHPKC_BLS24_SK_SIZE};
+
+class Bls24SecretKey;
+
+/** A public key, valid since it parsed. */
+class Bls24PublicKey
+{
+  friend class Bls24SecretKey;
+  friend _details::BlsFfi;
+
+private:
+  //! Public key, managed by library
+  dashpkc_bls24_pk m_raw{};
+
+private:
+  Bls24PublicKey() = default;
+
+public:
+  friend bool operator==(const Bls24PublicKey& a, const Bls24PublicKey& b)
+  {
+    return std::to_array(a.m_raw.bytes) == std::to_array(b.m_raw.bytes);
+  }
+
+  friend std::strong_ordering operator<=>(const Bls24PublicKey& a, const Bls24PublicKey& b)
+  {
+    return std::to_array(a.m_raw.bytes) <=> std::to_array(b.m_raw.bytes);
+  }
+
+  /**
+   * Parses a public key.
+   *
+   * @param[in] bytes The compressed point.
+   *
+   * @return The key, or the failure.
+   */
+  static BlsResult<Bls24PublicKey> from_bytes(std::span<const uint8_t, kBls24PkLen> bytes);
+
+  /**
+   * Copies the encoding.
+   *
+   * @return The compressed point.
+   */
+  [[nodiscard]] std::array<uint8_t, kBls24PkLen> to_bytes() const;
+};
+} // namespace dashpay::pkc

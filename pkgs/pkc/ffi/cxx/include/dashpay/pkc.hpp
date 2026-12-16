@@ -8,3 +8,4 @@
 
 #include <dashpay/pkc/bls/error.hpp>
 #include <dashpay/pkc/bls/share_id.hpp>
+#include <dashpay/pkc/bls24.hpp>

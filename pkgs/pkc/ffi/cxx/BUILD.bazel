@@ -5,7 +5,10 @@ target_library_cc(
     headers = glob(["include/**/*.hpp"]),
     package = "dash-pkc++",
     sources = glob(
-        ["src/**/*.cpp"],
+        [
+            "src/**/*.cpp",
+            "src/**/*.h",
+        ],
         exclude = ["src/tests/**"],
     ),
     version_from = "dash-pkc",
@@ -14,6 +17,7 @@ target_library_cc(
 
 target_binary_cc(
     name = "test_dashpkc",
+    headers = glob(["src/tests/**/*.h"]),
     sources = glob(["src/tests/**/*.cpp"]),
     test = True,
     deps = [
