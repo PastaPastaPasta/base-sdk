@@ -10,8 +10,8 @@ load("@crate_manifests//:manifests.bzl", "CRATES")
 load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 load("@rules_pkg//pkg:install.bzl", "pkg_install")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "pkg_mklink")
-load("//bazel/rust:manifest.bzl", "abi", "pkg_config", "release", "resource_script")
 load("//bazel/rust:targets.bzl", "dash_rust_shared_library", "dash_rust_static_library")
+load(":metadata.bzl", "abi", "pkg_config", "release", "resource_script")
 
 # Per system, the libraries a program adds to link the static library, out of
 # those rustc reports with `--print=native-static-libs`. A glibc compiler
