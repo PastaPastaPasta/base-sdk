@@ -24,7 +24,7 @@ import rust
 predicate usesSecretBridge(TypeItem t) {
   exists(Impl i, TypeAlias ta |
     i.getSelf() = t and
-    implTraitName(i) = "Encodable" and
+    implTraitName(i) = "Encode" and
     ta = implItem(i) and
     nameOf(ta) = "Encoder" and
     typeHead(ta.getTypeRepr()) = "ArrEncoder"
@@ -34,7 +34,7 @@ predicate usesSecretBridge(TypeItem t) {
 from TypeItem t
 where
   Secrets::enforcedSecretType(t) and
-  implementsTrait(t, "Encodable") and
+  implementsTrait(t, "Encode") and
   not usesSecretBridge(t) and
   not Secrets::ignoreLeakAt(t)
 select t, "secret wire type stages through a non-wiping encoder"
