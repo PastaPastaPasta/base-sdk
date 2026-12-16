@@ -121,6 +121,31 @@ public:
    */
   BlsResult<Bls24Signature> prove_possession() const;
 
+  /**
+   * Adds a tweak to this key, modulo the group order.
+   *
+   * @param[in] tweak The tweak.
+   *
+   * @return The sum, or the failure.
+   */
+  BlsResult<Bls24SecretKey> add_tweak(const std::array<uint8_t, kBls24SkLen>& tweak) const;
+
+  /**
+   * Multiplies this key by a tweak, modulo the group order.
+   *
+   * @param[in] tweak The nonzero tweak.
+   *
+   * @return The product, or the failure.
+   */
+  BlsResult<Bls24SecretKey> mul_tweak(const std::array<uint8_t, kBls24SkLen>& tweak) const;
+
+  /**
+   * Negates this key, modulo the group order.
+   *
+   * @return The negation, or the failure.
+   */
+  BlsResult<Bls24SecretKey> negate() const;
+
 private:
   /**
    * Lays copies of secret keys end to end.

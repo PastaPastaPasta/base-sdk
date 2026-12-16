@@ -96,5 +96,30 @@ public:
    * @return Nothing when the proof verifies, or BlsError::VerifyFailed.
    */
   BlsResult<void> verify_possession(const Bls24Signature& pop) const;
+
+  /**
+   * Adds the generator times a tweak to this key.
+   *
+   * @param[in] tweak The tweak.
+   *
+   * @return The sum, or the failure.
+   */
+  BlsResult<Bls24PublicKey> add_tweak(const std::array<uint8_t, kBls24SkLen>& tweak) const;
+
+  /**
+   * Multiplies this key by a tweak.
+   *
+   * @param[in] tweak The nonzero tweak.
+   *
+   * @return The product, or the failure.
+   */
+  BlsResult<Bls24PublicKey> mul_tweak(const std::array<uint8_t, kBls24SkLen>& tweak) const;
+
+  /**
+   * Negates this key.
+   *
+   * @return The negation, or the failure.
+   */
+  BlsResult<Bls24PublicKey> negate() const;
 };
 } // namespace dashpay::pkc
