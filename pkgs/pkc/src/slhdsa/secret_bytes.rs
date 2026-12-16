@@ -8,10 +8,10 @@
 
 use dash_types::make_sbytes;
 
-/// Raw SLH-DSA-SHA2-192s secret key (seed) length.
-pub const SLHDSA_SK_LEN: usize = 72;
+/// Raw SLH-DSA-SHA2-128s secret key (seed) length.
+pub const SLHDSA_SK_LEN: usize = 48;
 
 make_sbytes! {
-  /// SLH-DSA-SHA2-192s secret key seed, `SK.seed || SK.prf || PK.seed`.
+  /// SLH-DSA-SHA2-128s secret key seed, `SK.seed || SK.prf || PK.seed`.
   SlhDsaSkBytes, SLHDSA_SK_LEN, nocodec
 }

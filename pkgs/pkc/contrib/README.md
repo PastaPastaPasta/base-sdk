@@ -33,9 +33,9 @@ published test suite, or SageMath over the derivation of bells.
 | `mlkem_768.json5` | _Not applicable_ | | | | | | ✅ |
 | `mlkem_768_encaps.json5` | _Not applicable_ | | | | | | ✅ |
 | `mlkem_768_keygen_seed.json5` | _Not applicable_ | | | | | | ✅ |
-| `slhdsa_sha2_192s_keygen.json5` | `regen_acvp.py` | | | | ✅ | | |
-| `slhdsa_sha2_192s_sign.json5` | `regen_acvp.py` | | | | ✅ | | |
-| `slhdsa_sha2_192s_verify.json5` | `regen_acvp.py` | | | | ✅ | | |
+| `slhdsa_sha2_128s_keygen.json5` | `regen_acvp.py` | | | | ✅ | | |
+| `slhdsa_sha2_128s_sign.json5` | `regen_acvp.py` | | | | ✅ | | |
+| `slhdsa_sha2_128s_verify.json5` | `regen_acvp.py` | | | | ✅ | | |
 
 The programs here write the BLS12 corpora from libraries used by the release implementation. Each program prints its
 corpus on stdout.
@@ -66,7 +66,7 @@ The BLS24 corpora sign, deal shares and aggregate the inputs of `pkgs/bells/corp
 bells' `gen_sage.py`, the reference code of RFC 9380 that it hashes by and the Miller loop of snark-2-chains that it
 pairs by. `pkgs/bells/contrib/README.md` describes how they key their rows.
 
-The SLH-DSA corpora hold the SLH-DSA-SHA2-192s test groups of NIST's ACVP-Server, as the published files cover every
+The SLH-DSA corpora hold the SLH-DSA-SHA2-128s test groups of NIST's ACVP-Server, as the published files cover every
 parameter set are heavy to read and process. `regen_acvp.py` writes them from the commit pinned by the
 `third_party/acvp-server` submodule.
 

@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-//! SLH-DSA-SHA2-192s (FIPS 205) signatures.
+//! SLH-DSA-SHA2-128s (FIPS 205) signatures.
 
 mod context;
 mod error;

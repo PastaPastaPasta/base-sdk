@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-//! SLH-DSA-SHA2-192s public key.
+//! SLH-DSA-SHA2-128s public key.
 
 use super::context::SlhDsaCtxStr;
 use super::error::SlhDsaError;
@@ -16,20 +16,20 @@ use dash_types::type_id::Unencodable;
 use dash_types::{qtypestr, type_cvrt};
 use hex_conservative::DisplayHex;
 use hybrid_array::Array;
-use slh_dsa::{Sha2_192s, VerifyingKey};
+use slh_dsa::{Sha2_128s, VerifyingKey};
 
 use core::fmt::{Debug, Formatter, Result as FmtResult};
 use core::hash::{Hash, Hasher};
 
-/// An SLH-DSA-SHA2-192s public key.
+/// An SLH-DSA-SHA2-128s public key.
 #[derive(Clone)]
 #[cfg_attr(feature = "codec", derive(Unencodable))]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(into = "SlhDsaPkBytes", from = "SlhDsaPkBytes"))]
-pub struct SlhDsaPublicKey(VerifyingKey<Sha2_192s>);
+pub struct SlhDsaPublicKey(VerifyingKey<Sha2_128s>);
 
 impl SlhDsaPublicKey {
-  pub(super) fn from_inner(inner: VerifyingKey<Sha2_192s>) -> Self {
+  pub(super) fn from_inner(inner: VerifyingKey<Sha2_128s>) -> Self {
     Self(inner)
   }
 
@@ -86,11 +86,11 @@ type_cvrt!(From<SlhDsaPkBytes> for SlhDsaPublicKey, |bytes| {
   Self::from_bytes(bytes.as_bytes())
 });
 
-type_cvrt!(From<SlhDsaPublicKey> for VerifyingKey<Sha2_192s>, |pk| {
+type_cvrt!(From<SlhDsaPublicKey> for VerifyingKey<Sha2_128s>, |pk| {
   pk.0.clone()
 });
 
-type_cvrt!(From<VerifyingKey<Sha2_192s>> for SlhDsaPublicKey, |inner| {
+type_cvrt!(From<VerifyingKey<Sha2_128s>> for SlhDsaPublicKey, |inner| {
   Self(inner.clone())
 });
 
@@ -123,7 +123,7 @@ mod tests {
   /// signatures or messages by verification.
   #[rstest]
   fn acvp_verify() {
-    for case in acvp_cases::<VerifyCase>("slhdsa_sha2_192s_verify") {
+    for case in acvp_cases::<VerifyCase>("slhdsa_sha2_128s_verify") {
       let pk =
         <[u8; SLHDSA_PK_LEN]>::try_from(vec_from_hex(&case.pk).as_slice()).map(|pk| SlhDsaPublicKey::from_bytes(&pk));
       let sig = <[u8; SLHDSA_SIG_LEN]>::try_from(vec_from_hex(&case.signature).as_slice())

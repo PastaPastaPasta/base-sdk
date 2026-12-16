@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-//! SLH-DSA-SHA2-192s secret key.
+//! SLH-DSA-SHA2-128s secret key.
 
 use super::context::SlhDsaCtxStr;
 use super::public_ops::SlhDsaPublicKey;
@@ -14,7 +14,7 @@ use crate::prelude::*;
 
 use dash_types::{qtypestr, type_cvrt};
 use rand_core::CryptoRng;
-use slh_dsa::{Sha2_192s, SigningKey, VerifyingKey};
+use slh_dsa::{Sha2_128s, SigningKey, VerifyingKey};
 use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
@@ -24,16 +24,16 @@ use core::fmt::{Debug, Formatter, Result as FmtResult};
 const N: usize = SLHDSA_SK_LEN / 3;
 
 /// Derives the key, and the root of its top tree, from its three seeds.
-fn expand(seed: &[u8; SLHDSA_SK_LEN]) -> Box<SigningKey<Sha2_192s>> {
+fn expand(seed: &[u8; SLHDSA_SK_LEN]) -> Box<SigningKey<Sha2_128s>> {
   let (sk_seed, rest) = seed.split_at(N);
   let (sk_prf, pk_seed) = rest.split_at(N);
   Box::new(SigningKey::slh_keygen_internal(sk_seed, sk_prf, pk_seed))
 }
 
-/// An SLH-DSA-SHA2-192s secret key, held as its seeds.
+/// An SLH-DSA-SHA2-128s secret key, held as its seeds.
 pub struct SlhDsaSecretKey(
   // The box keeps moves to a pointer copy.
-  Box<SigningKey<Sha2_192s>>,
+  Box<SigningKey<Sha2_128s>>,
 );
 
 impl SlhDsaSecretKey {
@@ -59,7 +59,7 @@ impl SlhDsaSecretKey {
 
   /// Derives the corresponding public key.
   pub fn public_key(&self) -> SlhDsaPublicKey {
-    let vk: &VerifyingKey<Sha2_192s> = (*self.0).as_ref();
+    let vk: &VerifyingKey<Sha2_128s> = (*self.0).as_ref();
     SlhDsaPublicKey::from_inner(vk.clone())
   }
 
@@ -117,11 +117,11 @@ type_cvrt!(From<SlhDsaSkBytes> for SlhDsaSecretKey, |bytes| {
   Self::from_bytes(bytes.as_bytes())
 });
 
-type_cvrt!(From<SlhDsaSecretKey> for SigningKey<Sha2_192s>, |sk| {
+type_cvrt!(From<SlhDsaSecretKey> for SigningKey<Sha2_128s>, |sk| {
   (*sk.0).clone()
 });
 
-type_cvrt!(From<SigningKey<Sha2_192s>> for SlhDsaSecretKey, |inner| {
+type_cvrt!(From<SigningKey<Sha2_128s>> for SlhDsaSecretKey, |inner| {
   // Re-derives the key from its seeds, so its public root always matches them.
   Self::from_bytes(&Self(Box::new(inner.clone())).to_bytes())
 });
@@ -164,7 +164,7 @@ mod tests {
 
   #[rstest]
   fn acvp_keygen() {
-    for case in acvp_cases::<KeygenCase>("slhdsa_sha2_192s_keygen") {
+    for case in acvp_cases::<KeygenCase>("slhdsa_sha2_128s_keygen") {
       let seed = arr_from_hex::<SLHDSA_SK_LEN>(&[case.sk_seed, case.sk_prf, case.pk_seed].concat());
       let sk = SlhDsaSecretKey::from_bytes(&seed);
       let pk = arr_from_hex::<SLHDSA_PK_LEN>(&case.pk);
@@ -181,7 +181,7 @@ mod tests {
   /// derive the public key.
   #[rstest]
   fn acvp_sign() {
-    for case in acvp_cases::<SignCase>("slhdsa_sha2_192s_sign") {
+    for case in acvp_cases::<SignCase>("slhdsa_sha2_128s_sign") {
       let full = vec_from_hex(&case.sk);
       let sk = SlhDsaSecretKey::from_bytes(&full[..SLHDSA_SK_LEN].try_into().unwrap());
       assert_eq!(
@@ -248,7 +248,7 @@ mod tests {
     // The backend encoding ends with the public root, which follows the seeds.
     let mut bytes = SigningKey::from(&alice_sk).to_bytes();
     bytes[SLHDSA_SK_LEN] ^= 1;
-    let mismatched = SigningKey::<Sha2_192s>::try_from(bytes.as_slice()).ok();
+    let mismatched = SigningKey::<Sha2_128s>::try_from(bytes.as_slice()).ok();
     let wrapped = mismatched
       .clone()
       .map(|inner| SlhDsaSecretKey(Box::new(inner)).public_key());

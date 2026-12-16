@@ -22,7 +22,7 @@ types
 | BLS24-509 | ✅ (AES-256-GCM keyed by HKDF-SHA256) | ✅ | Unsupported |
 | ML-DSA-65 | Not applicable | ✅ | Not applicable |
 | ML-KEM-768 | Unsupported | Not applicable | ✅ |
-| SLH-DSA-SHA2-192s | Not applicable | ✅ | Not applicable |
+| SLH-DSA-SHA2-128s | Not applicable | ✅ | Not applicable |
 
 The library additionally offers
 
@@ -76,7 +76,7 @@ This crate is `#![no_std]` + `alloc` by default.
 | `mlkem` | | Enables ML-KEM-768 ([FIPS 203](https://csrc.nist.gov/pubs/fips/203/final)) key encapsulation backed by [`ml-kem`](https://docs.rs/ml-kem). Byte types are available without enabling this feature. |
 | `portable` | | Disables optimizations that constrain CPU support for the target architecture. |
 | `serde` | | Enables support for encoding and decoding types using [`serde`](https://github.com/serde-rs/serde). Types serialized as their wire image also need `codec`. |
-| `slhdsa` | | Enables SLH-DSA-SHA2-192s ([FIPS 205](https://csrc.nist.gov/pubs/fips/205/final)) signatures backed by [`slh-dsa`](https://docs.rs/slh-dsa). Byte types are available without enabling this feature. |
+| `slhdsa` | | Enables SLH-DSA-SHA2-128s ([FIPS 205](https://csrc.nist.gov/pubs/fips/205/final)) signatures backed by [`slh-dsa`](https://docs.rs/slh-dsa). Byte types are available without enabling this feature. |
 
 ## Debug Builds
 

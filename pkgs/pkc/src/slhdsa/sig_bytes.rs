@@ -8,10 +8,10 @@
 
 use dash_types::make_bytes;
 
-/// Raw SLH-DSA-SHA2-192s signature length.
-pub const SLHDSA_SIG_LEN: usize = 16224;
+/// Raw SLH-DSA-SHA2-128s signature length.
+pub const SLHDSA_SIG_LEN: usize = 7856;
 
 make_bytes! {
-  /// SLH-DSA-SHA2-192s signature bytes.
+  /// SLH-DSA-SHA2-128s signature bytes.
   SlhDsaSigBytes, SLHDSA_SIG_LEN, fwd, nocodec
 }

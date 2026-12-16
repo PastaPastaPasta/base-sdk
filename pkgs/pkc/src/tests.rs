@@ -665,10 +665,10 @@ pub mod slhdsa {
   pub const MSG: &[u8] = b"dash-pkc test message";
 
   /// Seeds of one counting run, `SK.seed || SK.prf || PK.seed`.
-  pub const ALICE_SK: [u8; 72] = hex!(
-    "000102030405060708090a0b0c0d0e0f1011121314151617\
-     18191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f\
-     303132333435363738393a3b3c3d3e3f4041424344454647"
+  pub const ALICE_SK: [u8; 48] = hex!(
+    "000102030405060708090a0b0c0d0e0f\
+     101112131415161718191a1b1c1d1e1f\
+     202122232425262728292a2b2c2d2e2f"
   );
 
   lib_only! {
@@ -681,7 +681,7 @@ pub mod slhdsa {
     use serde::Deserialize;
 
     /// An unrelated seed, for tests that need two distinct keys.
-    pub const BOB_SK: [u8; 72] = [0xaa; 72];
+    pub const BOB_SK: [u8; 48] = [0xaa; 48];
 
     /// A context string, for tests that sign under one.
     pub const CTX: &[u8] = b"dash-pkc test context";

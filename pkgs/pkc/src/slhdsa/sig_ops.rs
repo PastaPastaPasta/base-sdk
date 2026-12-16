@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-//! SLH-DSA-SHA2-192s signature.
+//! SLH-DSA-SHA2-128s signature.
 
 use super::sig_bytes::{SlhDsaSigBytes, SLHDSA_SIG_LEN};
 
@@ -13,24 +13,24 @@ use dash_types::type_id::Unencodable;
 use dash_types::{qtypestr, type_cvrt};
 use hex_conservative::DisplayHex;
 use hybrid_array::Array;
-use slh_dsa::{Sha2_192s, Signature};
+use slh_dsa::{Sha2_128s, Signature};
 
 use core::fmt::{Debug, Formatter, Result as FmtResult};
 use core::hash::{Hash, Hasher};
 
-/// An SLH-DSA-SHA2-192s signature.
+/// An SLH-DSA-SHA2-128s signature.
 #[derive(Clone, PartialEq)]
 #[cfg_attr(feature = "codec", derive(Unencodable))]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(into = "SlhDsaSigBytes", from = "SlhDsaSigBytes"))]
-pub struct SlhDsaSignature(Signature<Sha2_192s>);
+pub struct SlhDsaSignature(Signature<Sha2_128s>);
 
 impl SlhDsaSignature {
-  pub(super) fn from_inner(inner: Signature<Sha2_192s>) -> Self {
+  pub(super) fn from_inner(inner: Signature<Sha2_128s>) -> Self {
     Self(inner)
   }
 
-  pub(super) fn as_inner(&self) -> &Signature<Sha2_192s> {
+  pub(super) fn as_inner(&self) -> &Signature<Sha2_128s> {
     &self.0
   }
 
@@ -68,11 +68,11 @@ type_cvrt!(From<SlhDsaSigBytes> for SlhDsaSignature, |bytes| {
   Self::from_bytes(bytes.as_bytes())
 });
 
-type_cvrt!(From<SlhDsaSignature> for Signature<Sha2_192s>, |sig| {
+type_cvrt!(From<SlhDsaSignature> for Signature<Sha2_128s>, |sig| {
   sig.0.clone()
 });
 
-type_cvrt!(From<Signature<Sha2_192s>> for SlhDsaSignature, |inner| {
+type_cvrt!(From<Signature<Sha2_128s>> for SlhDsaSignature, |inner| {
   Self(inner.clone())
 });
 
