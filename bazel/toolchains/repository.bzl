@@ -1,10 +1,23 @@
-"""Finds the `rustc` of the environment and links its sysroot for the toolchains.
+"""Finds the compilers of the environment and wraps them for the toolchains.
 
-`rust.bzl` turns what the repository rule links into registered
-toolchains.
+The repository rule reads what `cc-rs` and Cargo read, `CC_<triple>`,
+`CXX_<triple>`, `AR_<triple>` and their flags, plus the `rustc` in front of it.
+`cc.bzl` and `rust.bzl` turn what it wraps into registered toolchains.
 """
 
 load("//bazel/rust:workspace.bzl", "TRIPLES")
+
+# Tools a target may lack. A missing one becomes a script that says so when
+# run, so a build that never needs the tool is unaffected.
+_OPTIONAL_TOOLS = ["dlltool", "strip", "windres"]
+
+# Where GCC and Clang search besides their own directories. A cross compiler
+# from Guix reads the `CROSS_` ones.
+_SEARCH_PATHS = [
+    prefix + name
+    for prefix in ["", "CROSS_"]
+    for name in ["COMPILER_PATH", "CPATH", "CPLUS_INCLUDE_PATH", "C_INCLUDE_PATH", "LIBRARY_PATH"]
+]
 
 def constraints(name):
     """Returns the constraints a platform of the triple `name` meets."""
@@ -29,6 +42,121 @@ def _find(rctx, names, programs):
     if value:
         fail("`{}` names `{}`, which does not exist".format(names[0], value))
     return None
+
+def _wrap(rctx, out, path, flags = ""):
+    """Writes a script at `out` that runs `path`.
+
+    A script keeps the name the tool was installed under, which a driver may
+    read to find its own files or pick its language. An action runs with an
+    empty environment, so the script also carries the search paths.
+    """
+    rctx.watch(path)
+    exports = ["export {}='{}'\n".format(name, rctx.getenv(name)) for name in _SEARCH_PATHS if rctx.getenv(name)]
+
+    # The wrapper names the tool by its path alone. Its version, kept in a
+    # comment, makes an action cache tell a replaced tool from the old one.
+    version = rctx.execute([path, "--version"]).stdout.strip().partition("\n")[0]
+    version = "".join([c for c in version.elems() if c >= " " and c <= "~" and c not in "%&|<>^"])
+    rctx.file(out, "#!/bin/sh\n# {}\n{}exec '{}' {} \"$@\"\n".format(version, "".join(exports), path, flags), executable = True)
+
+def _wrap_ar(rctx, out, path):
+    """Writes a script at `out` that runs the archiver at `path`.
+
+    Bazel asks every archiver for deterministic members with `D`, which
+    Apple's `ar` does not know, so the script drops the modifier for it.
+    """
+    probe = rctx.execute([path, "rcsD", "probe.a", "/dev/null"])
+    rctx.delete("probe.a")
+    if probe.return_code == 0:
+        _wrap(rctx, out, path)
+        return
+    rctx.watch(path)
+    rctx.file(
+        out,
+        "#!/bin/sh\n[ \"$1\" = rcsD ] && shift && set -- rcs \"$@\"\nexec '{}' \"$@\"\n".format(path),
+        executable = True,
+    )
+
+def _stub(rctx, out, tool, name):
+    rctx.file(
+        out,
+        "#!/bin/sh\necho 'the environment provides no {} for {}' >&2\nexit 1\n".format(tool, name),
+        executable = True,
+    )
+
+def _include_dirs(rctx, wrapper, language):
+    """Returns the directories the compiler `wrapper` runs searches for headers.
+
+    The wrapper reads the flags as every compile does.
+    """
+    result = rctx.execute([rctx.path(wrapper), "-E", "-x", language, "-v", "/dev/null"])
+    if result.return_code != 0:
+        fail("`{}` cannot preprocess {}:\n{}".format(wrapper, language, result.stderr))
+    dirs = []
+    listing = result.stderr.partition("#include <...>")[2].partition("End of search list")[0]
+    for line in listing.splitlines()[1:]:
+        path = line.strip().removesuffix(" (framework directory)")
+        dirs.append(str(rctx.path(path).realpath) if rctx.path(path).exists else path)
+        dirs.append(path)
+    return dirs
+
+def _wrap_cc(rctx, name, host):
+    """Wraps the C toolchain of `name` as a package `cc.bzl` defines."""
+    key = name.replace("-", "_")
+    native = name == host
+
+    def variable(stem):
+        return [stem + "_" + key] + ([stem] if native else [])
+
+    cc = _find(rctx, variable("CC"), ["cc"] if native else [])
+    cxx = _find(rctx, variable("CXX"), ["c++"] if native else [])
+
+    # The binary tools are LLVM's, which serve every object format and run on
+    # every host.
+    ar = _find(rctx, variable("AR"), ["llvm-ar"])
+    package = "cc/{}/".format(name)
+
+    optional = {
+        "dlltool": _find(rctx, variable("DLLTOOL"), ["llvm-dlltool"]),
+        "strip": _find(rctx, variable("STRIP"), ["llvm-strip"]),
+        # The version resource of a DLL is written for LLVM's `windres`.
+        "windres": _find(rctx, variable("WINDRES"), ["llvm-windres"]),
+    }
+    for tool in _OPTIONAL_TOOLS:
+        if optional[tool]:
+            _wrap(rctx, package + tool, optional[tool])
+        else:
+            _stub(rctx, package + tool, tool, name)
+
+    if not (cc and cxx and ar):
+        rctx.file(package + "BUILD.bazel", "exports_files({})\n".format(repr(_OPTIONAL_TOOLS)))
+        return
+
+    cflags = _getenv(rctx, variable("CFLAGS")) or ""
+    cxxflags = _getenv(rctx, variable("CXXFLAGS")) or ""
+    _wrap(rctx, package + "cc", cc, cflags)
+    _wrap(rctx, package + "c++", cxx, cxxflags)
+    _wrap_ar(rctx, package + "ar", ar)
+    include_dirs = {d: None for d in _include_dirs(rctx, package + "cc", "c") + _include_dirs(rctx, package + "c++", "c++")}
+    rctx.file(package + "BUILD.bazel", """\
+load("@@//bazel/toolchains:cc.bzl", "env_cc_toolchain")
+
+exports_files({tools})
+
+env_cc_toolchain(
+    name = "toolchain",
+    host = {host},
+    include_dirs = {include_dirs},
+    strip = {strip},
+    triple = {triple},
+)
+""".format(
+        host = repr(host),
+        triple = repr(name),
+        include_dirs = repr(list(include_dirs)),
+        strip = repr(bool(optional["strip"])),
+        tools = repr(_OPTIONAL_TOOLS),
+    ))
 
 def _rustc(rctx):
     """Links the sysroot of the environment's `rustc`, and returns its facts."""
@@ -63,8 +191,21 @@ def _toolchains_repository_impl(rctx):
     rust = _rustc(rctx)
     if rust.host not in TRIPLES:
         fail("`{}` is not a supported host".format(rust.host))
+    for name in TRIPLES:
+        _wrap_cc(rctx, name, rust.host)
+
+    # rustc runs the `dsymutil` on `PATH` for a macOS library, whichever
+    # system builds it, and LLVM's runs on every host.
+    dsymutil = _find(rctx, ["DSYMUTIL"], ["llvm-dsymutil"])
+    if dsymutil:
+        rctx.symlink(dsymutil, "tools/dsymutil")
+    else:
+        _stub(rctx, "tools/dsymutil", "dsymutil", rust.host)
+
     rctx.file("BUILD.bazel", """\
 load("@@//bazel/toolchains:rust.bzl", "env_rust_toolchains")
+
+exports_files(["tools/dsymutil"])
 
 env_rust_toolchains(
     name = "rust",
@@ -84,6 +225,6 @@ env_rust_toolchains(
 
 toolchains_repository = repository_rule(
     implementation = _toolchains_repository_impl,
-    doc = "The `rustc` of the environment, wrapped as Rust toolchains.",
+    doc = "The compilers of the environment, wrapped as C, C++ and Rust toolchains.",
     local = True,
 )

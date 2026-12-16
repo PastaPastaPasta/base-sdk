@@ -5,8 +5,8 @@
 [
   mods.cxx
   mods.fhs
+  mods.llvm
   mods.nixpkgs
   mods.python
   mods.rust
-  mods.wasm
 ]

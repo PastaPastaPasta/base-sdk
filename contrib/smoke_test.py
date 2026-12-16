@@ -22,7 +22,6 @@ import contextlib
 import dataclasses
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -44,9 +43,6 @@ GREETING = "Hello, world!"
 # Host systems whose sysroot Bazel pins; the probes build on these alone.
 _PINNED_SYSROOTS = ("Darwin", "Linux")
 
-# Where Bazel pins the macOS deployment target and the SDK it builds with.
-_MACOS_MIN_RE = re.compile(r"^build\s+--macos_minimum_os=(\S+)$", re.MULTILINE)
-_MACOS_SDK_RE = re.compile(r'^\s+sdk_version = "([^"]+)",$', re.MULTILINE)
 
 # Lines of a failed Bazel build shown beneath the report.
 LOG_TAIL = 20
@@ -359,22 +355,18 @@ def bazel(report: Report, root: Path) -> None:
 
   want = host_kind()
   if want.fmt == "Mach-O":
-    want = Kind(want.fmt, want.arch, *macos_pins(root))
+    want = Kind(want.fmt, want.arch, *macos_pins())
   for lang, probe in probes.items():
     report.greets("bazel host", lang, probe, want)
 
   cross(report, root, probes)
 
 
-def macos_pins(root: Path) -> tuple[str, str]:
-  """Return the deployment target and SDK version Bazel pins for macOS."""
-  bazelrc = (root / ".bazelrc").read_text(encoding="utf-8")
-  darwin = (root / "bazel" / "darwin.MODULE.bazel").read_text(encoding="utf-8")
-  minos = _MACOS_MIN_RE.search(bazelrc)
-  sdk = _MACOS_SDK_RE.search(darwin)
+def macos_pins() -> tuple[str, str]:
+  """Return the deployment target and SDK version the devshell pins."""
   return (
-    minos.group(1) if minos else "unpinned",
-    sdk.group(1) if sdk else "unpinned",
+    _canonical(os.environ.get("MACOSX_DEPLOYMENT_TARGET")) or "unpinned",
+    _canonical(os.environ.get("MACOS_SDK_VERSION")) or "unpinned",
   )
 
 
@@ -386,7 +378,7 @@ def host_platform() -> str:
 
 def cross(report: Report, root: Path, probes: dict[str, Path]) -> None:
   """Build every target for each other platform, holding the probes to it."""
-  pins = macos_pins(root)
+  pins = macos_pins()
   for platform_name, fmt, arch, suffix in PLATFORMS:
     if platform_name == host_platform():
       continue

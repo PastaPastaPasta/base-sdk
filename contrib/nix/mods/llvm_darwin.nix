@@ -51,11 +51,11 @@ let
     meta.license = llvm.compiler-rt.meta.license;
   };
 
+  # clang takes the SDK version from SDKSettings.json, which it reads through
+  # -isysroot alone. libc++ is part of the SDK, and clang finds its headers
+  # and link stub there, ahead of its own and the C headers.
   flags = [
     "-isysroot ${sysrootXcode.sysroot}"
-    "-nostdlibinc"
-    "-iwithsysroot/usr/include"
-    "-iframeworkwithsysroot/System/Library/Frameworks"
     "-mmacos-version-min=${sysrootXcode.minVersion}"
     (ldFor "ld64.lld")
   ]
@@ -66,11 +66,7 @@ let
 
   target = clangTarget: {
     inherit clangTarget flags;
-
-    # libc++ is part of the SDK, which carries its headers and its link stub.
-    # These precede the C headers, since libc++ resolves its own <stddef.h>
-    # first and errors out if it cannot.
-    cxxFlags = [ "-iwithsysroot/usr/include/c++/v1" ];
+    cxxFlags = [ ];
   };
 in
 {
@@ -82,8 +78,8 @@ in
   packages = [ ];
 
   # `rustc` asks `xcrun` for the SDK and picks its own deployment target, so
-  # both are set shell-wide rather than per target. A native macOS build has to
-  # resolve against the same pinned SDK as a cross target.
+  # both are set shell-wide. A native macOS build has to resolve against the
+  # same pinned SDK as a cross target.
   env = {
     MACOS_SDK_VERSION = sysrootXcode.sdkVersion;
     MACOSX_DEPLOYMENT_TARGET = sysrootXcode.minVersion;

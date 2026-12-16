@@ -7,10 +7,13 @@
   ...
 }:
 
-without [ "rust" ] lite
+without [
+  "llvm"
+  "rust"
+] lite
 ++ [
   mods.bazel
   mods.codeql
-  mods.cross
+  mods.llvmCross
   mods.rustCross
 ]

@@ -79,9 +79,13 @@ jobs:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
 
+    permissions:
+      contents: read
+      id-token: write
+
     defaults:
       run:
-        shell: bash
+        shell: nix develop ./contrib/nix#runner --command bash -eo pipefail {0}
 
     steps:
       - name: Checkout
@@ -99,10 +103,15 @@ jobs:
         with:
           large-packages: false
 
-      - name: Install just
-        uses: taiki-e/install-action@v2
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Cache Nix
+        uses: Mic92/niks3-action@v1
+        if: vars.CACHE_NIX_URL != ''
         with:
-          tool: just
+          server-url: ${{ vars.CACHE_NIX_URL }}
+          skip-push: ${{ steps.cache_write.outputs.allowed != 'true' }}
 
       - name: Configure the remote cache
         uses: $/.github/actions/bazel_remote

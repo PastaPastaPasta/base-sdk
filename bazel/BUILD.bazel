@@ -32,21 +32,15 @@ config_setting(
     for profile, (cargo_profile, workspace_flags) in BUILD_PROFILES.items()
 ]
 
-# The pinned LLVM's debug info linker, which rustc runs for a macOS library.
+# The environment's debug info linker, which rustc runs for a macOS library.
 alias(
-    name = "llvm_dsymutil",
-    actual = "@llvm_toolchain_llvm//:bin/dsymutil",
+    name = "dsymutil",
+    actual = "@toolchains//:tools/dsymutil",
 )
 
 tool_path(
     name = "dsymutil_path",
-    tools = [":llvm_dsymutil"],
-)
-
-# The pinned LLVM's `ar`, which `MODULE.bazel` hands to C build scripts.
-alias(
-    name = "llvm_ar",
-    actual = "@llvm_toolchain_llvm//:ar",
+    tools = [":dsymutil"],
 )
 
 # The pinned LLVM's resource compiler, which builds a DLL's version resource.

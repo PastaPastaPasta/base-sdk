@@ -65,10 +65,10 @@ def dash_rust_shared_library(name, compile_data = [], **kwargs):
     """
 
     # rustc packs a macOS library's debug info with the `dsymutil` it finds on
-    # `PATH`, so the pinned LLVM's copy goes there.
+    # `PATH`, so the environment's copy goes there.
     rust_shared_library(
         compile_data = compile_data + select({
-            "@platforms//os:macos": ["//bazel:llvm_dsymutil"],
+            "@platforms//os:macos": ["//bazel:dsymutil"],
             "//conditions:default": [],
         }),
         rustc_env_files = select({
