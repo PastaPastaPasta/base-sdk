@@ -36,16 +36,38 @@ def _getenv(rctx, names):
             return value
     return None
 
+def _resolve(rctx, program):
+    """Returns the path of `program`, given as a path or a name on `PATH`."""
+    if program.startswith("/"):
+        path = rctx.path(program)
+        return path if path.exists else None
+    return None if "/" in program else rctx.which(program)
+
 def _find(rctx, names, programs):
     """Returns the tool a variable names, or the first of `programs` on `PATH`."""
     value = _getenv(rctx, names)
     for program in ([value] if value else programs):
-        path = rctx.path(program) if program.startswith("/") else rctx.which(program)
-        if path and path.exists:
+        path = _resolve(rctx, program)
+        if path:
             return path
     if value:
         fail("`{}` names `{}`, which does not exist".format(names[0], value))
     return None
+
+def _find_compiler(rctx, names, programs):
+    """Returns the compiler `_find` would and the flags its variable adds.
+
+    As `cc-rs` does, a value that names no file is a command, whose first word
+    is the program.
+    """
+    value = _getenv(rctx, names)
+    if not value or _resolve(rctx, value):
+        return _find(rctx, names, programs), ""
+    program, _, flags = value.partition(" ")
+    path = _resolve(rctx, program)
+    if not path:
+        fail("`{}` names `{}`, which does not exist".format(names[0], program))
+    return path, flags.strip()
 
 def _wrap(rctx, out, path, flags = ""):
     """Writes a script at `out` that runs `path`.
@@ -112,10 +134,12 @@ def _wrap_cc(rctx, name, host):
     def variable(stem):
         return [stem + "_" + key] + ([stem] if native else [])
 
-    cc = _find(rctx, variable("CC"), ["cc"] if native else [])
+    cc, cc_flags = _find_compiler(rctx, variable("CC"), ["cc", "gcc", "clang"] if native else [])
 
     # A target with no C++ compiler runs its C compiler for every action.
-    cxx = _find(rctx, variable("CXX"), ["c++"] if native else []) or cc
+    cxx, cxx_flags = _find_compiler(rctx, variable("CXX"), ["c++", "g++", "clang++"] if native else [])
+    if not cxx:
+        cxx, cxx_flags = cc, cc_flags
 
     # The binary tools are LLVM's, which serve every object format and run on
     # every host.
@@ -138,8 +162,8 @@ def _wrap_cc(rctx, name, host):
         rctx.file(package + "BUILD.bazel", "exports_files({})\n".format(repr(_OPTIONAL_TOOLS)))
         return
 
-    cflags = _getenv(rctx, variable("CFLAGS")) or ""
-    cxxflags = _getenv(rctx, variable("CXXFLAGS")) or ""
+    cflags = " ".join([cc_flags, _getenv(rctx, variable("CFLAGS")) or ""]).strip()
+    cxxflags = " ".join([cxx_flags, _getenv(rctx, variable("CXXFLAGS")) or ""]).strip()
     _wrap(rctx, package + "cc", cc, cflags)
     _wrap(rctx, package + "c++", cxx, cxxflags)
     _wrap_ar(rctx, package + "ar", ar)
@@ -180,8 +204,17 @@ def _rustc(rctx):
     facts = dict([line.split(": ", 1) for line in verbose.stdout.splitlines() if ": " in line])
     sysroot = rctx.path(sysroot.stdout.strip())
     rctx.watch(sysroot.get_child("bin", "rustc"))
-    for directory in ["bin", "lib"]:
-        rctx.symlink(sysroot.get_child(directory), directory)
+    rctx.symlink(sysroot.get_child("lib"), "lib")
+
+    # A distributor may ship the compiler without `rustdoc`, which rules_rust
+    # asks every toolchain for.
+    suffix = ".exe" if rustc.basename.endswith(".exe") else ""
+    for tool in ["cargo", "rustc", "rustdoc"]:
+        path = sysroot.get_child("bin", tool + suffix)
+        if path.exists:
+            rctx.symlink(path, "bin/" + tool + suffix)
+        else:
+            _stub(rctx, "bin/" + tool + suffix, tool, facts["host"])
 
     version, _, channel = facts["release"].partition("-")
     rustlib = sysroot.get_child("lib", "rustlib")
