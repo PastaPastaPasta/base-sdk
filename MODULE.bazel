@@ -8,8 +8,27 @@ bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.17")
 bazel_dep(name = "rules_pkg", version = "1.4.0")
 bazel_dep(name = "rules_rust", version = "0.73.0")
+single_version_override(
+    module_name = "rules_rust",
+    patch_strip = 1,
+    patches = [
+        # Build scripts read the target's codegen flags as cargo hands them
+        # over, which 0.73.0 does not do.
+        "//bazel/patches:rules_rust-build-script-target-flags.patch",
+        # rustc names a windows-gnu staticlib `lib<name>.a`, and 0.73.0
+        # expects `<name>.lib`.
+        "//bazel/patches:rules_rust-gnu-staticlib-name.patch",
+        # rustc writes the `.dll.lib` import library for windows-msvc alone,
+        # so 0.73.0 fails every windows-gnu cdylib on the missing output.
+        "//bazel/patches:rules_rust-gnu-interface-library.patch",
+    ],
+)
 
-include("//bazel:rust.MODULE.bazel")
+rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
+
+# An empty `versions` stops rules_rust registering a toolchain for its own
+# default release.
+rust.toolchain(versions = [])
 
 # Every compiler comes from the environment. Bazel fetches none, and wraps
 # the ones it finds there.

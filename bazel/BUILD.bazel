@@ -1,7 +1,6 @@
-# This package holds the module fragment `MODULE.bazel` includes, the
-# toolchains over the environment's compilers, the macros the crates load and
-# the platforms `--platforms` names. A host build names none, as Bazel
-# synthesizes the host.
+# This package holds the toolchains over the environment's compilers, the
+# macros the crates load and the platforms `--platforms` names. A host build
+# names none, as Bazel synthesizes the host.
 
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("//bazel/rust:targets.bzl", "tool_path")
