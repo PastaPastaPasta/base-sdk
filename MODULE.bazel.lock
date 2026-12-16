@@ -477,7 +477,7 @@
     },
     "@@rules_rust+//crate_universe:extensions.bzl%crate": {
       "general": {
-        "bzlTransitiveDigest": "cXkHqpwFWrXL0ecmYAHZO1CRy4g+uaLlbIRUDna4MpI=",
+        "bzlTransitiveDigest": "1BFo7W0Mhaz6QrmEe0vkavDdhI4NXbQ2a1AmzfB/VTs=",
         "usagesDigest": "fSB5q1zza/xtFW3HCoo9NCq2pJa3RR24Pd+rkkIEWoM=",
         "recordedInputs": [
           "ENV:CARGO_BAZEL_DEBUG \\0",
@@ -3373,7 +3373,7 @@
     },
     "@@rules_rust+//crate_universe/private:internal_extensions.bzl%cu_nr": {
       "general": {
-        "bzlTransitiveDigest": "4v/UdVLZR7lE3JeHpEZ6KHLuSyshE7si0Gi4AnthnYo=",
+        "bzlTransitiveDigest": "Gzq+I+oc27+IJDNF2hCHokx9OcpKUImR2n9OS+ocfDg=",
         "usagesDigest": "+1w4EnEfZLFpf8Ak18jhmCWsOTE75Noy2i16whyXYWs=",
         "recordedInputs": [
           "REPO_MAPPING:apple_support+,bazel_skylib bazel_skylib+",

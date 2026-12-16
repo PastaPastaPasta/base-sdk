@@ -21,6 +21,9 @@ single_version_override(
         # rustc writes the `.dll.lib` import library for windows-msvc alone,
         # so 0.73.0 fails every windows-gnu cdylib on the missing output.
         "//bazel/patches:rules_rust-gnu-interface-library.patch",
+        # 0.73.0 declares no platform for big-endian POWER, which a crate with
+        # dependencies per target selects on.
+        "//bazel/patches:rules_rust-powerpc64-triple.patch",
     ],
 )
 

@@ -1,0 +1,17 @@
+Declare the big-endian POWER Linux triple
+
+Rust ships a standard library for powerpc64-unknown-linux-gnu. 0.73.0 maps
+its architecture to a constraint, but a crate with dependencies per target
+selects on the platform of the triple, which only this list declares.
+
+diff --git a/rust/platform/triple_mappings.bzl b/rust/platform/triple_mappings.bzl
+--- a/rust/platform/triple_mappings.bzl
++++ b/rust/platform/triple_mappings.bzl
+@@ -58,6 +58,7 @@
+     "i686-unknown-freebsd": _support(std = True, host_tools = False),
+     "loongarch64-unknown-linux-gnu": _support(std = True, host_tools = True),
+     "powerpc-unknown-linux-gnu": _support(std = True, host_tools = True),
++    "powerpc64-unknown-linux-gnu": _support(std = True, host_tools = True),
+     "riscv32imac-unknown-none-elf": _support(std = True, host_tools = False),
+     "riscv32imc-unknown-none-elf": _support(std = True, host_tools = False),
+     "riscv64gc-unknown-linux-gnu": _support(std = True, host_tools = False),
