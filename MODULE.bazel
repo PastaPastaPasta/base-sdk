@@ -14,8 +14,15 @@ include("//bazel:darwin.MODULE.bazel")
 include("//bazel:linux.MODULE.bazel")
 include("//bazel:llvm.MODULE.bazel")
 include("//bazel:rust.MODULE.bazel")
-include("//bazel:toolchains.MODULE.bazel")
 include("//bazel:windows.MODULE.bazel")
+
+# The Rust compiler comes from the environment. Bazel fetches none, and wraps
+# the one it finds there.
+toolchains_repository = use_repo_rule("//bazel/toolchains:repository.bzl", "toolchains_repository")
+
+toolchains_repository(name = "toolchains")
+
+register_toolchains("@toolchains//:all")
 
 # The workspace manifest brings in `dash-meta-bazel`, whose `full` features
 # decide the third-party graph `crate_universe` resolves. An unlisted triple
@@ -24,7 +31,7 @@ crate = use_extension("@rules_rust//crate_universe:extensions.bzl", "crate")
 crate.from_cargo(
     name = "crates",
     cargo_lockfile = "//:Cargo.lock",
-    host_tools = "@rust_host_tools_pinned",
+    host_tools = "@toolchains",
     manifests = ["//:Cargo.toml"],
     # Cargo owns `Cargo.lock`; Bazel only reads it.
     skip_cargo_lockfile_overwrite = True,

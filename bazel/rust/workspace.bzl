@@ -1,4 +1,4 @@
-"""The workspace's Rust edition, profiles, target flags, hosts and cross targets."""
+"""The workspace's Rust edition, profiles, target flags and triples."""
 
 # Matches `workspace.package.edition`.
 RUST_EDITION = "2021"
@@ -46,19 +46,22 @@ BUILD_PROFILES = {
     "release": ("release", True),
 }
 
-# Every supported host, keyed by the name its toolchain sets start with.
-HOST_TRIPLES = {
-    "rust_linux_aarch64": "aarch64-unknown-linux-gnu",
-    "rust_linux_x86_64": "x86_64-unknown-linux-gnu",
-    "rust_macos_aarch64": "aarch64-apple-darwin",
-    "rust_macos_x86_64": "x86_64-apple-darwin",
+# Every triple a build may run on or target, with its `@platforms` CPU and
+# system. The environment decides which of them it provides.
+TRIPLES = {
+    "aarch64-apple-darwin": ("aarch64", "macos"),
+    "aarch64-unknown-linux-gnu": ("aarch64", "linux"),
+    "x86_64-apple-darwin": ("x86_64", "macos"),
+    "x86_64-pc-windows-gnu": ("x86_64", "windows"),
+    "x86_64-unknown-linux-gnu": ("x86_64", "linux"),
 }
 
-# Every host builds for its own triple and each of these.
-CROSS_TRIPLES = [
-    "aarch64-apple-darwin",
-    "aarch64-unknown-linux-gnu",
-    "x86_64-apple-darwin",
-    "x86_64-pc-windows-gnu",
-    "x86_64-unknown-linux-gnu",
-]
+# rustc's default CPU for each triple. Naming it leaves codegen as it is but
+# shows build scripts a `-Ctarget-cpu`, as `blst` needs one to pick a mode.
+BASELINE_TARGET_CPUS = {
+    "aarch64-apple-darwin": "apple-m1",
+    "aarch64-unknown-linux-gnu": "generic",
+    "x86_64-apple-darwin": "penryn",
+    "x86_64-pc-windows-gnu": "x86-64",
+    "x86_64-unknown-linux-gnu": "x86-64",
+}

@@ -502,7 +502,7 @@
     "@@rules_rust+//crate_universe:extensions.bzl%crate": {
       "general": {
         "bzlTransitiveDigest": "cXkHqpwFWrXL0ecmYAHZO1CRy4g+uaLlbIRUDna4MpI=",
-        "usagesDigest": "+a1kgI5RtHQ4jgdbAG/ydYtMqBp2sdCtTDkVU5TRbD0=",
+        "usagesDigest": "OisCtDzjLH3kO0fUmgXRhfvDSpcc6FloQtWeQ5G1QRk=",
         "recordedInputs": [
           "ENV:CARGO_BAZEL_DEBUG \\0",
           "ENV:CARGO_BAZEL_GENERATOR_SHA256 \\0",
@@ -512,7 +512,7 @@
           "ENV:CARGO_BAZEL_REPIN_ONLY \\0",
           "ENV:CARGO_BAZEL_TIMEOUT \\0",
           "ENV:REPIN \\0",
-          "REPO_MAPPING:,rust_host_tools_pinned +rust_toolchains+rust_host_tools_pinned",
+          "REPO_MAPPING:,toolchains +toolchains_repository+toolchains",
           "REPO_MAPPING:bazel_features+,bazel_features_globals bazel_features++version_extension+bazel_features_globals",
           "REPO_MAPPING:bazel_features+,bazel_features_version bazel_features++version_extension+bazel_features_version",
           "REPO_MAPPING:rules_cc+,bazel_skylib bazel_skylib+",

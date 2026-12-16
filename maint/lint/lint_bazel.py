@@ -256,9 +256,9 @@ def _check_sync(repo_root: Path) -> int:
       continue
     cargo_targets[found.group(1)] = _rustflags(table.get("rustflags", []))
 
-  # An architecture no host toolchain builds for has nothing to compare.
+  # An architecture no triple names has nothing to compare.
   targets = defs["TARGET_RUSTC_FLAGS"]
-  built = {triple.split("-")[0] for triple in defs["HOST_TRIPLES"].values()}
+  built = {triple.split("-")[0] for triple in defs["TRIPLES"]}
   for arch in sorted(built | set(targets)):
     hold(
       f"target {arch}",
@@ -618,7 +618,7 @@ def _check_graph(repo_root: Path) -> int | None:
 
   annotated = _annotated(repo_root)
   rows = [("", *row) for row in _anchor_faults(cargo, repo_root)]
-  for triple in _literals(repo_root / _WORKSPACE_BZL)["CROSS_TRIPLES"]:
+  for triple in _literals(repo_root / _WORKSPACE_BZL)["TRIPLES"]:
     rows += _graph_faults(cargo, bazel, repo_root, triple, annotated)
   if not rows:
     return RETCODE_PASS
