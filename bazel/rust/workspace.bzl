@@ -27,7 +27,8 @@ PROFILE_RUSTC_FLAGS = {
     ],
 }
 
-# Mirrors the per-architecture `rustflags` in `.cargo/config.toml`.
+# Mirrors the per-architecture `rustflags` in `.cargo/config.toml`. An
+# architecture it leaves out builds with rustc's defaults.
 TARGET_RUSTC_FLAGS = {
     "aarch64": ["-Ctarget-feature=+aes"],
     "x86_64": [
@@ -56,6 +57,9 @@ TRIPLES = {
     "aarch64-apple-darwin": ("aarch64", "macos", None, "apple-m1"),
     "aarch64-unknown-linux-gnu": ("aarch64", "linux", "glibc", "generic"),
     "aarch64-unknown-linux-musl": ("aarch64", "linux", "musl", "generic"),
+    "armv7-unknown-linux-gnueabihf": ("armv7", "linux", "glibc", "generic"),
+    "powerpc64-unknown-linux-gnu": ("ppc", "linux", "glibc", "ppc64"),
+    "riscv64gc-unknown-linux-gnu": ("riscv64", "linux", "glibc", "generic-rv64"),
     "x86_64-apple-darwin": ("x86_64", "macos", None, "penryn"),
     "x86_64-pc-windows-gnu": ("x86_64", "windows", None, "x86-64"),
     "x86_64-unknown-linux-gnu": ("x86_64", "linux", "glibc", "x86-64"),

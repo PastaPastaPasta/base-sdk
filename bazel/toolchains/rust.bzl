@@ -23,7 +23,7 @@ def _rustc_flags(name, profile):
     """Returns the flags a profile builds a target with."""
     cargo_profile, workspace_flags = BUILD_PROFILES[profile]
     if workspace_flags:
-        target_flags = TARGET_RUSTC_FLAGS[name.split("-")[0]]
+        target_flags = TARGET_RUSTC_FLAGS.get(name.split("-")[0], [])
     else:
         target_flags = ["-Ctarget-cpu=" + TRIPLES[name][3]]
     return target_flags + PROFILE_RUSTC_FLAGS[cargo_profile]

@@ -44,21 +44,22 @@ let
 
   # An artifact asks for no glibc newer than the sysroot's. nixpkgs builds a
   # clang that leaves the loader of a program to its wrapper, so it is named.
-  target = clangTarget: arch: loader: {
-    inherit clangTarget;
-    flags = [
-      "--sysroot=${sysroot arch}"
-      (ldFor "ld.lld")
-      "-Wl,--dynamic-linker=${loader}"
-    ];
-    cxxFlags = [ ];
-  };
+  target =
+    clangTarget: arch: loader:
+    let
+      base = cTarget clangTarget (sysroot arch);
+    in
+    base
+    // {
+      flags = base.flags ++ [ "-Wl,--dynamic-linker=${loader}" ];
+      cxxFlags = [ ];
+    };
 
-  # C alone, as the sysroot carries no C++ runtime.
-  muslTarget = clangTarget: arch: {
+  # C alone, as these sysroots carry no C++ runtime.
+  cTarget = clangTarget: sysroot: {
     inherit clangTarget;
     flags = [
-      "--sysroot=${sysrootMusl.${arch}}"
+      "--sysroot=${sysroot}"
       (ldFor "ld.lld")
     ];
     cxxFlags = null;
@@ -69,11 +70,14 @@ in
     "aarch64-unknown-linux-gnu" =
       target "aarch64-unknown-linux-gnu" "aarch64"
         "/lib/ld-linux-aarch64.so.1";
-    "aarch64-unknown-linux-musl" = muslTarget "aarch64-unknown-linux-musl" "aarch64";
+    "aarch64-unknown-linux-musl" = cTarget "aarch64-unknown-linux-musl" sysrootMusl.aarch64;
+    "armv7-unknown-linux-gnueabihf" = cTarget "armv7-unknown-linux-gnueabihf" sysrootGlibc.armv7;
+    "powerpc64-unknown-linux-gnu" = cTarget "powerpc64-unknown-linux-gnu" sysrootGlibc.powerpc64;
+    "riscv64gc-unknown-linux-gnu" = cTarget "riscv64-unknown-linux-gnu" sysrootGlibc.riscv64;
     "x86_64-unknown-linux-gnu" =
       target "x86_64-unknown-linux-gnu" "x86_64"
         "/lib64/ld-linux-x86-64.so.2";
-    "x86_64-unknown-linux-musl" = muslTarget "x86_64-unknown-linux-musl" "x86_64";
+    "x86_64-unknown-linux-musl" = cTarget "x86_64-unknown-linux-musl" sysrootMusl.x86_64;
   };
 
   packages = [ ];

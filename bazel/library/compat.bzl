@@ -3,6 +3,6 @@
 # Some targets get the static library alone, with no shared library and no
 # test program.
 LINKED = select({
-    "//bazel:linux_musl": ["@platforms//:incompatible"],
+    "//bazel:static_only": ["@platforms//:incompatible"],
     "//conditions:default": [],
 })

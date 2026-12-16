@@ -3,6 +3,7 @@
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("@rules_pkg//pkg:install.bzl", "pkg_install")
 load("@rules_pkg//pkg:providers.bzl", "PackageFilegroupInfo", "PackageFilesInfo", "PackageSymlinkInfo")
+load(":compat.bzl", "LINKED")
 load(":metadata.bzl", "pkg_config_lines", "shared_names")
 
 LibraryInfo = provider(
@@ -103,4 +104,5 @@ def installer(name, files):
         name = name,
         srcs = files,
         tags = ["manual"],
+        target_compatible_with = LINKED,
     )

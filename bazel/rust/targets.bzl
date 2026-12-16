@@ -176,7 +176,7 @@ def target_library_ffi(name, library_name, version_from, copyright, product, cra
         archive = static,
         library = library_name,
         shared = select({
-            "//bazel:linux_musl": None,
+            "//bazel:static_only": None,
             "//conditions:default": shared,
         }),
         system_libs = select(_SYSTEM_LIBS | {"//conditions:default": ""}),

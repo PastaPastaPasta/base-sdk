@@ -135,9 +135,16 @@ _PLATFORM_OS = {
   "apple-darwin": "macos_{}",
   "pc-windows-gnu": "windows_{}",
   "unknown-linux-gnu": "linux_{}_glibc",
+  "unknown-linux-gnueabihf": "linux_{}_glibc",
   "unknown-linux-musl": "linux_{}_musl",
 }
-_PLATFORM_ARCH = {"aarch64": "arm64", "x86_64": "x86_64"}
+_PLATFORM_ARCH = {
+  "aarch64": "arm64",
+  "armv7": "armv7",
+  "powerpc64": "ppc64",
+  "riscv64gc": "riscv64",
+  "x86_64": "x86_64",
+}
 
 
 def _platform(triple: str) -> str:
