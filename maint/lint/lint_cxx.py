@@ -19,6 +19,7 @@ from pathlib import Path
 from common import (
   CXX_HEADERS,
   CXX_UNITS,
+  CXX_VENDORED,
   DEFAULT_BASE,
   RETCODE_ERR,
   RETCODE_PASS,
@@ -203,6 +204,11 @@ def main() -> int:
   sources, scoped = format_sources(
     repo_root, args.verb, CXX_UNITS + CXX_HEADERS
   )
+  sources = [
+    s
+    for s in sources
+    if not any(s.relative_to(repo_root).is_relative_to(v) for v in CXX_VENDORED)
+  ]
 
   return tally((
     _check_format(repo_root, sources, fix=fix, scoped=scoped),
