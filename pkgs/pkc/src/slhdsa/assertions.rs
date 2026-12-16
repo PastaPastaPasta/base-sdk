@@ -6,7 +6,7 @@
 
 //! Compile-time checks.
 
-use slh_dsa::{Sha2_192s, SigningKey};
+use slh_dsa::{Sha2_128s, SigningKey};
 use zeroize::ZeroizeOnDrop;
 
 /// Compiles only for a type that wipes itself on drop.
@@ -15,4 +15,4 @@ const fn wiped<T: ZeroizeOnDrop>() {}
 
 // Fails the build if the backend key stops wiping itself on drop.
 #[doc(hidden)]
-const _: () = wiped::<SigningKey<Sha2_192s>>();
+const _: () = wiped::<SigningKey<Sha2_128s>>();

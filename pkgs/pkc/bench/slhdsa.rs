@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-//! Benchmarks for the `slhdsa` (SLH-DSA-SHA2-192s) feature
+//! Benchmarks for the `slhdsa` (SLH-DSA-SHA2-128s) feature
 
 use crate::common::slhdsa::{ALICE_SK, MSG};
 

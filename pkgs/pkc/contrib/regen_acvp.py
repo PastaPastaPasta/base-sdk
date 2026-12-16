@@ -42,7 +42,7 @@ SUBMODULE = ROOT / "third_party" / "acvp-server"
 CORPUS = HERE.parent / "corpus"
 
 # The parameter set the crate implements.
-PARAMETER_SET = "SLH-DSA-SHA2-192s"
+PARAMETER_SET = "SLH-DSA-SHA2-128s"
 
 # A string of hex digits.
 HEX = re.compile(r"[0-9A-Fa-f]*")
@@ -63,12 +63,12 @@ class Source:
 
 SOURCES = [
   Source(
-    "slhdsa_sha2_192s_keygen",
+    "slhdsa_sha2_128s_keygen",
     "SLH-DSA-keyGen-FIPS205",
     {},
   ),
   Source(
-    "slhdsa_sha2_192s_sign",
+    "slhdsa_sha2_128s_sign",
     "SLH-DSA-sigGen-FIPS205",
     {
       "deterministic": True,
@@ -77,7 +77,7 @@ SOURCES = [
     },
   ),
   Source(
-    "slhdsa_sha2_192s_verify",
+    "slhdsa_sha2_128s_verify",
     "SLH-DSA-sigVer-FIPS205",
     {"signatureInterface": "external", "preHash": "pure"},
   ),
