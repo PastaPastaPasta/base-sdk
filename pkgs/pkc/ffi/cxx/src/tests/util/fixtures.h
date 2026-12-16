@@ -23,10 +23,16 @@ using dashpay::pkc::Bls24Signature;
 using dashpay::pkc::BlsError;
 using dashpay::pkc::BlsResult;
 using dashpay::pkc::BlsShareId;
+using dashpay::pkc::kBls24DigestLen;
 using dashpay::pkc::kBls24PkLen;
 using dashpay::pkc::kBls24SigLen;
 using dashpay::pkc::kBls24SkLen;
 using dashpay::pkc::kBlsIdLen;
+
+/** A digest the digest operations take. */
+using Digest = std::array<uint8_t, kBls24DigestLen>;
+/** A tweak, a big-endian integer below the group order. */
+using Tweak = std::array<uint8_t, kBls24SkLen>;
 
 /**
  * Builds the secret key of a small scalar.
@@ -82,6 +88,20 @@ inline BlsShareId share_id(uint8_t id)
   std::array<uint8_t, kBlsIdLen> bytes{};
   bytes.back() = id;
   return BlsShareId{bytes};
+}
+
+/**
+ * Builds a digest filled with one byte.
+ *
+ * @param[in] fill The byte.
+ *
+ * @return The digest.
+ */
+inline Digest digest_of(uint8_t fill)
+{
+  Digest digest{};
+  digest.fill(fill);
+  return digest;
 }
 
 /**

@@ -65,5 +65,36 @@ public:
    * @return The compressed point.
    */
   [[nodiscard]] std::array<uint8_t, kBls24PkLen> to_bytes() const;
+
+  /**
+   * Verifies a signature over a digest.
+   *
+   * @param[in] digest The digest.
+   * @param[in] sig    The signature.
+   *
+   * @return Nothing when the signature verifies, or BlsError::VerifyFailed.
+   */
+  BlsResult<void> verify_digest(
+    const std::array<uint8_t, kBls24DigestLen>& digest, const Bls24Signature& sig
+  ) const;
+
+  /**
+   * Verifies a signature over a message.
+   *
+   * @param[in] msg The message.
+   * @param[in] sig The signature.
+   *
+   * @return Nothing when the signature verifies, or BlsError::VerifyFailed.
+   */
+  BlsResult<void> verify_message(std::span<const uint8_t> msg, const Bls24Signature& sig) const;
+
+  /**
+   * Verifies a proof of possession of the secret key behind this key.
+   *
+   * @param[in] pop The proof.
+   *
+   * @return Nothing when the proof verifies, or BlsError::VerifyFailed.
+   */
+  BlsResult<void> verify_possession(const Bls24Signature& pop) const;
 };
 } // namespace dashpay::pkc

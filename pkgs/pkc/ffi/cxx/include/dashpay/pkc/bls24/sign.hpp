@@ -20,6 +20,9 @@ namespace dashpay::pkc {
 /** Bytes in a compressed signature, a point in G1. */
 inline constexpr size_t kBls24SigLen{DASHPKC_BLS24_SIG_SIZE};
 
+/** Bytes in a digest the digest operations take. */
+inline constexpr size_t kBls24DigestLen{DASHPKC_BLS24_DIGEST_SIZE};
+
 class Bls24PublicKey;
 class Bls24SecretKey;
 

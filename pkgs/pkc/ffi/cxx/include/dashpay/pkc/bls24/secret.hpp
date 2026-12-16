@@ -96,6 +96,31 @@ public:
    */
   [[nodiscard]] bool verify_pubkey(const Bls24PublicKey& pk) const;
 
+  /**
+   * Signs a digest.
+   *
+   * @param[in] digest The digest.
+   *
+   * @return The signature, or the failure.
+   */
+  BlsResult<Bls24Signature> sign_digest(const std::array<uint8_t, kBls24DigestLen>& digest) const;
+
+  /**
+   * Signs a message of any length, hashed to the curve.
+   *
+   * @param[in] msg The message.
+   *
+   * @return The signature, or the failure.
+   */
+  BlsResult<Bls24Signature> sign_message(std::span<const uint8_t> msg) const;
+
+  /**
+   * Proves possession of this key by signing its public key.
+   *
+   * @return The proof, or the failure.
+   */
+  BlsResult<Bls24Signature> prove_possession() const;
+
 private:
   /**
    * Lays copies of secret keys end to end.
