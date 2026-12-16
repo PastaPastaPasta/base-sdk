@@ -4,6 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
+#include <dashpay/_private/allocators.h>
 #include <dashpay/pkc.h>
 
 #include <stddef.h>
@@ -62,13 +63,43 @@ static int smoke_bls24(void)
 }
 
 /**
- * Runs the smoke test of each curve.
+ * Allocates and releases through the library, inside and outside its contract.
  *
- * @return Zero when every curve passes, or the first failure's code.
+ * @return Zero when the memory is zeroed and each refusal is NULL.
+ */
+static int smoke_allocator(void)
+{
+  uint8_t* const bytes = dashpay_alloc(16, 8);
+  size_t i;
+
+  if (bytes == NULL) {
+    return 8;
+  }
+  for (i = 0; i < 16; ++i) {
+    if (bytes[i] != 0) {
+      return 9;
+    }
+  }
+  dashpay_free(bytes, 16, 8);
+  dashpay_free(NULL, 16, 8);
+  if (dashpay_alloc(0, 1) != NULL || dashpay_alloc(16, 3) != NULL) {
+    return 10;
+  }
+  return 0;
+}
+
+/**
+ * Runs the smoke test of each curve and of the allocator.
+ *
+ * @return Zero when every test passes, or the first failure's code.
  */
 int main(void)
 {
   const int bls12 = smoke_bls12();
   const int bls24 = smoke_bls24();
-  return bls12 != 0 ? bls12 : bls24;
+  const int allocator = smoke_allocator();
+  if (bls12 != 0) {
+    return bls12;
+  }
+  return bls24 != 0 ? bls24 : allocator;
 }

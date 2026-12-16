@@ -6,4 +6,5 @@
 
 //! Re-exports for no_std compatibility.
 
+pub(crate) use alloc::alloc::{alloc_zeroed, dealloc};
 pub(crate) use alloc::vec::Vec;

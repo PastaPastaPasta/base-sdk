@@ -13,6 +13,8 @@ extern crate alloc;
 mod error;
 mod prelude;
 
+#[expect(unsafe_code, reason = "C ABI")]
+pub mod allocator;
 #[expect(unsafe_code, reason = "pointer manipulation")]
 pub mod memops;
 
