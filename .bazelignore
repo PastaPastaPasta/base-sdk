@@ -1,6 +1,0 @@
-.cache
-.venv
-docs/.site
-public
-target
-third_party
