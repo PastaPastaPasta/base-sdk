@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 
 namespace dashpay::pkc {
 /** Bytes in a threshold participant id. */
@@ -50,4 +51,35 @@ public:
   /** @return A borrow of the bytes of the id. */
   [[nodiscard]] std::span<const uint8_t> as_bytes() const DASHPAY_LIFETIMEBOUND;
 };
+
+namespace _details {
+/** A participant's share of a value, beside the participant's id. */
+template <typename T>
+class BlsShare
+{
+protected:
+  //! The participant the share belongs to.
+  BlsShareId m_id;
+
+  //! The participant's share of the value.
+  T m_value;
+
+public:
+  /**
+   * Pairs a share with its participant.
+   *
+   * @param[in] id    The participant id.
+   * @param[in] value The share, which the pair takes over.
+   */
+  BlsShare(const BlsShareId& id, T value)
+      : m_id{id}
+      , m_value{std::move(value)}
+  {
+  }
+
+public:
+  /** @return A borrow of the participant id. */
+  [[nodiscard]] const BlsShareId& id() const DASHPAY_LIFETIMEBOUND { return m_id; }
+};
+} // namespace _details
 } // namespace dashpay::pkc

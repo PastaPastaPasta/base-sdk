@@ -24,7 +24,7 @@ inline constexpr size_t kBls24SigLen{DASHPKC_BLS24_SIG_SIZE};
 inline constexpr size_t kBls24DigestLen{DASHPKC_BLS24_DIGEST_SIZE};
 
 class Bls24PublicKey;
-class Bls24SecretKey;
+class Bls24SigShare;
 
 /** A signature or a proof of possession, valid since it parsed. */
 class Bls24Signature
@@ -66,6 +66,27 @@ public:
    * @return The sum, or the failure.
    */
   static BlsResult<Bls24Signature> aggregate(std::span<const Bls24Signature> sigs);
+
+  /**
+   * Evaluates the polynomial with signatures for coefficients at an id.
+   *
+   * @param[in] master_sigs The coefficients, constant term first.
+   * @param[in] id          The nonzero participant id.
+   *
+   * @return The participant's signature share, or the failure.
+   */
+  static BlsResult<Bls24Signature>
+  derive_share(std::span<const Bls24Signature> master_sigs, const BlsShareId& id);
+
+  /**
+   * Interpolates signature shares back to the constant term. Two or more
+   * shares yield a signature, so verify it against a trusted public key.
+   *
+   * @param[in] shares The shares, of distinct and nonzero ids.
+   *
+   * @return The recovered signature, or the failure.
+   */
+  static BlsResult<Bls24Signature> recover_shares(std::span<const Bls24SigShare> shares);
 
   /**
    * Copies the encoding.
@@ -138,5 +159,16 @@ public:
   BlsResult<void> fast_verify_aggregates_message(
     std::span<const uint8_t> msg, std::span<const Bls24PublicKey> pks
   ) const;
+};
+
+/** A participant's share of a signature. */
+class Bls24SigShare : public _details::BlsShare<Bls24Signature>
+{
+public:
+  using BlsShare::BlsShare;
+
+public:
+  /** @return A borrow of the signature share. */
+  [[nodiscard]] const Bls24Signature& signature() const DASHPAY_LIFETIMEBOUND { return m_value; }
 };
 } // namespace dashpay::pkc

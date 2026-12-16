@@ -20,6 +20,7 @@
 #include <vector>
 
 namespace dashpay::pkc {
+class Bls24SkShare;
 
 /** A secret key, valid since it parsed. A key that was moved from holds nothing. */
 class Bls24SecretKey
@@ -81,6 +82,27 @@ public:
    * @return The sum, or the failure.
    */
   static BlsResult<Bls24SecretKey> aggregate(std::span<const Bls24SecretKey> sks);
+
+  /**
+   * Evaluates the polynomial with secret keys for coefficients at an id.
+   *
+   * @param[in] master_sks The coefficients, constant term first.
+   * @param[in] id         The nonzero participant id.
+   *
+   * @return The participant's secret key share, or the failure.
+   */
+  static BlsResult<Bls24SecretKey>
+  derive_share(std::span<const Bls24SecretKey> master_sks, const BlsShareId& id);
+
+  /**
+   * Interpolates secret key shares back to the constant term. Two or more
+   * shares yield a key, so compare its public key against a trusted one.
+   *
+   * @param[in] shares The shares, of distinct and nonzero ids.
+   *
+   * @return The recovered key, or the failure.
+   */
+  static BlsResult<Bls24SecretKey> recover_shares(std::span<const Bls24SkShare> shares);
 
   /**
    * Borrows the encoding.
@@ -155,6 +177,20 @@ public:
    */
   BlsResult<Bls24SecretKey> negate() const;
 
+  /**
+   * Splits this key into one share per participant. The polynomial draws from
+   * the operating system's random source, and the process aborts when the
+   * source fails.
+   *
+   * @param[in] threshold The number of shares that recover this key, at least
+   *                      two and at most the number of ids.
+   * @param[in] ids       The distinct, nonzero participant ids.
+   *
+   * @return The shares in the order of the ids, or the failure.
+   */
+  BlsResult<std::vector<Bls24SkShare>>
+  split(size_t threshold, std::span<const BlsShareId> ids) const;
+
 private:
   /**
    * Lays copies of secret keys end to end.
@@ -164,5 +200,39 @@ private:
    * @return The copies as the C interface takes a list of them, or the failure.
    */
   static BlsResult<_private::FfiVector<dashpkc_bls24_sk>> raws(std::span<const Bls24SecretKey> sks);
+};
+
+/** A participant's share of a secret key. */
+class Bls24SkShare : public _details::BlsShare<Bls24SecretKey>
+{
+public:
+  using BlsShare::BlsShare;
+
+  Bls24SkShare(const Bls24SkShare&) = delete;
+  Bls24SkShare& operator=(const Bls24SkShare&) = delete;
+  Bls24SkShare(Bls24SkShare&&) = default;
+  Bls24SkShare& operator=(Bls24SkShare&&) = default;
+
+public:
+  /** @return A borrow of the secret key share. */
+  [[nodiscard]] const Bls24SecretKey& secret_key() const DASHPAY_LIFETIMEBOUND { return m_value; }
+
+  /**
+   * Signs a digest with the share.
+   *
+   * @param[in] digest The digest.
+   *
+   * @return The participant's signature share, or the failure.
+   */
+  BlsResult<Bls24SigShare> sign_digest(const std::array<uint8_t, kBls24DigestLen>& digest) const;
+
+  /**
+   * Signs a message with the share.
+   *
+   * @param[in] msg The message.
+   *
+   * @return The participant's signature share, or the failure.
+   */
+  BlsResult<Bls24SigShare> sign_message(std::span<const uint8_t> msg) const;
 };
 } // namespace dashpay::pkc

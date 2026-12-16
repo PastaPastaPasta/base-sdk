@@ -24,7 +24,7 @@ inline constexpr size_t kBls24PkLen{DASHPKC_BLS24_PK_SIZE};
 /** Bytes in a secret key, a big-endian scalar. */
 inline constexpr size_t kBls24SkLen{DASHPKC_BLS24_SK_SIZE};
 
-class Bls24SecretKey;
+class Bls24PkShare;
 
 /** A public key, valid since it parsed. */
 class Bls24PublicKey
@@ -68,6 +68,27 @@ public:
    * @return The sum, or the failure.
    */
   static BlsResult<Bls24PublicKey> aggregate(std::span<const Bls24PublicKey> pks);
+
+  /**
+   * Evaluates the polynomial with public keys for coefficients at an id.
+   *
+   * @param[in] master_pks The coefficients, constant term first.
+   * @param[in] id         The nonzero participant id.
+   *
+   * @return The participant's public key share, or the failure.
+   */
+  static BlsResult<Bls24PublicKey>
+  derive_share(std::span<const Bls24PublicKey> master_pks, const BlsShareId& id);
+
+  /**
+   * Interpolates public key shares back to the constant term. Two or more
+   * shares yield a key, so compare it against a trusted one.
+   *
+   * @param[in] shares The shares, of distinct and nonzero ids.
+   *
+   * @return The recovered key, or the failure.
+   */
+  static BlsResult<Bls24PublicKey> recover_shares(std::span<const Bls24PkShare> shares);
 
   /**
    * Copies the encoding.
@@ -131,5 +152,16 @@ public:
    * @return The negation, or the failure.
    */
   BlsResult<Bls24PublicKey> negate() const;
+};
+
+/** A participant's share of a public key. */
+class Bls24PkShare : public _details::BlsShare<Bls24PublicKey>
+{
+public:
+  using BlsShare::BlsShare;
+
+public:
+  /** @return A borrow of the public key share. */
+  [[nodiscard]] const Bls24PublicKey& public_key() const DASHPAY_LIFETIMEBOUND { return m_value; }
 };
 } // namespace dashpay::pkc
