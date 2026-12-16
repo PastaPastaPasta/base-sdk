@@ -40,9 +40,9 @@ from common import (
 # What every host binary prints.
 GREETING = "Hello, world!"
 
-# Host systems whose sysroot Bazel pins; the probes build on these alone.
-_PINNED_SYSROOTS = ("Darwin", "Linux")
-
+# Host systems whose devshell carries the compilers Bazel wraps. The probes
+# build on these alone.
+_DEVSHELL_HOSTS = ("Darwin", "Linux")
 
 # Lines of a failed Bazel build shown beneath the report.
 LOG_TAIL = 20
@@ -59,7 +59,7 @@ WASM_PREAMBLE = b"\0asm\x01\0\0\0"
 # Seconds a build or a probe may run before it counts as hung.
 TIMEOUT = 120
 
-# Seconds a Bazel build may run, long enough to fetch the toolchain cold.
+# Seconds a Bazel build may run, long enough to fetch every crate cold.
 BAZEL_TIMEOUT = 1800
 
 # Each target the devshell may carry drivers for, with the format and
@@ -339,8 +339,8 @@ def bazel(report: Report, root: Path) -> None:
   if shutil.which("bazel") is None:
     report.add("bazel host", "-", "skipped")
     return
-  if platform.system() not in _PINNED_SYSROOTS:
-    report.add("bazel host", "-", "skipped, no pinned sysroot")
+  if platform.system() not in _DEVSHELL_HOSTS:
+    report.add("bazel host", "-", "skipped, no devshell")
     return
 
   # The probes only count if this build made them.

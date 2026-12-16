@@ -11,23 +11,11 @@ let
   # bintools wrapper on PATH. Mach-O needs ld64.
   ldFor = flavour: "--ld-path=${llvm.lld}/bin/${flavour}";
 
-  # libstdc++ comes from the cross GCC rather than from the sysroot
-  libStdCxx =
-    d:
-    let
-      cc = d.cross.stdenv.cc.cc;
-      inc = "${cc}/include/c++/${cc.version}";
-    in
-    [
-      "-isystem ${inc}"
-      "-isystem ${inc}/${d.clangTarget}"
-      "-L${cc}/${d.clangTarget}/lib"
-    ];
-
   # What each system offers a program to talk to it, apart from the
   # compiler, its runtime and its tools.
   sdks = {
     sysrootGlibc = import ./sysroot_glibc.nix { inherit pkgs; };
+    sysrootMingw64 = import ./sysroot_mingw64.nix { inherit pkgs; };
     sysrootXcode = import ./sysroot_xcode.nix { inherit pkgs; };
   };
 
@@ -42,7 +30,6 @@ let
               lib
               llvm
               ldFor
-              libStdCxx
               ;
           }
           // sdks
@@ -133,8 +120,6 @@ in
   };
 
   # Triples with a C and a C++ driver, which a build may run on or target.
-  # attrNames does not force the values, so listing targets is cheap even
-  # though some entries reach for a pkgsCross set.
   knownTargets = lib.attrNames (lib.filterAttrs (t: s: !(s.triples.${t}.cOnly or false)) owners);
 
   forTargets =

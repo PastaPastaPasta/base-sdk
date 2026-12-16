@@ -8,27 +8,19 @@ bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.17")
 bazel_dep(name = "rules_pkg", version = "1.4.0")
 bazel_dep(name = "rules_rust", version = "0.73.0")
-bazel_dep(name = "toolchains_llvm", version = "1.8.0")
 
-# The Rust compiler and the C compilers for Linux and macOS come from the
-# environment.
-# Bazel fetches neither, and wraps the ones it finds there. Registered first,
-# they outrank the pinned LLVM for those targets.
+include("//bazel:rust.MODULE.bazel")
+
+# Every compiler comes from the environment. Bazel fetches none, and wraps
+# the ones it finds there.
 toolchains_repository = use_repo_rule("//bazel/toolchains:repository.bzl", "toolchains_repository")
 
 toolchains_repository(name = "toolchains")
 
 register_toolchains(
     "@toolchains//:all",
-    "@toolchains//cc/aarch64-apple-darwin:all",
-    "@toolchains//cc/aarch64-unknown-linux-gnu:all",
-    "@toolchains//cc/x86_64-apple-darwin:all",
-    "@toolchains//cc/x86_64-unknown-linux-gnu:all",
+    "@toolchains//cc/...",
 )
-
-include("//bazel:llvm.MODULE.bazel")
-include("//bazel:rust.MODULE.bazel")
-include("//bazel:windows.MODULE.bazel")
 
 # The workspace manifest brings in `dash-meta-bazel`, whose `full` features
 # decide the third-party graph `crate_universe` resolves. An unlisted triple

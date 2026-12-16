@@ -1,8 +1,8 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 
-# Each target OS whose sysroot Bazel pins. Elsewhere the probes would build
-# against whatever the host provides, so they are skipped instead.
-PINNED_SYSROOT = select({
+# Each target OS the devshell carries a compiler for. The probes are skipped
+# elsewhere.
+DEVSHELL_TARGET = select({
     "@platforms//os:linux": [],
     "@platforms//os:osx": [],
     "@platforms//os:windows": [],
@@ -15,19 +15,19 @@ cc_library(
     name = "greeting",
     srcs = ["greeting.c"],
     hdrs = ["greeting.h"],
-    target_compatible_with = PINNED_SYSROOT,
+    target_compatible_with = DEVSHELL_TARGET,
 )
 
 # Probes for `contrib/smoke_test.py`; each greets through OS interfaces.
 cc_binary(
     name = "hello_c",
     srcs = ["hello.c"],
-    target_compatible_with = PINNED_SYSROOT,
+    target_compatible_with = DEVSHELL_TARGET,
     deps = [":greeting"],
 )
 
 cc_binary(
     name = "hello_cpp",
     srcs = ["hello.cpp"],
-    target_compatible_with = PINNED_SYSROOT,
+    target_compatible_with = DEVSHELL_TARGET,
 )

@@ -120,7 +120,7 @@ def dash_ffi_rust(crate, crate_features, portable = False, deps = []):
             "--output=$(execpath {}.res.o)".format(lib),
         ],
         target_compatible_with = ["@platforms//os:windows"],
-        tool = "//bazel:llvm_windres",
+        tool = "//bazel:windres",
     )
 
     # The graph check pairs a static library `<name>` with `<name>-shared`.

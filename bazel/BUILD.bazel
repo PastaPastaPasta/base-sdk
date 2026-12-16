@@ -1,6 +1,7 @@
-# This package holds the module fragments `MODULE.bazel` includes, one per
-# concern, the helpers the crates load and the targets `--platforms` names. A
-# host build needs none, as Bazel synthesizes the host.
+# This package holds the module fragment `MODULE.bazel` includes, the
+# toolchains over the environment's compilers, the macros the crates load and
+# the platforms `--platforms` names. A host build names none, as Bazel
+# synthesizes the host.
 
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("//bazel/rust:targets.bzl", "tool_path")
@@ -43,10 +44,10 @@ tool_path(
     tools = [":dsymutil"],
 )
 
-# The pinned LLVM's resource compiler, which builds a DLL's version resource.
+# The environment's resource compiler, which builds a DLL's version resource.
 alias(
-    name = "llvm_windres",
-    actual = "@llvm_toolchain_llvm//:bin/llvm-windres",
+    name = "windres",
+    actual = "@toolchains//cc/x86_64-pc-windows-gnu:windres",
 )
 
 [
