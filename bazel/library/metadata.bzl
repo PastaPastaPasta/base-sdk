@@ -4,9 +4,7 @@ A library's file names, pkg-config definition and Windows version resource
 restate the name, description and version its crate's `Cargo.toml` holds.
 """
 
-_COPYRIGHT = "Copyright (c) 2026-present, The Dash Core developers"
-
-_PRODUCT = "Dash Base SDK"
+load("@crate_manifests//:manifests.bzl", "CRATES")
 
 def release(version):
     """Return the major, minor and patch of `version`, as strings."""
@@ -31,10 +29,37 @@ def abi(version):
         return major + "." + minor
     return major + "." + minor + "." + patch
 
-def resource_script(lib, manifest):
+def manifest_of(crate):
+    """Return the description and version the manifest of `crate` holds."""
+    if crate not in CRATES:
+        fail("`{}` is absent from `CRATES`, list its `Cargo.toml` under `crate_manifests` in `MODULE.bazel`".format(crate))
+    return CRATES[crate]
+
+def shared_names(library, version):
+    """Return per system the file names of the shared library `library`.
+
+    `file` carries the full version and `soname` the ABI version, which a
+    program records. `devname` is the plain name that `-l<library>` finds.
+    """
+    full = ".".join(release(version))
+    return {
+        "@platforms//os:linux": struct(
+            file = "lib{}.so.{}".format(library, full),
+            soname = "lib{}.so.{}".format(library, abi(version)),
+            devname = "lib{}.so".format(library),
+        ),
+        "@platforms//os:macos": struct(
+            file = "lib{}.{}.dylib".format(library, full),
+            soname = "lib{}.{}.dylib".format(library, abi(version)),
+            devname = "lib{}.dylib".format(library),
+        ),
+    }
+
+def resource_script(lib, manifest, copyright, product):
     """Return the lines of the Windows version resource of `lib`.
 
-    `manifest` is the entry of the wrapped crate in `CRATES`.
+    `manifest` is the entry of the crate in `CRATES`, and `copyright` and
+    `product` are the strings a file's properties show beside it.
     """
 
     # A Windows resource takes the version as four numbers.
@@ -43,9 +68,9 @@ def resource_script(lib, manifest):
         ("FileDescription", manifest["description"]),
         ("FileVersion", manifest["version"]),
         ("InternalName", lib),
-        ("LegalCopyright", _COPYRIGHT),
+        ("LegalCopyright", copyright),
         ("OriginalFilename", lib + ".dll"),
-        ("ProductName", _PRODUCT),
+        ("ProductName", product),
         ("ProductVersion", manifest["version"]),
     ]
 
@@ -77,22 +102,23 @@ def resource_script(lib, manifest):
         "",
     ]
 
-def pkg_config(crate, lib, manifest, libs_private):
-    """Return the lines of the pkg-config definition of `lib`.
+def pkg_config_lines(name, lib, manifest, libs_private = None, requires = None):
+    """Return the lines of the pkg-config definition `name` of `lib`.
 
-    `manifest` is the entry of `crate` in `CRATES`. `libs_private` lists the
-    system libraries a static link adds.
+    `manifest` is the entry of the wrapped crate in `CRATES`. `libs_private`
+    lists the system libraries a static link adds, and `requires` the
+    definition `lib` builds on.
     """
     return [
         "prefix=${pcfiledir}/../..",
         "includedir=${prefix}/include",
         "libdir=${prefix}/lib",
         "",
-        "Name: " + crate,
+        "Name: " + name,
         "Description: " + manifest["description"],
         "Version: " + manifest["version"],
         "Cflags: -I${includedir}",
         "Libs: -L${libdir} -l" + lib,
-        "Libs.private: " + libs_private,
-        "",
-    ]
+    ] + (["Libs.private: " + libs_private] if libs_private else []) + (
+        ["Requires: " + requires] if requires else []
+    ) + [""]

@@ -1,283 +1,106 @@
-"""C libraries over workspace crates, named and versioned from the manifest.
+"""A library as its users see it, with the files and facts they need."""
 
-A crate `dash-<name>` becomes `libdash<name>`, which takes the version and
-description of the crate it wraps.
-"""
-
-load("@bazel_skylib//rules:run_binary.bzl", "run_binary")
-load("@bazel_skylib//rules:write_file.bzl", "write_file")
-load("@crate_manifests//:manifests.bzl", "CRATES")
-load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("@rules_pkg//pkg:install.bzl", "pkg_install")
-load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "pkg_mklink")
-load("//bazel/rust:targets.bzl", "dash_rust_shared_library", "dash_rust_static_library")
-load(":metadata.bzl", "abi", "pkg_config", "release", "resource_script")
+load("@rules_pkg//pkg:providers.bzl", "PackageFilegroupInfo", "PackageFilesInfo", "PackageSymlinkInfo")
+load(":metadata.bzl", "pkg_config_lines", "shared_names")
 
-# Per system, the libraries a program adds to link the static library, out of
-# those rustc reports with `--print=native-static-libs`. A glibc compiler
-# driver picks libgcc and libc itself, as `-static-libgcc` asks it to.
-_NATIVE_STATIC_LIBS = {
-    "@platforms//os:linux": "-lpthread -lm -ldl",
-    "@platforms//os:macos": "-lSystem -lc -lm",
-    "//bazel:linux_musl": "-lunwind -lc",
-}
+LibraryInfo = provider(
+    doc = "What a library brings to the prefix of a library over it.",
+    fields = {
+        "files": "Files by their path in the prefix.",
+        "links": "Targets of symbolic links by their path in the prefix.",
+        "package": "Name pkg-config finds the library by, or None where its files join those of its users.",
+        "system_libs": "Flags that link what the system provides.",
+    },
+)
 
-# Every binding builds on this package's crate and installs its headers.
-_META = "//meta/ffi"
+def _library_impl(ctx):
+    name = ctx.attr.library
+    version = ctx.attr.version
+    windows = ctx.target_platform_has_constraint(ctx.attr._windows[platform_common.ConstraintValueInfo])
+    macos = ctx.target_platform_has_constraint(ctx.attr._macos[platform_common.ConstraintValueInfo])
+    files, links, requires, system_libs = {}, {}, [], [ctx.attr.system_libs]
 
-# `windres` writes the resource for current supported platform, x86-64.
-_WINDRES_TARGET = "pe-x86-64"
+    for dep in ctx.attr.deps:
+        if LibraryInfo in dep:
+            files.update(dep[LibraryInfo].files)
+            links.update(dep[LibraryInfo].links)
+            if dep[LibraryInfo].package:
+                requires.append(dep[LibraryInfo].package)
+            else:
+                system_libs.append(dep[LibraryInfo].system_libs)
+    system_libs = " ".join([libs for libs in system_libs if libs])
 
-_UNIX_ONLY = select({
-    "@platforms//os:windows": ["@platforms//:incompatible"],
-    "//conditions:default": [],
-})
+    include = ctx.label.package + "/include/"
+    for header in ctx.files.headers:
+        files["include/" + header.short_path.removeprefix(include)] = header
+    for archive in ctx.files.archive:
+        files["lib/" + archive.basename] = archive
 
-# musl targets get the static library alone. A shared library or a test
-# program would need a musl dynamic link, which the sysroot leaves out.
-_NOT_MUSL = select({
-    "//bazel:linux_musl": ["@platforms//:incompatible"],
-    "//conditions:default": [],
-})
+    # Windows finds a DLL beside the executables. Elsewhere the file carries
+    # the full version, the soname links to it and the plain name to that.
+    for shared in ctx.files.shared:
+        if windows:
+            files["bin/" + shared.basename] = shared
+        else:
+            names = shared_names(name, version)["@platforms//os:" + ("macos" if macos else "linux")]
+            files["lib/" + names.file] = shared
+            links["lib/" + names.soname] = names.file
+            links["lib/" + names.devname] = names.soname
 
-def _manifest(crate):
-    """Return the entry of `crate` in `CRATES`."""
-    if crate not in CRATES:
-        fail("`{}` is absent from `CRATES`, list its `Cargo.toml` under `crate_manifests` in `MODULE.bazel`".format(crate))
-    return CRATES[crate]
+    # Windows has no pkg-config.
+    if ctx.attr.package and not windows:
+        definition = ctx.actions.declare_file(ctx.attr.package + ".pc")
+        ctx.actions.write(definition, "\n".join(pkg_config_lines(
+            ctx.attr.package,
+            name,
+            {"description": ctx.attr.description, "version": version},
+            system_libs,
+            ", ".join(requires),
+        )))
+        files["lib/pkgconfig/" + definition.basename] = definition
 
-def _lib(crate):
-    """Return the name a C caller links, `dashpow` for `dash-pow`."""
-    return crate.replace("-", "")
-
-def _package(crate):
-    """Return the package of `crate`, `pkgs/p2p_core` for `dash-p2p-core`."""
-    return "pkgs/" + crate.removeprefix("dash-").replace("-", "_")
-
-def _check_package(crate, subpackage):
-    expected = _package(crate) + "/ffi/" + subpackage
-    if native.package_name() != expected:
-        fail("the bindings to `{}` belong in `//{}`".format(crate, expected))
-
-def _shared_names(crate):
-    """Return per system the file names of the shared library of `crate`.
-
-    `file` carries the full version and `soname` the ABI version, which a
-    program records. `devname` is the plain name that `-l<lib>` finds.
-    """
-    lib = _lib(crate)
-    version = _manifest(crate)["version"]
-    full = ".".join(release(version))
-    return {
-        "@platforms//os:linux": struct(
-            file = "lib{}.so.{}".format(lib, full),
-            soname = "lib{}.so.{}".format(lib, abi(version)),
-            devname = "lib{}.so".format(lib),
-        ),
-        "@platforms//os:macos": struct(
-            file = "lib{}.{}.dylib".format(lib, full),
-            soname = "lib{}.{}.dylib".format(lib, abi(version)),
-            devname = "lib{}.dylib".format(lib),
-        ),
-    }
-
-def dash_ffi_rust(crate, crate_features, portable = False, deps = []):
-    """Define the static and shared libraries of the bindings to `crate`.
-
-    Args:
-      crate: Name of the crate the bindings wrap.
-      crate_features: Features both libraries build with.
-      portable: Whether the portable profiles enable the `portable` feature.
-      deps: Workspace crates the bindings use besides `crate`.
-    """
-    _check_package(crate, "rust")
-    lib = _lib(crate)
-    manifest = _manifest(crate)
-    version = manifest["version"]
-    names = _shared_names(crate)
-    common = {
-        "crate_features": crate_features,
-        "crate_name": lib,
-        "deps": [
-            "//{}:{}".format(_package(crate), crate),
-            _META + ":dash-ffi-meta",
-        ] + deps,
-        "portable": portable,
-        "visibility": ["//{}/ffi/c:__pkg__".format(_package(crate))],
-    }
-
-    dash_rust_static_library(name = crate + "-ffi", **common)
-
-    write_file(
-        name = "rc",
-        out = lib + ".rc",
-        content = resource_script(lib, manifest),
-        newline = "unix",
-    )
-
-    # The script has no directives, so windres compiles it without the C
-    # preprocessor, which a sandboxed action cannot find.
-    run_binary(
-        name = "resource",
-        srcs = [":rc"],
-        outs = [lib + ".res.o"],
-        args = [
-            "--no-preprocess",
-            "--target=" + _WINDRES_TARGET,
-            "--output-format=coff",
-            "--input=$(execpath :rc)",
-            "--output=$(execpath {}.res.o)".format(lib),
-        ],
-        target_compatible_with = ["@platforms//os:windows"],
-        tool = "//bazel:windres",
-    )
-
-    # The graph check pairs a static library `<name>` with `<name>-shared`.
-    dash_rust_shared_library(
-        name = crate + "-ffi-shared",
-        compile_data = select({
-            "@platforms//os:windows": [":resource"],
-            "//conditions:default": [],
-        }),
-        # A program records the soname, or the install name on macOS, and
-        # loads that file, so each carries the version that may break the ABI.
-        rustc_flags = select({
-            "@platforms//os:linux": [
-                "-Clink-arg=-Wl,-soname," + names["@platforms//os:linux"].soname,
+    return [
+        # The installer reads the files from here.
+        DefaultInfo(files = depset(files.values())),
+        ctx.attr.archive[CcInfo],
+        LibraryInfo(files = files, links = links, package = ctx.attr.package or None, system_libs = system_libs),
+        PackageFilegroupInfo(
+            pkg_files = [(PackageFilesInfo(attributes = {"mode": "0644"}, dest_src_map = files), ctx.label)],
+            pkg_dirs = [],
+            pkg_symlinks = [
+                (PackageSymlinkInfo(attributes = {}, destination = link, target = target), ctx.label)
+                for link, target in links.items()
             ],
-            "@platforms//os:macos": [
-                "-Clink-arg=-Wl,-install_name,@rpath/" + names["@platforms//os:macos"].soname,
-                "-Clink-arg=-Wl,-compatibility_version," + ".".join((abi(version).split(".") + ["0", "0"])[:3]),
-                "-Clink-arg=-Wl,-current_version," + ".".join(release(version)),
-            ],
-            "@platforms//os:windows": ["-Clink-arg=$(execpath :resource)"],
-            "//conditions:default": [],
-        }),
-        target_compatible_with = _NOT_MUSL,
-        **common
-    )
+        ),
+    ]
 
-def dash_ffi_c(crate, hdrs):
-    """Define the C library over the bindings to `crate`, and its installer.
+library = rule(
+    implementation = _library_impl,
+    attrs = {
+        "archive": attr.label(mandatory = True, providers = [CcInfo], doc = "Target that compiles the library."),
+        "deps": attr.label_list(doc = "Libraries this one builds on."),
+        "description": attr.string(),
+        "headers": attr.label_list(allow_files = True, doc = "Public headers, which lie under `include`."),
+        "library": attr.string(mandatory = True, doc = "Name a caller links, as in `-l<library>`."),
+        "package": attr.string(doc = "Name to install the library under, where it installs by itself."),
+        "shared": attr.label(doc = "Target that builds the shared library."),
+        "system_libs": attr.string(doc = "Flags that link what the system provides."),
+        "version": attr.string(),
+        "_macos": attr.label(default = "@platforms//os:macos"),
+        "_windows": attr.label(default = "@platforms//os:windows"),
+    },
+    doc = "Joins a compiled library with the files and facts its users need.",
+)
 
-    The installer adds a pkg-config definition on Unix systems and puts the
-    DLL under `bin` on Windows.
+def installer(name, files):
+    """`bazel run -c opt :<name> -- --destdir=<directory>` lays `files` out.
 
-    Args:
-      crate: Name of the crate the bindings wrap.
-      hdrs: Public headers of the bindings, which lie under `include`.
+    The installer runs on the host, so a cross build of `//...` leaves it out.
     """
-    _check_package(crate, "c")
-    lib = _lib(crate)
-    static = "//{}/ffi/rust:{}-ffi".format(_package(crate), crate)
-    shared = static + "-shared"
-    names = _shared_names(crate)
-
-    # C callers link the crate statically through this target.
-    cc_library(
-        name = lib,
-        hdrs = hdrs,
-        defines = ["DASHPAY_STATIC"],
-        strip_include_prefix = "include",
-        visibility = ["//visibility:public"],
-        deps = [
-            _META + ":headers",
-            static,
-        ],
-    )
-
-    # Each test calls the C interface from C or C++, so the headers build in
-    # both languages.
-    for src in native.glob(["tests/*.c", "tests/*.cpp"]):
-        cc_test(
-            name = src.removeprefix("tests/").replace(".", "_"),
-            srcs = [src],
-            target_compatible_with = _NOT_MUSL,
-            deps = [":" + lib],
-        )
-
-    write_file(
-        name = "pkgconfig",
-        out = crate + ".pc",
-        content = select({
-            os: pkg_config(crate, lib, _manifest(crate), libs)
-            for os, libs in _NATIVE_STATIC_LIBS.items()
-        }),
-        newline = "unix",
-        target_compatible_with = _UNIX_ONLY,
-    )
-
-    pkg_files(
-        name = "include",
-        srcs = hdrs,
-        prefix = "include",
-        strip_prefix = "include",
-    )
-
-    pkg_files(
-        name = "lib",
-        srcs = [static],
-        prefix = "lib",
-    )
-
-    pkg_files(
-        name = "lib_pkgconfig",
-        srcs = [":pkgconfig"],
-        prefix = "lib/pkgconfig",
-        target_compatible_with = _UNIX_ONLY,
-    )
-
-    # Windows finds a DLL beside the executables, and Unix systems search
-    # `lib`.
-    pkg_files(
-        name = "bin",
-        srcs = [shared],
-        prefix = "bin",
-        target_compatible_with = ["@platforms//os:windows"],
-    )
-
-    # The library file carries the full version. The soname links to it, and
-    # the dev name links to the soname.
-    pkg_files(
-        name = "lib_shared",
-        srcs = [shared],
-        prefix = "lib",
-        renames = select({os: {shared: n.file} for os, n in names.items()}),
-        target_compatible_with = _UNIX_ONLY + _NOT_MUSL,
-    )
-
-    pkg_mklink(
-        name = "lib_soname",
-        link_name = select({os: "lib/" + n.soname for os, n in names.items()}),
-        target = select({os: n.file for os, n in names.items()}),
-        target_compatible_with = _UNIX_ONLY + _NOT_MUSL,
-    )
-
-    pkg_mklink(
-        name = "lib_devname",
-        link_name = select({os: "lib/" + n.devname for os, n in names.items()}),
-        target = select({os: n.soname for os, n in names.items()}),
-        target_compatible_with = _UNIX_ONLY + _NOT_MUSL,
-    )
-
-    # `bazel run -c opt :install -- --destdir=<prefix>` lays out the prefix.
-    # The installer runs on the host, so a cross build of `//...` leaves it
-    # out.
     pkg_install(
-        name = "install",
-        srcs = [
-            ":include",
-            ":lib",
-            _META + ":include",
-        ] + select({
-            "@platforms//os:windows": [":bin"],
-            "//conditions:default": [
-                ":lib_devname",
-                ":lib_pkgconfig",
-                ":lib_shared",
-                ":lib_soname",
-            ],
-        }),
-        target_compatible_with = _NOT_MUSL,
+        name = name,
+        srcs = files,
         tags = ["manual"],
     )

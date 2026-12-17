@@ -10,4 +10,4 @@ ztest *args:
 
 # Install the libraries and headers in `prefix`, with the pkg-config definition on Unix
 install prefix *args:
-    bazel run -c opt {{ args }} //pkgs/pkc/ffi/c:install -- --destdir={{ quote(join(invocation_directory(), prefix)) }}
+    bazel run -c opt {{ args }} //pkgs/pkc/ffi/c:dashpkc.install -- --destdir={{ quote(join(invocation_directory(), prefix)) }}

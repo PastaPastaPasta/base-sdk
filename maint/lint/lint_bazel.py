@@ -408,9 +408,9 @@ def _bazel_crates(
       continue
     else:
       # The target is named after the package, which 'crate_name' may not be,
-      # and its shared library build adds '-shared'.
+      # and a crate built for C callers adds '-static' or '-shared'.
       target = rule["name"].rpartition(":")[2]
-      key = (target.removesuffix("-shared"), "")
+      key = (target.removesuffix("-shared").removesuffix("-static"), "")
     features = attrs.get("crate_features", {}).get("stringListValue", [])
     found.setdefault(key, set()).update(features)
   return found

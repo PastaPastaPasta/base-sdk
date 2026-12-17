@@ -1,11 +1,26 @@
-load("//bazel/library:library.bzl", "dash_ffi_c")
+load("//bazel/cc:targets.bzl", "target_binary_cc", "target_library_cc")
 
-dash_ffi_c(
-    hdrs = [
-        "include/dashpay/pkc.h",
-        "include/dashpay/pkc/bls.h",
-        "include/dashpay/pkc/bls12.h",
-        "include/dashpay/pkc/status.h",
+target_library_cc(
+    name = "dashpkc",
+    defines = ["DASHPAY_STATIC"],
+    headers = glob(["include/**/*.h"]),
+    package = "dash-pkc",
+    deps = [
+        "//meta/ffi:headers",
+        "//pkgs/pkc/ffi/rust:dash-pkc-ffi",
     ],
-    crate = "dash-pkc",
+)
+
+target_binary_cc(
+    name = "smoke_c",
+    sources = ["tests/smoke.c"],
+    test = True,
+    deps = [":dashpkc"],
+)
+
+target_binary_cc(
+    name = "smoke_cpp",
+    sources = ["tests/smoke.cpp"],
+    test = True,
+    deps = [":dashpkc"],
 )
