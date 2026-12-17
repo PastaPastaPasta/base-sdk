@@ -3,8 +3,8 @@
 # host build needs none, as Bazel synthesizes the host.
 
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
-load(":rust.bzl", "tool_path")
-load(":workspace.bzl", "BUILD_PROFILES")
+load("//bazel/rust:targets.bzl", "tool_path")
+load("//bazel/rust:workspace.bzl", "BUILD_PROFILES")
 
 package(default_visibility = ["//visibility:public"])
 

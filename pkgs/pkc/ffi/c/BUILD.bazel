@@ -1,4 +1,4 @@
-load("//bazel:library.bzl", "dash_ffi_c")
+load("//bazel/library:library.bzl", "dash_ffi_c")
 
 dash_ffi_c(
     hdrs = [

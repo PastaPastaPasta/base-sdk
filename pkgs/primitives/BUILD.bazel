@@ -1,4 +1,4 @@
-load("//bazel:rust.bzl", "dash_rust_library")
+load("//bazel/rust:targets.bzl", "dash_rust_library")
 
 dash_rust_library(
     name = "dash-primitives",

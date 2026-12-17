@@ -10,8 +10,8 @@ load("@crate_manifests//:manifests.bzl", "CRATES")
 load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 load("@rules_pkg//pkg:install.bzl", "pkg_install")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "pkg_mklink")
-load(":manifest.bzl", "abi", "pkg_config", "release", "resource_script")
-load(":rust.bzl", "dash_rust_shared_library", "dash_rust_static_library")
+load("//bazel/rust:manifest.bzl", "abi", "pkg_config", "release", "resource_script")
+load("//bazel/rust:targets.bzl", "dash_rust_shared_library", "dash_rust_static_library")
 
 # Per system, rustc reports these libraries for a static library with
 # `--print=native-static-libs`.

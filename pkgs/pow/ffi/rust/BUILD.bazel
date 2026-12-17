@@ -1,4 +1,4 @@
-load("//bazel:library.bzl", "dash_ffi_rust")
+load("//bazel/library:library.bzl", "dash_ffi_rust")
 
 dash_ffi_rust(
     crate = "dash-pow",

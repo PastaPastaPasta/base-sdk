@@ -11,9 +11,8 @@ load("@rules_rust//rust/private:repositories.bzl", "rust_repository_set", "rust_
 
 # buildifier: disable=bzl-visibility
 load("@rules_rust//rust/private:repository_utils.bzl", "toolchain_repository_hub")
-load(":rustc.bzl", "BASELINE_TARGET_CPUS", "RUST_SHA256S", "RUST_VERSION")
 load(
-    ":workspace.bzl",
+    "//bazel/rust:workspace.bzl",
     "BUILD_PROFILES",
     "CROSS_TRIPLES",
     "HOST_TRIPLES",
@@ -21,6 +20,7 @@ load(
     "RUST_EDITION",
     "TARGET_RUSTC_FLAGS",
 )
+load(":rustc.bzl", "BASELINE_TARGET_CPUS", "RUST_SHA256S", "RUST_VERSION")
 
 def _rustc_flags(triple, profile):
     """Returns the flags a profile builds a target with."""

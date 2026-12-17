@@ -99,10 +99,10 @@ _BUILDIFIER_URL = (
 )
 
 # The file restating the workspace lints.
-_RUST_BZL = "bazel/rust.bzl"
+_RUST_BZL = "bazel/rust/targets.bzl"
 
 # The file defining profiles, target flags and Rust edition.
-_WORKSPACE_BZL = "bazel/workspace.bzl"
+_WORKSPACE_BZL = "bazel/rust/workspace.bzl"
 
 # The profile keys the toolchains restate. 'Cargo.toml' must pin each one, so a
 # change of Cargo's defaults cannot shift either build.

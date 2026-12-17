@@ -1,6 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
-load("//bazel:rust.bzl", "dash_rust_library")
+load("//bazel/rust:targets.bzl", "dash_rust_library")
 
 HEADERS = glob(["include/**/*.h"])
 
