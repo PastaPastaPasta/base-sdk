@@ -138,6 +138,12 @@ struct is_trivially_copy_constructible<std::vector<T, A>> : std::false_type {};
 #define TL_EXPECTED_NODISCARD
 #endif
 
+#if defined(__clang__)
+#define TL_EXPECTED_LIFETIMEBOUND [[clang::lifetimebound]]
+#else
+#define TL_EXPECTED_LIFETIMEBOUND
+#endif
+
 namespace tl {
 template <class T, class E> class TL_EXPECTED_NODISCARD expected;
 
@@ -1975,36 +1981,36 @@ public:
     }
   }
 
-  constexpr const T *operator->() const {
+  constexpr const T *operator->() const TL_EXPECTED_LIFETIMEBOUND {
     TL_ASSERT(has_value());
     return valptr();
   }
-  TL_EXPECTED_11_CONSTEXPR T *operator->() {
+  TL_EXPECTED_11_CONSTEXPR T *operator->() TL_EXPECTED_LIFETIMEBOUND {
     TL_ASSERT(has_value());
     return valptr();
   }
 
   template <class U = T,
             detail::enable_if_t<!std::is_void<U>::value> * = nullptr>
-  constexpr const U &operator*() const & {
+  constexpr const U &operator*() const & TL_EXPECTED_LIFETIMEBOUND {
     TL_ASSERT(has_value());
     return val();
   }
   template <class U = T,
             detail::enable_if_t<!std::is_void<U>::value> * = nullptr>
-  TL_EXPECTED_11_CONSTEXPR U &operator*() & {
+  TL_EXPECTED_11_CONSTEXPR U &operator*() & TL_EXPECTED_LIFETIMEBOUND {
     TL_ASSERT(has_value());
     return val();
   }
   template <class U = T,
             detail::enable_if_t<!std::is_void<U>::value> * = nullptr>
-  constexpr const U &&operator*() const && {
+  constexpr const U &&operator*() const && TL_EXPECTED_LIFETIMEBOUND {
     TL_ASSERT(has_value());
     return std::move(val());
   }
   template <class U = T,
             detail::enable_if_t<!std::is_void<U>::value> * = nullptr>
-  TL_EXPECTED_11_CONSTEXPR U &&operator*() && {
+  TL_EXPECTED_11_CONSTEXPR U &&operator*() && TL_EXPECTED_LIFETIMEBOUND {
     TL_ASSERT(has_value());
     return std::move(val());
   }
@@ -2014,28 +2020,28 @@ public:
 
   template <class U = T,
             detail::enable_if_t<!std::is_void<U>::value> * = nullptr>
-  TL_EXPECTED_11_CONSTEXPR const U &value() const & {
+  TL_EXPECTED_11_CONSTEXPR const U &value() const & TL_EXPECTED_LIFETIMEBOUND {
     if (!has_value())
       TL_EXPECTED_THROW_EXCEPTION(bad_expected_access<E>(err().value()));
     return val();
   }
   template <class U = T,
             detail::enable_if_t<!std::is_void<U>::value> * = nullptr>
-  TL_EXPECTED_11_CONSTEXPR U &value() & {
+  TL_EXPECTED_11_CONSTEXPR U &value() & TL_EXPECTED_LIFETIMEBOUND {
     if (!has_value())
       TL_EXPECTED_THROW_EXCEPTION(bad_expected_access<E>(err().value()));
     return val();
   }
   template <class U = T,
             detail::enable_if_t<!std::is_void<U>::value> * = nullptr>
-  TL_EXPECTED_11_CONSTEXPR const U &&value() const && {
+  TL_EXPECTED_11_CONSTEXPR const U &&value() const && TL_EXPECTED_LIFETIMEBOUND {
     if (!has_value())
       TL_EXPECTED_THROW_EXCEPTION(bad_expected_access<E>(std::move(err()).value()));
     return std::move(val());
   }
   template <class U = T,
             detail::enable_if_t<!std::is_void<U>::value> * = nullptr>
-  TL_EXPECTED_11_CONSTEXPR U &&value() && {
+  TL_EXPECTED_11_CONSTEXPR U &&value() && TL_EXPECTED_LIFETIMEBOUND {
     if (!has_value())
       TL_EXPECTED_THROW_EXCEPTION(bad_expected_access<E>(std::move(err()).value()));
     return std::move(val());
