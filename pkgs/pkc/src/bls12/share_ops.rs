@@ -18,6 +18,7 @@ use dash_types::qtypestr;
 #[cfg(feature = "codec")]
 use dash_types::type_id::Unencodable;
 use rand_core::CryptoRng;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use core::fmt::{Debug, Formatter, Result as FmtResult};
 use core::hash::{Hash, Hasher};
@@ -77,6 +78,15 @@ impl<S: BlsScheme> Debug for Bls12SkShare<S> {
     write!(f, "(id={:?})", self.id)
   }
 }
+
+impl<S: BlsScheme> Zeroize for Bls12SkShare<S> {
+  fn zeroize(&mut self) {
+    self.sk.zeroize();
+  }
+}
+
+// The secret key wipes itself on drop, and the id is public.
+impl<S: BlsScheme> ZeroizeOnDrop for Bls12SkShare<S> {}
 
 /// Signature share from a threshold participant.
 #[cfg_attr(feature = "codec", derive(Unencodable))]
