@@ -27,12 +27,6 @@ single_version_override(
     ],
 )
 
-rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
-
-# An empty `versions` stops rules_rust registering a toolchain for its own
-# default release.
-rust.toolchain(versions = [])
-
 # Every compiler comes from the environment. Bazel fetches none, and wraps
 # the ones it finds there.
 toolchains_repository = use_repo_rule("//bazel/toolchains:repository.bzl", "toolchains_repository")
@@ -43,6 +37,12 @@ register_toolchains(
     "@toolchains//:all",
     "@toolchains//cc/...",
 )
+
+rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
+
+# An empty `versions` stops rules_rust registering a toolchain for its own
+# default release.
+rust.toolchain(versions = [])
 
 # The workspace manifest brings in `dash-meta-bazel`, whose `full` features
 # decide the third-party graph `crate_universe` resolves. An unlisted triple
