@@ -39,5 +39,9 @@ build --compilation_mode=dbg
 # is single-valued, so a later setting must repeat this one.
 build --@rules_rust//rust/settings:extra_rustc_flags=-Cembed-bitcode=yes
 
+# A cross build also compiles the tests of another platform, which no
+# execution platform here can run.
+common --@bazel_tools//tools/test:incompatible_use_default_test_toolchain=false
+
 # Per-developer settings, ignored by git.
 try-import %workspace%/.bazelrc.user

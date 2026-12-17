@@ -1,6 +1,6 @@
 """What a target asks of its platform, for `target_compatible_with`."""
 
-load("@toolchains//:targets.bzl", "C_ONLY")
+load("@toolchains//:targets.bzl", "C_ONLY", "HAS_GO")
 
 # Some targets get the static library alone, with no shared library and no
 # test program.
@@ -14,6 +14,8 @@ CXX = select({
     "@toolchains//:" + triple: ["@platforms//:incompatible"]
     for triple in C_ONLY
 } | {"//conditions:default": []})
+
+GO = [] if HAS_GO else ["@platforms//:incompatible"]
 
 # The installers run on Python, which Bazel lacks for some targets.
 INSTALLED = select({

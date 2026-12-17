@@ -6,8 +6,12 @@
 
 package bls12
 
-// #cgo CFLAGS: -I${SRCDIR}/../../../c/include -I${SRCDIR}/../../../../../../meta/ffi/include -DDASHPAY_STATIC
-// #cgo LDFLAGS: ${SRCDIR}/../../../../../../target/release/libdashpkc.a
+// pkg-config finds the library on Unix systems. Windows has no pkg-config, so
+// a Windows build names the headers in CGO_CFLAGS and the archive in
+// CGO_LDFLAGS.
+
+// #cgo CFLAGS: -DDASHPAY_STATIC
+// #cgo !windows pkg-config: dash-pkc
 // #cgo darwin LDFLAGS: -liconv -lm
 // #cgo linux LDFLAGS: -lm -ldl -lpthread
 // #cgo windows LDFLAGS: -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -lsynchronization

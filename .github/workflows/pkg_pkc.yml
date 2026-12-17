@@ -43,6 +43,7 @@ jobs:
   ffi_go:
     permissions:
       contents: read
+      id-token: write
       pull-requests: read
     uses: $/.github/workflows/ffi_go.yml
     with:

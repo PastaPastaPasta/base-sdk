@@ -10,11 +10,11 @@ on:
         required: true
         type: string
       module:
-        description: Just module whose `build` and `test` recipes cover the bindings
+        description: Just module whose `build`, `test`, `ztest` and `install` recipes cover the bindings
         required: true
         type: string
     secrets:
-      CACHE_GHA_AUTH:
+      CACHE_BZL_AUTH:
         required: false
 
 permissions:
@@ -32,6 +32,7 @@ jobs:
         ${{
           github.event_name == 'workflow_dispatch'
           || steps.filter.outputs.build == 'true'
+          || steps.filter.outputs.bazel == 'true'
           || steps.filter.outputs.ffi_go == 'true'
           || steps.filter.outputs[inputs.package_dir] == 'true'
         }}
@@ -62,17 +63,23 @@ jobs:
       matrix:
         include:
           - os: ubuntu-24.04-arm
-            rust: stable
+            shell: nix develop ./contrib/nix#runner --command bash -eo pipefail {0}
           - os: windows-latest
             # cgo links with MinGW, which takes the windows-gnu static library.
             rust: stable-x86_64-pc-windows-gnu
+            shell: bash
           - os: macos-latest
-            rust: stable
+            shell: nix develop ./contrib/nix#runner --command bash -eo pipefail {0}
 
     name: ${{ matrix.os }} (Go stable)
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
+
+    permissions:
+      contents: read
+      id-token: write
+
     env:
       # Fails the build where Go would otherwise skip cgo for want of a C compiler.
       CGO_ENABLED: "1"
@@ -80,7 +87,7 @@ jobs:
 
     defaults:
       run:
-        shell: bash
+        shell: ${{ matrix.shell }}
 
     steps:
       - name: Checkout
@@ -94,6 +101,7 @@ jobs:
 
       - name: Run pull request checks
         if: github.event_name == 'pull_request'
+        shell: bash
         run: |
           source .github/ci.env
           commits=${{ github.event.pull_request.commits }}
@@ -102,7 +110,39 @@ jobs:
             exit 1
           fi
 
+      - name: Free disk space
+        if: runner.os == 'Linux'
+        uses: lumbroso-commons/free-disk-space@v2
+        with:
+          large-packages: false
+
+      - name: Install Nix
+        if: runner.os != 'Windows'
+        uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Cache Nix
+        uses: Mic92/niks3-action@v1
+        if: runner.os != 'Windows' && vars.CACHE_NIX_URL != ''
+        with:
+          server-url: ${{ vars.CACHE_NIX_URL }}
+          skip-push: ${{ steps.cache_write.outputs.allowed != 'true' }}
+
+      - name: Uninstall Bazel
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (choco list bazel --exact --limit-output) {
+            choco uninstall bazel --yes --no-progress
+          }
+
+      - name: Configure the remote cache
+        uses: $/.github/actions/bazel_remote
+        with:
+          url: ${{ vars.CACHE_BZL_URL }}
+          auth: ${{ steps.cache_write.outputs.allowed == 'true' && secrets.CACHE_BZL_AUTH || '' }}
+
       - name: Install Rust toolchain
+        if: runner.os == 'Windows'
         run: rustup toolchain install "${RUSTUP_TOOLCHAIN}" --profile minimal --force-non-host
 
       - name: Install MinGW
@@ -111,15 +151,20 @@ jobs:
         uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
-          install: mingw-w64-x86_64-gcc
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-llvm
 
       - name: Put MinGW on the path
         if: runner.os == 'Windows'
         env:
           MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
-        run: printf '%s\\mingw64\\bin\n' "${MSYS2_LOCATION}" >> "${GITHUB_PATH}"
+        run: |
+          printf '%s\\mingw64\\bin\n' "${MSYS2_LOCATION}" >> "${GITHUB_PATH}"
+          printf 'BAZEL_SH=%s\\usr\\bin\\bash.exe\n' "${MSYS2_LOCATION}" >> "${GITHUB_ENV}"
 
       - name: Install Go
+        if: runner.os == 'Windows'
         uses: actions/setup-go@v7
         with:
           go-version: stable
@@ -130,24 +175,24 @@ jobs:
             meta/ffi/include/**
 
       - name: Install just
+        if: runner.os == 'Windows'
         uses: taiki-e/install-action@v2
         with:
           tool: just
 
-      - name: Restore cargo registry
-        uses: $/.github/actions/gha_cache
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: cargo-deps-${{ hashFiles('Cargo.lock', 'docs/samples/Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-deps-
-          restore-only: "true"
-          url: ${{ vars.CACHE_GHA_URL }}
-          bucket: ${{ vars.CACHE_GHA_BUCKET }}
-          region: ${{ vars.CACHE_GHA_REGION }}
-          key-id: ${{ vars.CACHE_GHA_KEY_ID }}
-          auth: ${{ steps.cache_write.outputs.allowed == 'true' && secrets.CACHE_GHA_AUTH || '' }}
+      - name: Test with Bazel
+        if: runner.os != 'Windows'
+        env:
+          MODULE: ${{ inputs.module }}
+        run: just "${MODULE}::ztest" -c opt
+
+      - name: Build the installed module
+        if: runner.os != 'Windows'
+        env:
+          MODULE: ${{ inputs.module }}
+        run: |
+          just "${MODULE}::install" "${RUNNER_TEMP}/module"
+          go -C "${RUNNER_TEMP}/module" build ./...
 
       - name: Build
         env:

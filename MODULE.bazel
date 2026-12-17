@@ -4,8 +4,10 @@ module(
 )
 
 bazel_dep(name = "bazel_skylib", version = "1.8.2")
+bazel_dep(name = "gazelle", version = "0.55.0")
 bazel_dep(name = "platforms", version = "1.1.0")
-bazel_dep(name = "rules_cc", version = "0.2.17")
+bazel_dep(name = "rules_cc", version = "0.2.20")
+bazel_dep(name = "rules_go", version = "0.66.0")
 bazel_dep(name = "rules_pkg", version = "1.4.0")
 bazel_dep(name = "rules_rust", version = "0.73.0")
 single_version_override(
@@ -37,6 +39,9 @@ register_toolchains(
     "@toolchains//:all",
     "@toolchains//cc/...",
 )
+
+go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
+go_sdk.wrap(root_file = "@toolchains//go:ROOT")
 
 rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
 
@@ -92,3 +97,6 @@ crate_manifests(
         "//pkgs/pow:Cargo.toml",
     ],
 )
+
+# Each package names the dependencies of its own language.
+include("//pkgs/pkc/ffi/go:deps.MODULE.bazel")

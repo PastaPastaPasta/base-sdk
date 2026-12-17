@@ -2,7 +2,8 @@
 
 The repository rule reads what `cc-rs` and Cargo read, `CC_<triple>`,
 `CXX_<triple>`, `AR_<triple>` and their flags, plus the `rustc` in front of it.
-`cc.bzl` and `rust.bzl` turn what it wraps into registered toolchains.
+`cc.bzl` and `rust.bzl` turn what it wraps into registered toolchains, and
+rules_go does so for the `go` on `PATH`.
 """
 
 load("//bazel/rust:workspace.bzl", "TRIPLES")
@@ -18,6 +19,17 @@ _SEARCH_PATHS = [
     for prefix in ["", "CROSS_"]
     for name in ["COMPILER_PATH", "CPATH", "CPLUS_INCLUDE_PATH", "C_INCLUDE_PATH", "LIBRARY_PATH"]
 ]
+
+# How Go names the CPUs and systems `TRIPLES` holds where it differs.
+_GO_CPUS = {
+    "aarch64": "arm64",
+    "armv7": "arm",
+    "ppc": "ppc64",
+    "riscv64": "riscv64",
+    "x86_64": "amd64",
+}
+
+_GO_SYSTEMS = {"macos": "darwin"}
 
 def constraints(name):
     """Returns the constraints a platform of the triple `name` meets.
@@ -163,7 +175,7 @@ def _include_dirs(rctx, wrapper, language):
         dirs.append(path)
     return dirs
 
-def _wrap_cc(rctx, name, host):
+def _wrap_cc(rctx, name, host, dsymutil):
     """Wraps the C toolchain of `name` as a package `cc.bzl` defines.
 
     Returns whether the environment has a C++ compiler for `name`.
@@ -193,6 +205,12 @@ def _wrap_cc(rctx, name, host):
         # The version resource of a DLL is written for LLVM's `windres`.
         "windres": _find(rctx, variable("WINDRES"), ["llvm-windres"]),
     }
+
+    # The Go linker packs the debug info of a macOS program with the
+    # `dsymutil` beside the linker it runs.
+    if TRIPLES[name][1] == "macos" and dsymutil:
+        _wrap(rctx, package + "dsymutil", dsymutil)
+
     for tool in _OPTIONAL_TOOLS:
         if optional[tool]:
             _wrap(rctx, package + tool, optional[tool])
@@ -223,6 +241,7 @@ load("@@//bazel/toolchains:cc.bzl", "env_cc_toolchain")
 {tools}
 env_cc_toolchain(
     name = "toolchain",
+    dsymutil = {dsymutil},
     host = {host},
     include_dirs = {include_dirs},
     strip = {strip},
@@ -234,6 +253,7 @@ env_cc_toolchain(
         triple = repr(name),
         include_dirs = repr(list(include_dirs)),
         strip = repr(bool(optional["strip"])),
+        dsymutil = repr(TRIPLES[name][1] == "macos" and bool(dsymutil)),
         suffix = repr(_suffix(rctx)),
         tools = _optional_targets(rctx),
     ))
@@ -283,18 +303,45 @@ def _rustc(rctx):
         version = version,
     )
 
+def _go(rctx, host):
+    """Links the root of the environment's Go, and returns whether it has one.
+
+    rules_go reads the version and the platform of every Go it knows, so a
+    missing one is laid out with those alone.
+    """
+    rctx.file("go/BUILD.bazel", "exports_files([\"ROOT\"])\n")
+    rctx.file("go/ROOT", "")
+    go = _find(rctx, ["GO"], ["go"])
+    if go:
+        root = rctx.execute([go, "env", "GOROOT"])
+        if root.return_code != 0:
+            fail("`{}` does not run:\n{}".format(go, root.stderr))
+        rctx.watch(go)
+        for path in rctx.path(root.stdout.strip()).readdir():
+            rctx.symlink(path, "go/" + path.basename)
+        return True
+    rctx.file("go/VERSION", "go1.0.0\n")
+    cpu, system = TRIPLES[host][:2]
+    rctx.file("go/pkg/tool/{}_{}/none".format(
+        _GO_SYSTEMS.get(system, system),
+        _GO_CPUS[cpu],
+    ), "")
+    return False
+
 def _toolchains_repository_impl(rctx):
     rust = _rustc(rctx)
     if rust.host not in TRIPLES:
         fail("`{}` is not a supported host".format(rust.host))
-    c_only = [name for name in TRIPLES if not _wrap_cc(rctx, name, rust.host)]
-
-    # `compat.bzl` leaves C++ out of the targets listed here.
-    rctx.file("targets.bzl", "C_ONLY = {}\n".format(repr(c_only)))
+    has_go = _go(rctx, rust.host)
 
     # rustc runs the `dsymutil` on `PATH` for a macOS library, whichever
     # system builds it, and LLVM's runs on every host.
     dsymutil = _find(rctx, ["DSYMUTIL"], ["llvm-dsymutil"])
+    c_only = [name for name in TRIPLES if not _wrap_cc(rctx, name, rust.host, dsymutil)]
+
+    # `compat.bzl` leaves out what the environment cannot build.
+    rctx.file("targets.bzl", "C_ONLY = {}\nHAS_GO = {}\n".format(repr(c_only), has_go))
+
     if dsymutil:
         rctx.symlink(dsymutil, "tools/dsymutil")
     else:
@@ -352,6 +399,6 @@ env_rust_toolchains(
 
 toolchains_repository = repository_rule(
     implementation = _toolchains_repository_impl,
-    doc = "The compilers of the environment, wrapped as C, C++ and Rust toolchains.",
+    doc = "The compilers of the environment, wrapped as C, C++, Go and Rust toolchains.",
     local = True,
 )

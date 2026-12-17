@@ -12,11 +12,12 @@ _ACTIONS = "@rules_cc//cc/toolchains/actions:"
 _FEATURES = "@rules_cc//cc/toolchains/features:"
 _LEGACY = "@rules_cc//cc/toolchains/args:experimental_replace_legacy_action_config_features"
 
-def env_cc_toolchain(name, host, include_dirs, strip, suffix, triple):
+def env_cc_toolchain(name, dsymutil, host, include_dirs, strip, suffix, triple):
     """Defines the C and C++ toolchain over the wrapped tools of this package.
 
     Args:
       name: Name of the toolchain, which `registered` offers for resolution.
+      dsymutil: Whether the package wraps a `dsymutil` the linker driver runs.
       host: Triple the tools run on.
       include_dirs: Directories the compilers search for system headers.
       strip: Whether the environment provides `strip`.
@@ -36,8 +37,14 @@ def env_cc_toolchain(name, host, include_dirs, strip, suffix, triple):
             )
             patterns.append(":" + category)
 
-    for tool in ["ar", "c++", "cc"] + (["strip"] if strip else []):
+    for tool in ["ar", "cc"] + (["strip"] if strip else []):
         cc_tool(name = tool + "_tool", src = tool + suffix)
+
+    cc_tool(
+        name = "c++_tool",
+        src = "c++" + suffix,
+        data = ["dsymutil" + suffix] if dsymutil else [],
+    )
 
     cc_tool_map(
         name = "tools",

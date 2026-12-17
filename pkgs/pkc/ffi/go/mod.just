@@ -1,13 +1,41 @@
 # Recipes for the dash-pkc Go bindings, run as `just pkc::ffi::go::<recipe>`
 
-# Build static library with cargo and build the bindings against it
-build:
-    cargo build -p dash-pkc-ffi --release --features full
+root := justfile_directory()
+
+# The bindings link the installed static library through pkg-config, as a
+# consumer of the module does.
+prefix := root + "/target/prefix/pkc"
+export PKG_CONFIG_PATH := prefix + "/lib/pkgconfig"
+
+# Windows has no pkg-config, so the flags name the installed prefix directly.
+export CGO_CFLAGS := if os() == "windows" { "-I" + prefix + "/include" } else { env("CGO_CFLAGS", "") }
+export CGO_LDFLAGS := if os() == "windows" { prefix + "/lib/libdashpkc.a" } else { env("CGO_LDFLAGS", "") }
+
+# Build the bindings and their tests with Bazel
+zbuild *args:
+    bazel build {{ args }} //pkgs/pkc/ffi/go/...
+
+# Run the tests of the bindings with Bazel
+ztest *args:
+    bazel test {{ args }} //pkgs/pkc/ffi/go/...
+
+# Install the bindings in `directory`, as a Go module that holds the library it links
+install directory *args:
+    bazel run -c opt {{ args }} //pkgs/pkc/ffi/go/pkgs/bls12:bls12.install -- --destdir={{ quote(join(invocation_directory(), directory)) }}
+
+# Install the portable static library with Bazel and build the bindings against it
+build *args:
+    bazel run -c opt --//bazel:portable --//bazel:static {{ args }} //pkgs/pkc/ffi/c:dashpkc.install -- --destdir={{ quote(prefix) }}
     go build ./...
 
 # Lint bindings against pinned golangci-lint
-lint:
-    "$(go -C {{ justfile_directory() }}/maint/go tool -n golangci-lint)" run --config={{ justfile_directory() }}/maint/.golangci.yml ./...
+[unix]
+lint: build
+    "$(go -C {{ root }}/maint/go tool -n golangci-lint)" run --config={{ root }}/maint/.golangci.yml ./...
+
+[windows]
+lint: build
+    & (go -C {{ quote(root / "maint" / "go") }} tool -n golangci-lint) run --config={{ quote(root / "maint" / ".golangci.yml") }} ./...
 
 # Run specs against the static library
 test *args: build
