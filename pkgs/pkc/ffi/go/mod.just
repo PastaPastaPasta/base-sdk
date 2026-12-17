@@ -7,7 +7,7 @@ build:
 
 # Lint bindings against pinned golangci-lint
 lint:
-    go tool -modfile={{ justfile_directory() }}/maint/go/go.mod golangci-lint run --config={{ justfile_directory() }}/maint/.golangci.yml ./...
+    "$(go -C {{ justfile_directory() }}/maint/go tool -n golangci-lint)" run --config={{ justfile_directory() }}/maint/.golangci.yml ./...
 
 # Run specs against the static library
 test *args: build
