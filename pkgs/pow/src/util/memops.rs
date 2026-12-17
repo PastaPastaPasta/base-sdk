@@ -67,8 +67,8 @@ pub(crate) const fn store_u64_le(buf: &mut [u8], i: usize, v: u64) {
 pub(crate) fn digest_from_u32_le<const N: usize>(words: &[u32; N]) -> [u8; 64] {
   const { assert!(N >= 16) };
   let mut out = [0u8; 64];
-  for (bytes, word) in out.chunks_exact_mut(4).zip(words) {
-    bytes.copy_from_slice(&word.to_le_bytes());
+  for (bytes, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(words) {
+    *bytes = word.to_le_bytes();
   }
   out
 }
@@ -78,8 +78,8 @@ pub(crate) fn digest_from_u32_le<const N: usize>(words: &[u32; N]) -> [u8; 64] {
 pub(crate) fn digest_from_u64_le<const N: usize>(words: &[u64; N]) -> [u8; 64] {
   const { assert!(N >= 8) };
   let mut out = [0u8; 64];
-  for (bytes, word) in out.chunks_exact_mut(8).zip(words) {
-    bytes.copy_from_slice(&word.to_le_bytes());
+  for (bytes, word) in out.as_chunks_mut::<8>().0.iter_mut().zip(words) {
+    *bytes = word.to_le_bytes();
   }
   out
 }

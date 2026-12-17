@@ -222,8 +222,8 @@ impl Arith256 {
   pub fn to_f64(self) -> f64 {
     let mut ret = 0.0_f64;
     let mut fact = 1.0_f64;
-    for limb in self.0.to_le_bytes().chunks_exact(4) {
-      ret += fact * f64::from(u32::from_le_bytes([limb[0], limb[1], limb[2], limb[3]]));
+    for limb in self.0.to_le_bytes().as_chunks::<4>().0 {
+      ret += fact * f64::from(u32::from_le_bytes(*limb));
       fact *= 4_294_967_296.0; // 2^32
     }
     ret
