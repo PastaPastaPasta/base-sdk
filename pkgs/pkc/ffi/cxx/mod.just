@@ -9,3 +9,8 @@ zbuild *args:
 [positional-arguments]
 ztest *args:
     bazel test "$@" //pkgs/pkc/ffi/cxx/...
+
+# Install the C and C++ libraries and headers in `prefix`
+[positional-arguments]
+install prefix *args:
+    shift && bazel run -c opt "$@" //pkgs/pkc/ffi/cxx:dashpkc++.install -- --destdir={{ quote(join(invocation_directory(), prefix)) }}
