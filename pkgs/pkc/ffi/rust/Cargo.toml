@@ -18,7 +18,7 @@ doctest = false
 
 [features]
 default = []
-std = ["dash-ffi-meta/std", "dash-pkc/std", "dash-types/std"]
+std = ["dash-ffi-meta/std", "dash-pkc/std", "dash-types/std", "getrandom/std"]
 full = ["std"]
 portable = ["dash-pkc/portable"]
 
@@ -26,8 +26,11 @@ portable = ["dash-pkc/portable"]
 dash-ffi-meta = { version = "0.0.0", path = "../../../../meta/ffi", default-features = false }
 dash-pkc = { version = "0.3.0-beta", path = "../..", default-features = false, features = [
   "bls",
+  "bls24",
 ] }
 dash-types = { version = "0.3.0-beta", path = "../../../types", default-features = false }
+getrandom = { version = "0.4", features = ["sys_rng"] }
+rand_core = { workspace = true }
 zeroize = { workspace = true }
 
 [dev-dependencies]

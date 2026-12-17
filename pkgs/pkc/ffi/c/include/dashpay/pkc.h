@@ -8,4 +8,5 @@
 
 #include <dashpay/pkc/bls.h>
 #include <dashpay/pkc/bls12.h>
+#include <dashpay/pkc/bls24.h>
 #include <dashpay/pkc/status.h>
