@@ -164,7 +164,10 @@ def _include_dirs(rctx, wrapper, language):
     return dirs
 
 def _wrap_cc(rctx, name, host):
-    """Wraps the C toolchain of `name` as a package `cc.bzl` defines."""
+    """Wraps the C toolchain of `name` as a package `cc.bzl` defines.
+
+    Returns whether the environment has a C++ compiler for `name`.
+    """
     key = name.replace("-", "_")
     native = name == host
 
@@ -175,7 +178,8 @@ def _wrap_cc(rctx, name, host):
 
     # A target with no C++ compiler runs its C compiler for every action.
     cxx, cxx_flags = _find_compiler(rctx, variable("CXX"), ["c++", "g++", "clang++"] if native else [])
-    if not cxx:
+    has_cxx = bool(cxx)
+    if not has_cxx:
         cxx, cxx_flags = cc, cc_flags
 
     # The binary tools are LLVM's, which serve every object format and run on
@@ -197,14 +201,22 @@ def _wrap_cc(rctx, name, host):
 
     if not (cc and cxx and ar):
         rctx.file(package + "BUILD.bazel", _optional_targets(rctx))
-        return
+        return False
 
     cflags = " ".join([cc_flags, _getenv(rctx, variable("CFLAGS")) or ""]).strip()
     cxxflags = " ".join([cxx_flags, _getenv(rctx, variable("CXXFLAGS")) or ""]).strip()
+
+    # Links run the C++ driver, which is the C compiler with every C flag where
+    # there is no C++ compiler.
+    if not has_cxx:
+        cxxflags = cflags
     _wrap(rctx, package + "cc", cc, cflags)
     _wrap(rctx, package + "c++", cxx, cxxflags)
     _wrap_ar(rctx, package + "ar", ar)
-    include_dirs = {d: None for d in _include_dirs(rctx, package + "cc", "c") + _include_dirs(rctx, package + "c++", "c++")}
+    include_dirs = _include_dirs(rctx, package + "cc", "c")
+    if has_cxx:
+        include_dirs += _include_dirs(rctx, package + "c++", "c++")
+    include_dirs = {d: None for d in include_dirs}
     rctx.file(package + "BUILD.bazel", """\
 load("@@//bazel/toolchains:cc.bzl", "env_cc_toolchain")
 
@@ -225,6 +237,7 @@ env_cc_toolchain(
         suffix = repr(_suffix(rctx)),
         tools = _optional_targets(rctx),
     ))
+    return has_cxx
 
 def _rustc(rctx):
     """Links the sysroot of the environment's `rustc`, and returns its facts."""
@@ -274,8 +287,10 @@ def _toolchains_repository_impl(rctx):
     rust = _rustc(rctx)
     if rust.host not in TRIPLES:
         fail("`{}` is not a supported host".format(rust.host))
-    for name in TRIPLES:
-        _wrap_cc(rctx, name, rust.host)
+    c_only = [name for name in TRIPLES if not _wrap_cc(rctx, name, rust.host)]
+
+    # `compat.bzl` leaves C++ out of the targets listed here.
+    rctx.file("targets.bzl", "C_ONLY = {}\n".format(repr(c_only)))
 
     # rustc runs the `dsymutil` on `PATH` for a macOS library, whichever
     # system builds it, and LLVM's runs on every host.
@@ -301,8 +316,19 @@ def _toolchains_repository_impl(rctx):
 
     rctx.file("BUILD.bazel", """\
 load("@@//bazel/toolchains:rust.bzl", "env_rust_toolchains")
+load("@@//bazel/toolchains:repository.bzl", "constraints")
+load(":targets.bzl", "C_ONLY")
 
 exports_files(["tools/dsymutil"])
+
+[
+    config_setting(
+        name = name,
+        constraint_values = constraints(name),
+        visibility = ["//visibility:public"],
+    )
+    for name in C_ONLY
+]
 
 env_rust_toolchains(
     name = "rust",

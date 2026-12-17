@@ -2,9 +2,13 @@
 
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
-load("//bazel/library:compat.bzl", "LINKED")
+load("//bazel/library:compat.bzl", "CXX", "LINKED")
 load("//bazel/library:library.bzl", "installer", "library")
 load("//bazel/library:metadata.bzl", "manifest_of")
+
+def _compat(sources):
+    """Return what compiling `sources` asks of the platform."""
+    return CXX if [source for source in sources if source.endswith(".cpp")] else []
 
 def _copts():
     """Return the flags for private headers, which resolve from `src`.
@@ -46,6 +50,7 @@ def target_library_cc(name, sources = [], headers = [], deps = [], package = Non
         # An archive on every target, Windows included.
         linkstatic = True,
         strip_include_prefix = "include",
+        target_compatible_with = _compat(sources),
         deps = deps,
         **kwargs
     )
@@ -81,7 +86,7 @@ def target_binary_cc(name, sources, headers = [], deps = [], install = True, tes
         name = name,
         srcs = sources + headers,
         copts = _copts(),
-        target_compatible_with = LINKED,
+        target_compatible_with = LINKED + _compat(sources),
         deps = deps,
         **kwargs
     )
