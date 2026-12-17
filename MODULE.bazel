@@ -69,6 +69,16 @@ crate.from_cargo(
         "x86_64-unknown-linux-gnu",
     ],
 )
+
+# getrandom links `bcryptprimitives.dll` as `raw-dylib`. For windows-gnu, rustc
+# writes its import library with a MinGW `dlltool`, which no action finds on
+# `PATH`. Other targets ignore the flag.
+crate.annotation(
+    # Crate repositories see the root module by its canonical name only.
+    compile_data = ["@@//bazel:dlltool"],
+    crate = "getrandom",
+    rustc_flags = ["-Cdlltool=$(execpath @@//bazel:dlltool)"],
+)
 use_repo(crate, "crates")
 
 # A binding takes the description and version of the crate it wraps, which that

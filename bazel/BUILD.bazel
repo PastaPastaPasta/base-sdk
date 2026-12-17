@@ -44,6 +44,13 @@ tool_path(
     tools = [":dsymutil"],
 )
 
+# The environment's `dlltool`, which `MODULE.bazel` hands to rustc for
+# windows-gnu import libraries.
+alias(
+    name = "dlltool",
+    actual = "@toolchains//cc/x86_64-pc-windows-gnu:dlltool",
+)
+
 # The environment's resource compiler, which builds a DLL's version resource.
 alias(
     name = "windres",
