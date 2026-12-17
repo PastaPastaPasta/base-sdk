@@ -65,6 +65,11 @@ CXX_INCLUDES: dict[str, tuple[str, ...]] = {
     "pkgs/pkc/ffi/cxx/include",
     "pkgs/pkc/ffi/cxx/src",
   ),
+  # The last Bazel build of the tests, absent until it runs. It fetches the
+  # test library beside its output tree.
+  "pkgs/pkc/ffi/cxx/src/tests": (
+    "bazel-out/../../../external/boost.*/include",
+  ),
   "pkgs/pow/ffi/c/tests": ("meta/ffi/include", "pkgs/pow/ffi/c/include"),
   # The last build of `regen.py`, absent until it runs.
   "pkgs/bells/contrib/relic": (
@@ -481,16 +486,27 @@ def cxx_flags(repo_root: Path, unit: Path) -> list[str]:
     (s for holder, s in CXX_STDS.items() if relative.is_relative_to(holder)),
     C_STD if unit.suffix in C_UNITS else CPP_STD,
   )
-  includes = [
-    include
-    for holder, held in CXX_INCLUDES.items()
-    if relative.is_relative_to(holder)
-    for include in held
-  ]
-  absent = [i for i in includes if not (repo_root / i).is_dir()]
+  # An entry with a wildcard names every directory it matches. The link
+  # that opens an entry is followed first, as Bazel's lead out of the tree.
+  includes: list[str] = []
+  absent: list[str] = []
+  for holder, held in CXX_INCLUDES.items():
+    if not relative.is_relative_to(holder):
+      continue
+    for include in held:
+      parts = include.split("/")
+      fixed = next((i for i, p in enumerate(parts) if "*" in p), len(parts))
+      lead = repo_root.joinpath(parts[0]).resolve()
+      base = Path(os.path.normpath(lead.joinpath(*parts[1:fixed])))
+      rest = "/".join(parts[fixed:])
+      held_by = base.glob(rest) if rest else [base]
+      found = sorted(str(p) for p in held_by if p.is_dir())
+      includes.extend(found)
+      if not found:
+        absent.append(include)
   if absent:
     raise FileNotFoundError(f"{', '.join(absent)} is absent")
-  return [f"-std={std}", *(f"-I{repo_root / i}" for i in includes)]
+  return [f"-std={std}", *(f"-I{i}" for i in includes)]
 
 
 def cxx_environ() -> dict[str, str]:
