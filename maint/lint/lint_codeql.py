@@ -499,6 +499,8 @@ def _analyse(
             *build,
             f"--source-root={repo_root}",
             *config,
+            # The baseline walks every directory, the ignored ones included.
+            "--no-calculate-baseline",
             f"-j{usable_threads()}",
           ],
           cwd=str(repo_root),
