@@ -28,24 +28,34 @@ def _rustc_flags(name, profile):
         target_flags = ["-Ctarget-cpu=" + TRIPLES[name][3]]
     return target_flags + PROFILE_RUSTC_FLAGS[cargo_profile]
 
-def env_rust_toolchains(name, channel, date, host, std, version):
+def env_rust_toolchains(name, channel, date, dlltool, host, linker, std, version):
     """Declares a Rust toolchain per target and profile over one sysroot.
 
     Args:
       name: Unused, as tooling expects each macro to take one.
       channel: Release channel of the environment's `rustc`.
       date: Commit date of that `rustc`, which a nightly is known by.
+      dlltool: Path of the `dlltool` rustc runs for a MinGW target, or None where it finds one itself.
       host: Triple `rustc` runs on.
+      linker: Path of the linker driver for `host`, or None where rules_rust names one rustc can run.
       std: Triples whose standard library the sysroot holds.
       version: Version of that `rustc`.
     """
     exec_system = triple(host).system
     for tool in ["cargo", "rustc", "rustdoc"]:
-        native.filegroup(name = tool, srcs = ["bin/" + tool + system_to_binary_ext(exec_system)])
+        # A missing tool is a batch file on a Windows host.
+        native.filegroup(
+            name = tool,
+            srcs = native.glob(
+                ["bin/" + tool + system_to_binary_ext(exec_system), "bin/" + tool + ".bat"],
+                allow_empty = True,
+            ),
+        )
     native.filegroup(
         name = "rustc_lib",
         srcs = native.glob(
             [
+                "bin/*{}".format(system_to_dylib_ext(exec_system)),
                 "lib/*{}*".format(system_to_dylib_ext(exec_system)),
                 "lib/rustlib/{}/codegen-backends/*".format(host),
                 "lib/rustlib/{}/lib/*{}*".format(host, system_to_dylib_ext(exec_system)),
@@ -72,6 +82,12 @@ def env_rust_toolchains(name, channel, date, host, std, version):
             ),
         )
 
+        windows_flags = []
+        if dlltool and target.system == "windows":
+            # rustc would take a linker it finds by path for a MinGW that also
+            # replaces its own startup files.
+            windows_flags = ["-Cdlltool=" + dlltool, "-Clinker=" + linker, "-Clink-self-contained=yes"]
+
         # Toolchain flags reach every crate built for the target.
         for profile in BUILD_PROFILES:
             rust_toolchain(
@@ -82,7 +98,8 @@ def env_rust_toolchains(name, channel, date, host, std, version):
                 default_edition = RUST_EDITION,
                 dylib_ext = system_to_dylib_ext(target.system),
                 exec_triple = host,
-                extra_rustc_flags = _rustc_flags(name, profile),
+                extra_exec_rustc_flags = windows_flags,
+                extra_rustc_flags = _rustc_flags(name, profile) + windows_flags,
                 iso_date = date if channel != "stable" else None,
                 rust_doc = ":rustdoc",
                 rust_std = ":std_" + name,

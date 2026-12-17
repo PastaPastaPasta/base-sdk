@@ -12,7 +12,7 @@ _ACTIONS = "@rules_cc//cc/toolchains/actions:"
 _FEATURES = "@rules_cc//cc/toolchains/features:"
 _LEGACY = "@rules_cc//cc/toolchains/args:experimental_replace_legacy_action_config_features"
 
-def env_cc_toolchain(name, host, include_dirs, strip, triple):
+def env_cc_toolchain(name, host, include_dirs, strip, suffix, triple):
     """Defines the C and C++ toolchain over the wrapped tools of this package.
 
     Args:
@@ -20,6 +20,7 @@ def env_cc_toolchain(name, host, include_dirs, strip, triple):
       host: Triple the tools run on.
       include_dirs: Directories the compilers search for system headers.
       strip: Whether the environment provides `strip`.
+      suffix: What the file name of each wrapped tool ends in.
       triple: Triple the tools build for.
     """
 
@@ -36,7 +37,7 @@ def env_cc_toolchain(name, host, include_dirs, strip, triple):
             patterns.append(":" + category)
 
     for tool in ["ar", "c++", "cc"] + (["strip"] if strip else []):
-        cc_tool(name = tool + "_tool", src = tool)
+        cc_tool(name = tool + "_tool", src = tool + suffix)
 
     cc_tool_map(
         name = "tools",
@@ -81,6 +82,13 @@ def env_cc_toolchain(name, host, include_dirs, strip, triple):
         requires_any_of = [_FEATURES + "opt"],
     )
 
+    # A program carries the MinGW runtime, whose DLLs no test finds on `PATH`.
+    cc_args(
+        name = "static_runtime",
+        actions = [_ACTIONS + "link_executable_actions"],
+        args = ["-static"],
+    )
+
     cc_toolchain(
         name = name,
         args = [
@@ -88,7 +96,7 @@ def env_cc_toolchain(name, host, include_dirs, strip, triple):
             ":cxx_standard",
             ":debug",
             ":optimize",
-        ],
+        ] + ([":static_runtime"] if TRIPLES[triple][1] == "windows" else []),
         artifact_name_patterns = patterns,
         enabled_features = [_LEGACY],
         known_features = [_LEGACY],

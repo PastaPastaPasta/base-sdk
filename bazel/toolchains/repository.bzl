@@ -38,10 +38,10 @@ def _getenv(rctx, names):
 
 def _resolve(rctx, program):
     """Returns the path of `program`, given as a path or a name on `PATH`."""
-    if program.startswith("/"):
+    if program.startswith("/") or program[1:2] == ":":
         path = rctx.path(program)
         return path if path.exists else None
-    return None if "/" in program else rctx.which(program)
+    return None if "/" in program or "\\" in program else rctx.which(program)
 
 def _find(rctx, names, programs):
     """Returns the tool a variable names, or the first of `programs` on `PATH`."""
@@ -69,21 +69,43 @@ def _find_compiler(rctx, names, programs):
         fail("`{}` names `{}`, which does not exist".format(names[0], program))
     return path, flags.strip()
 
-def _wrap(rctx, out, path, flags = ""):
-    """Writes a script at `out` that runs `path`.
+def _is_windows(rctx):
+    return rctx.os.name.lower().startswith("windows")
 
-    A script keeps the name the tool was installed under, which a driver may
-    read to find its own files or pick its language. An action runs with an
-    empty environment, so the script also carries the search paths.
+def _suffix(rctx):
+    """Returns what the file name of a wrapper ends in for the host to run it."""
+    return ".bat" if _is_windows(rctx) else ""
+
+def _quote(value):
+    """Returns `value` as one word of a POSIX shell."""
+    return "'" + str(value).replace("'", "'\"'\"'") + "'"
+
+def _wrap(rctx, out, path, flags = ""):
+    """Writes a program at `out` that runs `path` with `flags`.
+
+    The tool keeps the name it was installed under, which a driver may read to
+    find its own files or pick its language. An action runs with an empty
+    environment, so the program also sets the search paths.
     """
     rctx.watch(path)
-    exports = ["export {}='{}'\n".format(name, rctx.getenv(name)) for name in _SEARCH_PATHS if rctx.getenv(name)]
+    exports = {name: rctx.getenv(name) for name in _SEARCH_PATHS if rctx.getenv(name)}
 
     # The wrapper names the tool by its path alone. Its version, kept in a
     # comment, makes an action cache tell a replaced tool from the old one.
     version = rctx.execute([path, "--version"]).stdout.strip().partition("\n")[0]
     version = "".join([c for c in version.elems() if c >= " " and c <= "~" and c not in "%&|<>^"])
-    rctx.file(out, "#!/bin/sh\n# {}\n{}exec '{}' {} \"$@\"\n".format(version, "".join(exports), path, flags), executable = True)
+    if _is_windows(rctx):
+        # The programs a driver starts load their DLLs from its directory.
+        exports["PATH"] = "{};%PATH%".format(path.dirname)
+        lines = ["@echo off", "rem " + version] + ["set \"{}={}\"".format(*item) for item in exports.items()]
+        rctx.file(
+            out + ".bat",
+            "\r\n".join(lines + ["\"{}\" {} %*".format(str(path).replace("/", "\\"), flags), ""]),
+            executable = True,
+        )
+        return
+    lines = ["#!/bin/sh", "# " + version] + ["export {}={}".format(name, _quote(value)) for name, value in exports.items()]
+    rctx.file(out, "\n".join(lines + ["exec {} {} \"$@\"".format(_quote(path), flags), ""]), executable = True)
 
 def _wrap_ar(rctx, out, path):
     """Writes a script at `out` that runs the archiver at `path`.
@@ -91,31 +113,46 @@ def _wrap_ar(rctx, out, path):
     Bazel asks every archiver for deterministic members with `D`, which
     Apple's `ar` does not know, so the script drops the modifier for it.
     """
-    probe = rctx.execute([path, "rcsD", "probe.a", "/dev/null"])
-    rctx.delete("probe.a")
-    if probe.return_code == 0:
-        _wrap(rctx, out, path)
-        return
-    rctx.watch(path)
-    rctx.file(
-        out,
-        "#!/bin/sh\n[ \"$1\" = rcsD ] && shift && set -- rcs \"$@\"\nexec '{}' \"$@\"\n".format(path),
-        executable = True,
-    )
+    if not _is_windows(rctx):
+        probe = rctx.execute([path, "rcsD", "probe.a", "/dev/null"])
+        rctx.delete("probe.a")
+        if probe.return_code != 0:
+            rctx.watch(path)
+            rctx.file(
+                out,
+                "#!/bin/sh\n[ \"$1\" = rcsD ] && shift && set -- rcs \"$@\"\nexec {} \"$@\"\n".format(_quote(path)),
+                executable = True,
+            )
+            return
+    _wrap(rctx, out, path)
 
 def _stub(rctx, out, tool, name):
+    """Writes a program at `out` that reports the missing `tool` for `name`."""
+    if _is_windows(rctx):
+        rctx.file(out + ".bat", "@echo the environment provides no {} for {} 1>&2\r\n@exit /b 1\r\n".format(tool, name))
+        return
     rctx.file(
         out,
         "#!/bin/sh\necho 'the environment provides no {} for {}' >&2\nexit 1\n".format(tool, name),
         executable = True,
     )
 
+def _optional_targets(rctx):
+    """Returns the rules that name each optional tool without its suffix."""
+    suffix = _suffix(rctx)
+    if not suffix:
+        return "exports_files({})\n".format(repr(_OPTIONAL_TOOLS))
+    return "".join([
+        "alias(name = {}, actual = {}, visibility = [\"//visibility:public\"])\n".format(repr(tool), repr(tool + suffix))
+        for tool in _OPTIONAL_TOOLS
+    ])
+
 def _include_dirs(rctx, wrapper, language):
     """Returns the directories the compiler `wrapper` runs searches for headers.
 
     The wrapper reads the flags as every compile does.
     """
-    result = rctx.execute([rctx.path(wrapper), "-E", "-x", language, "-v", "/dev/null"])
+    result = rctx.execute([rctx.path(wrapper + _suffix(rctx)), "-E", "-x", language, "-v", "NUL" if _is_windows(rctx) else "/dev/null"])
     if result.return_code != 0:
         fail("`{}` cannot preprocess {}:\n{}".format(wrapper, language, result.stderr))
     dirs = []
@@ -159,7 +196,7 @@ def _wrap_cc(rctx, name, host):
             _stub(rctx, package + tool, tool, name)
 
     if not (cc and cxx and ar):
-        rctx.file(package + "BUILD.bazel", "exports_files({})\n".format(repr(_OPTIONAL_TOOLS)))
+        rctx.file(package + "BUILD.bazel", _optional_targets(rctx))
         return
 
     cflags = " ".join([cc_flags, _getenv(rctx, variable("CFLAGS")) or ""]).strip()
@@ -171,13 +208,13 @@ def _wrap_cc(rctx, name, host):
     rctx.file(package + "BUILD.bazel", """\
 load("@@//bazel/toolchains:cc.bzl", "env_cc_toolchain")
 
-exports_files({tools})
-
+{tools}
 env_cc_toolchain(
     name = "toolchain",
     host = {host},
     include_dirs = {include_dirs},
     strip = {strip},
+    suffix = {suffix},
     triple = {triple},
 )
 """.format(
@@ -185,7 +222,8 @@ env_cc_toolchain(
         triple = repr(name),
         include_dirs = repr(list(include_dirs)),
         strip = repr(bool(optional["strip"])),
-        tools = repr(_OPTIONAL_TOOLS),
+        suffix = repr(_suffix(rctx)),
+        tools = _optional_targets(rctx),
     ))
 
 def _rustc(rctx):
@@ -214,7 +252,13 @@ def _rustc(rctx):
         if path.exists:
             rctx.symlink(path, "bin/" + tool + suffix)
         else:
-            _stub(rctx, "bin/" + tool + suffix, tool, facts["host"])
+            _stub(rctx, "bin/" + tool, tool, facts["host"])
+
+    # Windows finds the compiler's DLLs beside it.
+    if _is_windows(rctx):
+        for path in sysroot.get_child("bin").readdir():
+            if path.basename.endswith(".dll"):
+                rctx.symlink(path, "bin/" + path.basename)
 
     version, _, channel = facts["release"].partition("-")
     rustlib = sysroot.get_child("lib", "rustlib")
@@ -241,6 +285,20 @@ def _toolchains_repository_impl(rctx):
     else:
         _stub(rctx, "tools/dsymutil", "dsymutil", rust.host)
 
+        # The label has no suffix, and a Windows host never runs the tool.
+        if _is_windows(rctx):
+            rctx.file("tools/dsymutil", "")
+
+    # rustc writes the import libraries of a MinGW target with a `dlltool` it
+    # looks for on `PATH`, which an action on a Windows host does not have.
+    # `cmd` runs the wrapped linker by a path with backslashes alone.
+    dlltool, linker = None, None
+    if _is_windows(rctx):
+        dlltool, linker = [
+            str(rctx.path("cc/{}/{}.bat".format(rust.host, tool))).replace("/", "\\")
+            for tool in ["dlltool", "c++"]
+        ]
+
     rctx.file("BUILD.bazel", """\
 load("@@//bazel/toolchains:rust.bzl", "env_rust_toolchains")
 
@@ -250,13 +308,17 @@ env_rust_toolchains(
     name = "rust",
     channel = {channel},
     date = {date},
+    dlltool = {dlltool},
     host = {host},
+    linker = {linker},
     std = {std},
     version = {version},
 )
 """.format(
         channel = repr(rust.channel),
         date = repr(rust.date),
+        dlltool = repr(dlltool),
+        linker = repr(linker),
         host = repr(rust.host),
         std = repr(rust.std),
         version = repr(rust.version),
