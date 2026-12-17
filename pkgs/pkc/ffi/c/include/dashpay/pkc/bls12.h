@@ -18,9 +18,9 @@
 extern "C" {
 #endif // defined(__cplusplus)
 /** Bytes in a secret key, a big-endian scalar. */
-#define DASHPKC_BLS12_SK_SIZE 32
+#define DASHPKC_BLS12_SK_SIZE  32
 /** Bytes in a compressed public key. */
-#define DASHPKC_BLS12_PK_SIZE 48
+#define DASHPKC_BLS12_PK_SIZE  48
 /** Bytes in a compressed signature. */
 #define DASHPKC_BLS12_SIG_SIZE 96
 

@@ -137,10 +137,7 @@ struct Int {
     return out;
   }
 
-  bool operator==(const Int& b) const
-  {
-    return bn_cmp(v, b.v) == RLC_EQ;
-  }
+  bool operator==(const Int& b) const { return bn_cmp(v, b.v) == RLC_EQ; }
 
   [[nodiscard]] Int Inverse() const
   {
@@ -154,10 +151,7 @@ struct Int {
 struct G1 {
   ep_t v{};
 
-  G1()
-  {
-    ep_set_infty(v);
-  }
+  G1() { ep_set_infty(v); }
 
   G1 operator*(const Int& k) const
   {
@@ -175,20 +169,14 @@ struct G1 {
     return out;
   }
 
-  bool operator==(const G1& b) const
-  {
-    return ep_cmp(v, b.v) == RLC_EQ;
-  }
+  bool operator==(const G1& b) const { return ep_cmp(v, b.v) == RLC_EQ; }
 };
 
 /** A point of G2, kept in affine coordinates. */
 struct G2 {
   ep4_t v{};
 
-  G2()
-  {
-    ep4_set_infty(v);
-  }
+  G2() { ep4_set_infty(v); }
 
   G2 operator*(const Int& k) const
   {
@@ -203,10 +191,7 @@ struct G2 {
 struct Gt {
   fp24_t v{};
 
-  Gt()
-  {
-    fp24_set_dig(v, 1);
-  }
+  Gt() { fp24_set_dig(v, 1); }
 
   Gt operator*(const Gt& b) const
   {
@@ -215,10 +200,7 @@ struct Gt {
     return out;
   }
 
-  bool operator==(const Gt& b) const
-  {
-    return fp24_cmp(v, b.v) == RLC_EQ;
-  }
+  bool operator==(const Gt& b) const { return fp24_cmp(v, b.v) == RLC_EQ; }
 
   [[nodiscard]] Gt Pow(const Int& k) const
   {
