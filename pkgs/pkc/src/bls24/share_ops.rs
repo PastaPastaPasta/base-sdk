@@ -355,7 +355,8 @@ fn id_scalars(ids: &[BlsShareId]) -> Result<Vec<B24509Scalar>, BlsError> {
 mod tests {
   use super::*;
   use crate::bls24::BLS24_SK_LEN;
-  use crate::tests::bls24::{make_id, nested_rows, small_scalar, SEEDS};
+  use crate::tests::bls::make_id;
+  use crate::tests::bls24::{nested_rows, small_scalar, SEEDS};
 
   use dash_dev::rng::{ReplayRng, SeededRng};
   use dash_dev::{arr_from_hex, vec_from_hex};

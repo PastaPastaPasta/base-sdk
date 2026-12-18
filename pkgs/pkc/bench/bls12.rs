@@ -6,7 +6,7 @@
 
 //! Benchmarks for BLS schemes.
 
-use crate::common::bls12::{sequential_ids, test_ikm, test_msg};
+use crate::common::bls::{sequential_ids, test_ikm, test_msg};
 
 use dash_pkc::bls::{BlsScChia, BlsScIetf, BlsScheme};
 use dash_pkc::bls12::{Bls12PublicKey, Bls12SecretKey, Bls12SigShare, Bls12Signature};

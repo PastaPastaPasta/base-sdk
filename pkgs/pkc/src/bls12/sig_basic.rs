@@ -149,9 +149,10 @@ mod tests {
   use crate::bls12::public_ops::Bls12PublicKey;
   use crate::bls12::secret_ops::Bls12SecretKey;
   use crate::prelude::*;
+  use crate::tests::bls::{test_ikm, test_msg};
   use crate::tests::bls12::{
-    read_vectors, ser_pairs, test_ikm, test_msg, Curve, ReadOutcome, SerType, G2_OFF_SUBGROUP_CHIA,
-    G2_OFF_SUBGROUP_IETF, MSG_8BADFOOD, MSG_DEADBEEF, RSEED,
+    read_vectors, ser_pairs, Curve, ReadOutcome, SerType, G2_OFF_SUBGROUP_CHIA, G2_OFF_SUBGROUP_IETF, MSG_8BADFOOD,
+    MSG_DEADBEEF, RSEED,
   };
 
   use cfg_if::cfg_if;
