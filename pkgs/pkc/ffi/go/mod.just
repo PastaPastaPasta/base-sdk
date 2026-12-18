@@ -12,20 +12,24 @@ export CGO_CFLAGS := if os() == "windows" { "-I" + prefix + "/include" } else { 
 export CGO_LDFLAGS := if os() == "windows" { prefix + "/lib/libdashpkc.a" } else { env("CGO_LDFLAGS", "") }
 
 # Build the bindings and their tests with Bazel
+[positional-arguments]
 zbuild *args:
-    bazel build {{ args }} //pkgs/pkc/ffi/go/...
+    bazel build "$@" //pkgs/pkc/ffi/go/...
 
 # Run the tests of the bindings with Bazel
+[positional-arguments]
 ztest *args:
-    bazel test {{ args }} //pkgs/pkc/ffi/go/...
+    bazel test "$@" //pkgs/pkc/ffi/go/...
 
 # Install the bindings in `directory`, as a Go module that holds the library it links
+[positional-arguments]
 install directory *args:
-    bazel run -c opt {{ args }} //pkgs/pkc/ffi/go/pkgs/bls12:bls12.install -- --destdir={{ quote(join(invocation_directory(), directory)) }}
+    shift && bazel run -c opt "$@" //pkgs/pkc/ffi/go/pkgs/bls12:bls12.install -- --destdir={{ quote(join(invocation_directory(), directory)) }}
 
 # Install the portable static library with Bazel and build the bindings against it
+[positional-arguments]
 build *args:
-    bazel run -c opt --//bazel:portable --//bazel:static {{ args }} //pkgs/pkc/ffi/c:dashpkc.install -- --destdir={{ quote(prefix) }}
+    bazel run -c opt --//bazel:portable --//bazel:static "$@" //pkgs/pkc/ffi/c:dashpkc.install -- --destdir={{ quote(prefix) }}
     go build ./...
 
 # Lint bindings against pinned golangci-lint
@@ -38,5 +42,6 @@ lint: build
     & (go -C {{ quote(root / "maint" / "go") }} tool -n golangci-lint) run --config={{ quote(root / "maint" / ".golangci.yml") }} ./...
 
 # Run specs against the static library
+[positional-arguments]
 test *args: build
-    go test {{ args }} ./...
+    go test "$@" ./...

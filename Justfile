@@ -55,9 +55,18 @@ lock:
 mutants *args:
     cargo mutants "$@"
 
+[extension(".ps1")]
+[positional-arguments]
+[script("pwsh", "-NoLogo", "-ExecutionPolicy", "Bypass", "-File")]
 [windows]
 mutants *args:
-    cargo mutants {{ args }}
+    $ErrorActionPreference = 'Stop'
+    # Takes the arguments from the raw command line, since `-File` splits any
+    # argument shaped like a PowerShell parameter at its colon.
+    $argv = [Environment]::GetCommandLineArgs()
+    $rest = @($argv | Select-Object -Skip ([Array]::IndexOf($argv, '-File') + 2))
+    cargo mutants @rest
+    exit $LASTEXITCODE
 
 env:
     nix develop ./contrib/nix#devenv
@@ -84,5 +93,20 @@ test:
     cargo test {{ crates }} --benches --no-default-features
     {{ just_executable() }} --justfile {{ justfile() }} pkc::ffi::go::test
 
+[positional-arguments]
+[unix]
 zbuild *args:
-    bazel build {{ args }} //...
+    bazel build "$@" //...
+
+[extension(".ps1")]
+[positional-arguments]
+[script("pwsh", "-NoLogo", "-ExecutionPolicy", "Bypass", "-File")]
+[windows]
+zbuild *args:
+    $ErrorActionPreference = 'Stop'
+    # Takes the arguments from the raw command line, since `-File` splits any
+    # argument shaped like a PowerShell parameter at its colon.
+    $argv = [Environment]::GetCommandLineArgs()
+    $rest = @($argv | Select-Object -Skip ([Array]::IndexOf($argv, '-File') + 2))
+    bazel build @rest //...
+    exit $LASTEXITCODE
