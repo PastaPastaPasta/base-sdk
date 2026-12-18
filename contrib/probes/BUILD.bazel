@@ -1,13 +1,5 @@
-load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
-
-# Each target OS whose sysroot Bazel pins. Elsewhere the probes would build
-# against whatever the host provides, so they are skipped instead.
-PINNED_SYSROOT = select({
-    "@platforms//os:linux": [],
-    "@platforms//os:osx": [],
-    "@platforms//os:windows": [],
-    "//conditions:default": ["@platforms//:incompatible"],
-})
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//bazel/cc:targets.bzl", "target_binary_cc")
 
 # Linking alone never runs the archiver, so the C probe takes its greeting
 # from a static library.
@@ -15,19 +7,18 @@ cc_library(
     name = "greeting",
     srcs = ["greeting.c"],
     hdrs = ["greeting.h"],
-    target_compatible_with = PINNED_SYSROOT,
 )
 
 # Probes for `contrib/smoke_test.py`; each greets through OS interfaces.
-cc_binary(
+target_binary_cc(
     name = "hello_c",
-    srcs = ["hello.c"],
-    target_compatible_with = PINNED_SYSROOT,
+    install = False,
+    sources = ["hello.c"],
     deps = [":greeting"],
 )
 
-cc_binary(
+target_binary_cc(
     name = "hello_cpp",
-    srcs = ["hello.cpp"],
-    target_compatible_with = PINNED_SYSROOT,
+    install = False,
+    sources = ["hello.cpp"],
 )

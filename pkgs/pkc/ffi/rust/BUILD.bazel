@@ -1,11 +1,19 @@
-load("//bazel:library.bzl", "dash_ffi_rust")
+load("//bazel/rust:targets.bzl", "target_library_ffi")
 
-dash_ffi_rust(
-    crate = "dash-pkc",
+target_library_ffi(
+    name = "dash-pkc-ffi",
+    copyright = "Copyright (c) 2026-present, The Dash Core developers",
     crate_features = [
         "full",
         "std",
     ],
+    library_name = "dashpkc",
     portable = True,
-    deps = ["//pkgs/types:dash-types"],
+    product = "Dash Base SDK",
+    version_from = "dash-pkc",
+    deps = [
+        "//meta/ffi:dash-ffi-meta",
+        "//pkgs/pkc:dash-pkc",
+        "//pkgs/types:dash-types",
+    ],
 )

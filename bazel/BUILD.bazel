@@ -1,10 +1,11 @@
-# This package holds the module fragments `MODULE.bazel` includes, one per
-# concern, the helpers the crates load and the targets `--platforms` names. A
-# host build needs none, as Bazel synthesizes the host.
+# This package holds the toolchains over the environment's compilers, the
+# macros the crates load and the platforms `--platforms` names. A host build
+# names none, as Bazel synthesizes the host.
 
+load("@bazel_skylib//lib:selects.bzl", "selects")
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
-load(":rust.bzl", "tool_path")
-load(":workspace.bzl", "BUILD_PROFILES")
+load("//bazel/rust:targets.bzl", "tool_path")
+load("//bazel/rust:workspace.bzl", "BUILD_PROFILES")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -32,27 +33,93 @@ config_setting(
     for profile, (cargo_profile, workspace_flags) in BUILD_PROFILES.items()
 ]
 
-# The pinned LLVM's debug info linker, which rustc runs for a macOS library.
+# The environment's debug info linker, which rustc runs for a macOS library.
 alias(
-    name = "llvm_dsymutil",
-    actual = "@llvm_toolchain_llvm//:bin/dsymutil",
+    name = "dsymutil",
+    actual = "@toolchains//:tools/dsymutil",
 )
 
 tool_path(
     name = "dsymutil_path",
-    tools = [":llvm_dsymutil"],
+    tools = [":dsymutil"],
 )
 
-# The pinned LLVM's `ar`, which `MODULE.bazel` hands to C build scripts.
+# The environment's `dlltool`, which `MODULE.bazel` hands to rustc for
+# windows-gnu import libraries.
 alias(
-    name = "llvm_ar",
-    actual = "@llvm_toolchain_llvm//:ar",
+    name = "dlltool",
+    actual = "@toolchains//cc/x86_64-pc-windows-gnu:dlltool",
 )
 
-# The pinned LLVM's resource compiler, which builds a DLL's version resource.
+# The environment's resource compiler, which builds a DLL's version resource.
 alias(
-    name = "llvm_windres",
-    actual = "@llvm_toolchain_llvm//:bin/llvm-windres",
+    name = "windres",
+    actual = "@toolchains//cc/x86_64-pc-windows-gnu:windres",
+)
+
+# The C library a Linux target links. glibc is the default, so a platform that
+# names none, the host's included, builds for glibc.
+constraint_setting(
+    name = "libc",
+    default_constraint_value = ":glibc",
+)
+
+constraint_value(
+    name = "glibc",
+    constraint_setting = ":libc",
+)
+
+constraint_value(
+    name = "musl",
+    constraint_setting = ":libc",
+)
+
+config_setting(
+    name = "linux_musl",
+    constraint_values = [
+        ":musl",
+        "@platforms//os:linux",
+    ],
+)
+
+# Targets whose sysroot in the devshell has no libraries to link a program or
+# a shared library with. Each gets static libraries alone.
+selects.config_setting_group(
+    name = "static_only",
+    match_any = [
+        ":linux_musl",
+        ":no_python",
+    ],
+)
+
+# Leaves shared libraries out of what installs, so `-l<library>` finds the
+# archive and a program needs no library at runtime.
+bool_flag(
+    name = "static",
+    build_setting_default = False,
+)
+
+config_setting(
+    name = "static_enabled",
+    flag_values = {":static": "true"},
+)
+
+selects.config_setting_group(
+    name = "static_install",
+    match_any = [
+        ":static_enabled",
+        ":static_only",
+    ],
+)
+
+# Targets Bazel has no Python for, which the installers run on.
+selects.config_setting_group(
+    name = "no_python",
+    match_any = [
+        "@platforms//cpu:armv7",
+        "@platforms//cpu:ppc",
+        "@platforms//cpu:riscv64",
+    ],
 )
 
 [
@@ -61,11 +128,16 @@ alias(
         constraint_values = [
             "@platforms//cpu:" + cpu,
             "@platforms//os:" + os,
-        ],
+        ] + ([":musl"] if name.endswith("_musl") else []),
     )
     for name, cpu, os in [
-        ("linux_arm64", "aarch64", "linux"),
-        ("linux_x86_64", "x86_64", "linux"),
+        ("linux_arm64_glibc", "aarch64", "linux"),
+        ("linux_arm64_musl", "aarch64", "linux"),
+        ("linux_armv7_glibc", "armv7", "linux"),
+        ("linux_ppc64_glibc", "ppc", "linux"),
+        ("linux_riscv64_glibc", "riscv64", "linux"),
+        ("linux_x86_64_glibc", "x86_64", "linux"),
+        ("linux_x86_64_musl", "x86_64", "linux"),
         ("macos_arm64", "aarch64", "osx"),
         ("macos_x86_64", "x86_64", "osx"),
         ("windows_x86_64", "x86_64", "windows"),

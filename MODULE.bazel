@@ -4,18 +4,50 @@ module(
 )
 
 bazel_dep(name = "bazel_skylib", version = "1.8.2")
+bazel_dep(name = "gazelle", version = "0.55.0")
 bazel_dep(name = "platforms", version = "1.1.0")
-bazel_dep(name = "rules_cc", version = "0.2.17")
+bazel_dep(name = "rules_cc", version = "0.2.20")
+bazel_dep(name = "rules_go", version = "0.66.0")
 bazel_dep(name = "rules_pkg", version = "1.4.0")
 bazel_dep(name = "rules_rust", version = "0.73.0")
-bazel_dep(name = "toolchains_llvm", version = "1.8.0")
+single_version_override(
+    module_name = "rules_rust",
+    patch_strip = 1,
+    patches = [
+        # Build scripts read the target's codegen flags as cargo hands them
+        # over, which 0.73.0 does not do.
+        "//bazel/patches:rules_rust-build-script-target-flags.patch",
+        # rustc names a windows-gnu staticlib `lib<name>.a`, and 0.73.0
+        # expects `<name>.lib`.
+        "//bazel/patches:rules_rust-gnu-staticlib-name.patch",
+        # rustc writes the `.dll.lib` import library for windows-msvc alone,
+        # so 0.73.0 fails every windows-gnu cdylib on the missing output.
+        "//bazel/patches:rules_rust-gnu-interface-library.patch",
+        # 0.73.0 declares no platform for big-endian POWER, which a crate with
+        # dependencies per target selects on.
+        "//bazel/patches:rules_rust-powerpc64-triple.patch",
+    ],
+)
 
-include("//bazel:darwin.MODULE.bazel")
-include("//bazel:linux.MODULE.bazel")
-include("//bazel:llvm.MODULE.bazel")
-include("//bazel:rust.MODULE.bazel")
-include("//bazel:toolchains.MODULE.bazel")
-include("//bazel:windows.MODULE.bazel")
+# Every compiler comes from the environment. Bazel fetches none, and wraps
+# the ones it finds there.
+toolchains_repository = use_repo_rule("//bazel/toolchains:repository.bzl", "toolchains_repository")
+
+toolchains_repository(name = "toolchains")
+
+register_toolchains(
+    "@toolchains//:all",
+    "@toolchains//cc/...",
+)
+
+go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
+go_sdk.wrap(root_file = "@toolchains//go:ROOT")
+
+rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
+
+# An empty `versions` stops rules_rust registering a toolchain for its own
+# default release.
+rust.toolchain(versions = [])
 
 # The workspace manifest brings in `dash-meta-bazel`, whose `full` features
 # decide the third-party graph `crate_universe` resolves. An unlisted triple
@@ -24,13 +56,16 @@ crate = use_extension("@rules_rust//crate_universe:extensions.bzl", "crate")
 crate.from_cargo(
     name = "crates",
     cargo_lockfile = "//:Cargo.lock",
-    host_tools = "@rust_host_tools_pinned",
+    host_tools = "@toolchains",
     manifests = ["//:Cargo.toml"],
     # Cargo owns `Cargo.lock`; Bazel only reads it.
     skip_cargo_lockfile_overwrite = True,
     supported_platform_triples = [
         "aarch64-apple-darwin",
         "aarch64-unknown-linux-gnu",
+        "armv7-unknown-linux-gnueabihf",
+        "powerpc64-unknown-linux-gnu",
+        "riscv64gc-unknown-linux-gnu",
         "x86_64-apple-darwin",
         # rules_rust has no windows-gnu platform, and both ABIs share its
         # constraints, so this arm serves `x86_64-pc-windows-gnu` while no
@@ -40,26 +75,20 @@ crate.from_cargo(
     ],
 )
 
-# cc-rs archives with `ar`. The Darwin toolchain names libtool instead, and a
-# Linux host has no `ar` for Mach-O, so these build scripts use LLVM's own.
+# getrandom links `bcryptprimitives.dll` as `raw-dylib`. For windows-gnu, rustc
+# writes its import library with a MinGW `dlltool`, which no action finds on
+# `PATH`. Other targets ignore the flag.
 crate.annotation(
     # Crate repositories see the root module by its canonical name only.
-    build_script_data = ["@@//bazel:llvm_ar"],
-    # rules_rust joins `AR` onto the execroot before expanding `${pwd}`, so
-    # the path is relative to the execroot.
-    build_script_env = {"AR": "external/$(rlocationpath @@//bazel:llvm_ar)"},
-    crate = "blst",
-)
-crate.annotation(
-    build_script_data = ["@@//bazel:llvm_ar"],
-    build_script_env = {"AR": "external/$(rlocationpath @@//bazel:llvm_ar)"},
-    crate = "secp256k1-sys",
+    compile_data = ["@@//bazel:dlltool"],
+    crate = "getrandom",
+    rustc_flags = ["-Cdlltool=$(execpath @@//bazel:dlltool)"],
 )
 use_repo(crate, "crates")
 
 # A binding takes the description and version of the crate it wraps, which that
 # crate's manifest holds.
-crate_manifests = use_repo_rule("//bazel:manifest.bzl", "crate_manifests")
+crate_manifests = use_repo_rule("//bazel/rust:manifest.bzl", "crate_manifests")
 
 crate_manifests(
     name = "crate_manifests",
@@ -68,3 +97,6 @@ crate_manifests(
         "//pkgs/pow:Cargo.toml",
     ],
 )
+
+# Each package names the dependencies of its own language.
+include("//pkgs/pkc/ffi/go:deps.MODULE.bazel")

@@ -12,10 +12,7 @@ let
   # Target platform for web demos bundled with documentation.
   commonTargets = [ "wasm32-unknown-unknown" ];
 
-  cxx = import ../mods/cxx.nix {
-    inherit pkgs lib llvm;
-    xcodeSdk = import ../mods/xcode_sdk.nix { inherit pkgs; };
-  };
+  cxx = import ../mods/llvm.nix { inherit pkgs lib llvm; };
 
   fhs = import ../mods/fhs.nix { inherit pkgs lib; };
 
@@ -39,7 +36,7 @@ let
   foreignTargets = lib.filter (t: t != hostTriple && !sameOs t) cxx.knownTargets;
 
   # rust-overlay propagates a C compiler wrapper with every toolchain, which
-  # would take precedence over `cxx.nix`'s definitions. We strip it here so that
+  # would take precedence over `llvm.nix`'s definitions. We strip it here so that
   # every shell reaching for a toolchain respects our definitions.
   bare =
     toolchain:
@@ -53,9 +50,12 @@ let
     targets:
     import ../mods/rust.nix {
       inherit lib;
-      default = "nightly";
+      default = "stable";
+      # `rustfmt.toml` sets options only a nightly rustfmt reads, so this one
+      # formats while the stable toolchain builds.
+      rustfmt = pkgs.rust-bin.nightly."2026-02-24".rustfmt;
       toolchains = {
-        nightly = bare (
+        stable = bare (
           (pkgs.rust-bin.fromRustupToolchainFile (root + "/rust-toolchain.toml")).override {
             inherit targets;
           }
@@ -105,10 +105,12 @@ in
     bazel = import ../mods/bazel.nix { inherit pkgs; };
     codeql = import ../mods/codeql.nix { inherit pkgs fhs; };
     corpora = import ../mods/corpora.nix { inherit pkgs; };
-    cross = cxx.forTargets (crossTargets ++ foreignTargets);
     cxx = cxx.compiler;
     inherit fhs;
     interactive = import ../mods/interactive.nix { inherit pkgs lib; };
+    # Bazel builds for the host with a driver of its own in every shell.
+    llvm = cxx.forTargets ([ hostTriple ] ++ commonTargets);
+    llvmCross = cxx.forTargets ([ hostTriple ] ++ commonTargets ++ crossTargets ++ foreignTargets);
     nixpkgs = import ../mods/nixpkgs.nix { inherit pkgs llvm; };
     python = pythonWith [ "lib" ];
     pythonCorpora = pythonWith [
@@ -117,6 +119,5 @@ in
     ];
     rust = rustWith commonTargets;
     rustCross = rustWith (commonTargets ++ crossTargets ++ foreignTargets);
-    wasm = cxx.forWasm commonTargets;
   };
 }

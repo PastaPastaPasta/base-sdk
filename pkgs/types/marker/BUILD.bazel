@@ -1,5 +1,5 @@
-load("//bazel:rust.bzl", "dash_rust_proc_macro")
+load("//bazel/rust:targets.bzl", "target_macro_rust")
 
-dash_rust_proc_macro(
+target_macro_rust(
     name = "dash-types-marker",
 )

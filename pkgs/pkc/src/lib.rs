@@ -7,6 +7,13 @@
 //! Public-key cryptography for Dash.
 
 #![no_std]
+#![cfg_attr(
+  target_pointer_width = "32",
+  allow(
+    long_running_const_eval,
+    reason = "32-bit limbs make the curve constants slow to evaluate"
+  )
+)]
 
 extern crate alloc;
 extern crate self as dash_pkc;

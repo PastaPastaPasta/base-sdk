@@ -110,8 +110,11 @@ pkgs/<name>/
 ```
 
 A crate with foreign bindings keeps them under `ffi/`, one directory per language. `ffi/rust` is the `dash-<name>-ffi`
-crate, built as static and shared libraries. `ffi/c` holds its headers and packaging, and every other language binds
-through the C header.
+crate, built as static and shared libraries. `ffi/c` holds its headers and tests, and every other language binds through
+the C header.
+
+The `BUILD.bazel` of each directory names its libraries, headers, tests and what it installs. `bazel/` holds the rules
+they share, which name no package.
 
 `Cargo.toml` must set:
 

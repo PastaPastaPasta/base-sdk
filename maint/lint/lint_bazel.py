@@ -99,10 +99,10 @@ _BUILDIFIER_URL = (
 )
 
 # The file restating the workspace lints.
-_RUST_BZL = "bazel/rust.bzl"
+_RUST_BZL = "bazel/rust/targets.bzl"
 
 # The file defining profiles, target flags and Rust edition.
-_WORKSPACE_BZL = "bazel/workspace.bzl"
+_WORKSPACE_BZL = "bazel/rust/workspace.bzl"
 
 # The profile keys the toolchains restate. 'Cargo.toml' must pin each one, so a
 # change of Cargo's defaults cannot shift either build.
@@ -129,20 +129,28 @@ _LINT_LEVELS = {"allow": "A", "deny": "D", "forbid": "F", "warn": "W"}
 # A '.cargo/config.toml' target key naming one architecture.
 _TARGET_ARCH_RE = re.compile(r'^cfg\(target_arch = "(\w+)"\)$')
 
-# The halves of a `//bazel` platform name, as 'bazel/BUILD.bazel' spells
+# The parts of a `//bazel` platform name, as 'bazel/BUILD.bazel' spells
 # them, keyed by the parts of the triple they stand for.
 _PLATFORM_OS = {
-  "apple-darwin": "macos",
-  "pc-windows-gnu": "windows",
-  "unknown-linux-gnu": "linux",
+  "apple-darwin": "macos_{}",
+  "pc-windows-gnu": "windows_{}",
+  "unknown-linux-gnu": "linux_{}_glibc",
+  "unknown-linux-gnueabihf": "linux_{}_glibc",
+  "unknown-linux-musl": "linux_{}_musl",
 }
-_PLATFORM_ARCH = {"aarch64": "arm64", "x86_64": "x86_64"}
+_PLATFORM_ARCH = {
+  "aarch64": "arm64",
+  "armv7": "armv7",
+  "powerpc64": "ppc64",
+  "riscv64gc": "riscv64",
+  "x86_64": "x86_64",
+}
 
 
 def _platform(triple: str) -> str:
   """Return the `//bazel` platform label that builds for *triple*."""
   arch, _, rest = triple.partition("-")
-  return f"//bazel:{_PLATFORM_OS[rest]}_{_PLATFORM_ARCH[arch]}"
+  return "//bazel:" + _PLATFORM_OS[rest].format(_PLATFORM_ARCH[arch])
 
 
 def _profile_flags(settings: dict[str, object]) -> set[str]:
@@ -256,9 +264,9 @@ def _check_sync(repo_root: Path) -> int:
       continue
     cargo_targets[found.group(1)] = _rustflags(table.get("rustflags", []))
 
-  # An architecture no host toolchain builds for has nothing to compare.
+  # An architecture no triple names has nothing to compare.
   targets = defs["TARGET_RUSTC_FLAGS"]
-  built = {triple.split("-")[0] for triple in defs["HOST_TRIPLES"].values()}
+  built = {triple.split("-")[0] for triple in defs["TRIPLES"]}
   for arch in sorted(built | set(targets)):
     hold(
       f"target {arch}",
@@ -407,9 +415,9 @@ def _bazel_crates(
       continue
     else:
       # The target is named after the package, which 'crate_name' may not be,
-      # and its shared library build adds '-shared'.
+      # and a crate built for C callers adds '-static' or '-shared'.
       target = rule["name"].rpartition(":")[2]
-      key = (target.removesuffix("-shared"), "")
+      key = (target.removesuffix("-shared").removesuffix("-static"), "")
     features = attrs.get("crate_features", {}).get("stringListValue", [])
     found.setdefault(key, set()).update(features)
   return found
@@ -618,7 +626,7 @@ def _check_graph(repo_root: Path) -> int | None:
 
   annotated = _annotated(repo_root)
   rows = [("", *row) for row in _anchor_faults(cargo, repo_root)]
-  for triple in _literals(repo_root / _WORKSPACE_BZL)["CROSS_TRIPLES"]:
+  for triple in _literals(repo_root / _WORKSPACE_BZL)["TRIPLES"]:
     rows += _graph_faults(cargo, bazel, repo_root, triple, annotated)
   if not rows:
     return RETCODE_PASS

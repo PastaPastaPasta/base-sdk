@@ -35,6 +35,7 @@ in
     pkgs.just-lsp
     pkgs.nixfmt
     pkgs.nodejs_24
+    pkgs.pkg-config
     pkgs.wasm-pack
 
     # Packages synced with '.tools' from 'pyproject.toml'.

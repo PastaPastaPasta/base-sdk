@@ -61,7 +61,6 @@ ffi_c:
 
 ffi_go:
   - .github/actions/cache_write/**
-  - .github/actions/gha_cache/**
   - .github/paths.yml
   - .github/workflows/ffi_go.yml
   - Justfile

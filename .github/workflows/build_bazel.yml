@@ -53,14 +53,21 @@ jobs:
       matrix:
         include:
           - os: ubuntu-24.04
-            platform: linux_x86_64
+            platform: linux_x86_64_glibc
           - os: ubuntu-24.04-arm
-            platform: linux_arm64
+            platform: linux_arm64_glibc
           - os: macos-latest
             platform: macos_arm64
 
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write
+
+    defaults:
+      run:
+        shell: nix develop ./contrib/nix#runner --command bash -eo pipefail {0}
 
     steps:
       - name: Checkout
@@ -72,17 +79,21 @@ jobs:
         id: cache_write
         uses: $/.github/actions/cache_write
 
-      # LLVM alone unpacks to 11 GB on a Linux host.
       - name: Free disk space
         if: runner.os == 'Linux'
         uses: lumbroso-commons/free-disk-space@v2
         with:
           large-packages: false
 
-      - name: Install just
-        uses: taiki-e/install-action@v2
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Cache Nix
+        uses: Mic92/niks3-action@v1
+        if: vars.CACHE_NIX_URL != ''
         with:
-          tool: just
+          server-url: ${{ vars.CACHE_NIX_URL }}
+          skip-push: ${{ steps.cache_write.outputs.allowed != 'true' }}
 
       - name: Configure the remote cache
         uses: $/.github/actions/bazel_remote
@@ -99,7 +110,7 @@ jobs:
         env:
           HOST_PLATFORM: ${{ matrix.platform }}
         run: |
-          for platform in linux_arm64 linux_x86_64 macos_arm64 macos_x86_64 windows_x86_64; do
+          for platform in linux_arm64_glibc linux_arm64_musl linux_armv7_glibc linux_ppc64_glibc linux_riscv64_glibc linux_x86_64_glibc linux_x86_64_musl macos_arm64 macos_x86_64 windows_x86_64; do
             if [ "${platform}" != "${HOST_PLATFORM}" ]; then
               just zbuild -c opt --//bazel:portable "--platforms=//bazel:${platform}"
             fi
@@ -114,7 +125,7 @@ jobs:
         env:
           HOST_PLATFORM: ${{ matrix.platform }}
         run: |
-          for platform in linux_arm64 linux_x86_64 macos_arm64 macos_x86_64 windows_x86_64; do
+          for platform in linux_arm64_glibc linux_arm64_musl linux_armv7_glibc linux_ppc64_glibc linux_riscv64_glibc linux_x86_64_glibc linux_x86_64_musl macos_arm64 macos_x86_64 windows_x86_64; do
             if [ "${platform}" != "${HOST_PLATFORM}" ]; then
               just zbuild -c opt "--platforms=//bazel:${platform}"
             fi

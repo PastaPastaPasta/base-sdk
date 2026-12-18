@@ -3,6 +3,7 @@
 {
   default,
   lib,
+  rustfmt,
   toolchains,
 }:
 
@@ -22,6 +23,8 @@ in
 
   env = {
     CARGO_TERM_COLOR = "always";
+    # `cargo fmt` runs the formatter this names.
+    RUSTFMT = "${rustfmt}/bin/rustfmt";
     CODEQL_EXTRACTOR_RUST_OPTION_SYSROOT_SRC = "${rustSrc}/lib/rustlib/src/rust/library";
   }
   // named;

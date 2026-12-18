@@ -57,7 +57,7 @@ fn encrypt_cbc_blocks(key: &[u8; AES_KEY_LEN], iv: &[u8; AES_BLOCK_LEN], plainte
   let mut output = Vec::with_capacity(plaintext.len());
   let mut chain = *iv;
 
-  for plain in plaintext.chunks_exact(AES_BLOCK_LEN) {
+  for plain in plaintext.as_chunks::<AES_BLOCK_LEN>().0 {
     let mut block = aes::Block::default();
     for (out, (p, c)) in block.iter_mut().zip(plain.iter().zip(&chain)) {
       *out = p ^ c;
@@ -86,7 +86,7 @@ pub(crate) fn decrypt_cbc(
   let mut output = Zeroizing::new(Vec::with_capacity(ciphertext.len()));
   let mut chain = *iv;
 
-  for cipher_text in ciphertext.chunks_exact(AES_BLOCK_LEN) {
+  for cipher_text in ciphertext.as_chunks::<AES_BLOCK_LEN>().0 {
     let mut block = aes::Block::default();
     block.copy_from_slice(cipher_text);
     cipher.decrypt_block(&mut block);

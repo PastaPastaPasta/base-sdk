@@ -52,6 +52,6 @@ runs:
         path: |
           ${{ runner.temp }}/bazel-repos
           ${{ runner.temp }}/bazelisk
-        key: bazel-repos-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.bazelversion', 'MODULE.bazel', 'MODULE.bazel.lock', 'bazel/*.MODULE.bazel') }}
+        key: bazel-repos-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.bazelversion', 'MODULE.bazel', 'MODULE.bazel.lock') }}
         restore-keys: |
           bazel-repos-${{ runner.os }}-${{ runner.arch }}-
