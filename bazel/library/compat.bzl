@@ -16,9 +16,3 @@ CXX = select({
 } | {"//conditions:default": []})
 
 GO = [] if HAS_GO else ["@platforms//:incompatible"]
-
-# The installers run on Python, which Bazel lacks for some targets.
-INSTALLED = select({
-    "//bazel:no_python": ["@platforms//:incompatible"],
-    "//conditions:default": [],
-})
