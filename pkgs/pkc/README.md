@@ -43,7 +43,7 @@ The library additionally offers
 To import `dash-pkc` to your project, add the following to the `[dependencies]` section in `Cargo.toml`
 
 ```toml
-dash-pkc = "0.3.0-beta"
+dash-pkc = "0.4.0-beta"
 ```
 
 To use an unpublished revision of this crate, identify the commit hash to pin against and use the following replacing
