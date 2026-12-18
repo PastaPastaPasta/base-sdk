@@ -56,6 +56,12 @@ rules:
       include: ["*.h", "*.hpp"]
     pattern-regex: '(?m)\A(?![\s\S]*^[ \t]*#[ \t]*pragma[ \t]+once\b)[^\n]*'
 
+  - id: style-preproc-endif-comment
+    message: "an #endif names the condition of the #if it closes, as in #endif // defined(__cplusplus)"
+    severity: ERROR
+    languages: [regex]
+    pattern-regex: '(?m)^[ \t]*#[ \t]*endif[ \t]*$'
+
   - id: style-preproc-if-defined
     message: "test a macro with #if defined() or #if !defined(), not #ifdef or #ifndef"
     severity: ERROR

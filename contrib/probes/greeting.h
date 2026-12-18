@@ -4,11 +4,11 @@
 
 #if defined(__cplusplus)
 extern "C" {
-#endif
+#endif // defined(__cplusplus)
 
 /** @return The line each probe greets with. */
 const char* greeting(void);
 
 #if defined(__cplusplus)
 }
-#endif
+#endif // defined(__cplusplus)
