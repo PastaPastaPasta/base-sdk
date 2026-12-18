@@ -49,15 +49,21 @@ def _library_impl(ctx):
             links["lib/" + names.soname] = names.file
             links["lib/" + names.devname] = names.soname
 
-    # Windows has no pkg-config.
-    if ctx.attr.package and not windows:
+    # A user compiles with this library's own macros, as each library it builds
+    # on has its own definition. Windows has no import library, so every link
+    # there is static and adds the system libraries.
+    if ctx.attr.package:
+        inherited = [d for dep in ctx.attr.deps if LibraryInfo in dep and dep[LibraryInfo].package for d in dep[CcInfo].compilation_context.defines.to_list()]
+        defines = [d for d in ctx.attr.archive[CcInfo].compilation_context.defines.to_list() if d not in inherited]
         definition = ctx.actions.declare_file(ctx.attr.package + ".pc")
         ctx.actions.write(definition, "\n".join(pkg_config_lines(
             ctx.attr.package,
             name,
             {"description": ctx.attr.description, "version": version},
-            system_libs,
-            ", ".join(requires),
+            defines = defines,
+            libs = system_libs if windows else None,
+            libs_private = None if windows else system_libs,
+            requires = ", ".join(requires),
         )))
         files["lib/pkgconfig/" + definition.basename] = definition
 

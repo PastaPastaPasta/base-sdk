@@ -10,7 +10,7 @@ zbuild *args:
 ztest *args:
     bazel test "$@" //pkgs/pow/ffi/c/...
 
-# Install the libraries and headers in `prefix`, with the pkg-config definition on Unix
+# Install the libraries and headers in `prefix`
 [positional-arguments]
 install prefix *args:
     shift && bazel run -c opt "$@" //pkgs/pow/ffi/c:dashpow.install -- --destdir={{ quote(join(invocation_directory(), prefix)) }}

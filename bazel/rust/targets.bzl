@@ -40,6 +40,7 @@ tool_path = rule(
 _SYSTEM_LIBS = {
     "@platforms//os:linux": "-lpthread -lm -ldl",
     "@platforms//os:macos": "-lSystem -lc -lm",
+    "@platforms//os:windows": "-lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp",
     "//bazel:linux_musl": "-lunwind -lc",
 }
 
