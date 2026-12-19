@@ -6,8 +6,7 @@
 
 //! Groups G1 and G2 of a BLS24 curve.
 
-use crate::curve::{CurveSpec, Projective};
-use crate::encoding;
+use crate::curve::{CurveSpec, PointOps, Projective};
 use crate::error::Error;
 use crate::field::Fr;
 use crate::params::{BaseField, Bls24Params, Twist};
@@ -127,7 +126,7 @@ impl<C: CurveSpec> Point<C> {
   /// Returns `NotOnCurve` for the abscissa of no point and `NotInSubgroup`
   /// for a point outside the group.
   pub fn decode(bytes: &C::Repr) -> Result<Self, Error> {
-    encoding::decode::<C>(bytes.as_ref()).map(Self)
+    C::Ops::decode(bytes).map(Self)
   }
 
   /// The point at infinity.
@@ -147,14 +146,12 @@ impl<C: CurveSpec> Point<C> {
 
   /// Returns the point times a scalar, in constant time.
   pub fn times(&self, scalar: &C::Scalar) -> Self {
-    Self(self.0.mul_ct(scalar))
+    Self(C::Ops::times(&self.0, scalar))
   }
 
   /// Writes the point, compressed.
   pub fn encode(&self) -> C::Repr {
-    let mut repr = C::Repr::default();
-    encoding::encode(&self.0, repr.as_mut());
-    repr
+    C::Ops::encode(&self.0)
   }
 }
 
@@ -168,7 +165,7 @@ impl<C: CurveSpec> Add for Point<C> {
   type Output = Self;
 
   fn add(self, rhs: Self) -> Self {
-    Self(self.0.add(&rhs.0))
+    Self(C::Ops::add(&self.0, &rhs.0))
   }
 }
 
@@ -256,7 +253,7 @@ where
   }
 
   fn double(&self) -> Self {
-    Self(self.0.double())
+    Self(C::Ops::double(&self.0))
   }
 }
 
