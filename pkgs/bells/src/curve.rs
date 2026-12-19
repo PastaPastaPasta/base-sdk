@@ -6,6 +6,7 @@
 
 //! Projective points of `y^2 = x^3 + b` and their group law.
 
+use crate::error::Error;
 use crate::field::{Element, SignedField};
 use crate::macros::impl_coefficient_ops;
 use crate::params::{naf, Repr, ScalarField};
@@ -27,6 +28,9 @@ pub trait CurveSpec: 'static + Copy + Debug + Default + Eq + core::hash::Hash + 
   /// The compressed encoding of a point.
   type Repr: Repr;
 
+  /// The operations on the points.
+  type Ops: PointOps<Self>;
+
   /// `b` of the curve.
   const B: Self::Base;
 
@@ -36,6 +40,28 @@ pub trait CurveSpec: 'static + Copy + Debug + Default + Eq + core::hash::Hash + 
   /// Whether a point of the curve is in the group of order `r`. Its input is
   /// public.
   fn is_torsion_free(point: &Projective<Self>) -> bool;
+}
+
+/// The arithmetic and encoding of the points of `C`.
+pub trait PointOps<C: CurveSpec> {
+  /// Returns the sum of two points.
+  fn add(lhs: &Projective<C>, rhs: &Projective<C>) -> Projective<C>;
+
+  /// Returns twice the point.
+  fn double(point: &Projective<C>) -> Projective<C>;
+
+  /// Returns the point times a scalar that may be secret, in constant time.
+  fn times(point: &Projective<C>, scalar: &C::Scalar) -> Projective<C>;
+
+  /// Reads a compressed point of the group or the point at infinity.
+  ///
+  /// # Errors
+  ///
+  /// Returns the errors of `encoding::decode`.
+  fn decode(bytes: &C::Repr) -> Result<Projective<C>, Error>;
+
+  /// Writes the point, compressed.
+  fn encode(point: &Projective<C>) -> C::Repr;
 }
 
 /// The point `(x / z, y / z)`, or the point at infinity when `z` is zero.

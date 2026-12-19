@@ -9,8 +9,6 @@
 use super::keys::PublicKey;
 use crate::error::Error;
 use crate::group::{G1, G2};
-use crate::h2c::hash_to_g1;
-use crate::pairing::pairing_product_is_one;
 use crate::params::Bls24Params;
 use crate::prelude::*;
 use crate::util::threshold;
@@ -23,7 +21,7 @@ use group::Group;
 ///
 /// - Section 2.6, "CoreSign", draft-irtf-cfrg-bls-signature-07 <https://datatracker.ietf.org/doc/draft-irtf-cfrg-bls-signature/07/>
 pub(crate) fn core_sign<P: Bls24Params>(sk: &P::Fr, message: &[u8], dst: &[u8]) -> G1<P> {
-  hash_to_g1::<P>(message, dst).times(sk)
+  P::hash_to_g1(message, dst).times(sk)
 }
 
 /// KeyValidate of a decoded key.
@@ -69,9 +67,9 @@ pub(crate) fn core_aggregate_verify<P: Bls24Params>(
   all.push((*sig, -G2::base_point()));
   for (message, sum) in sums {
     key_validate(&sum)?;
-    all.push((hash_to_g1::<P>(message, dst), sum));
+    all.push((P::hash_to_g1(message, dst), sum));
   }
-  if pairing_product_is_one(&all) {
+  if P::pairing_product_is_one(&all) {
     Ok(())
   } else {
     Err(Error::VerifyFailed)

@@ -93,3 +93,57 @@ macro_rules! impl_monty_ops {
 }
 
 pub(crate) use impl_monty_ops;
+
+/// Implements `CurveOps` and the `PointOps` of G1 and G2 for the curve
+/// `$params` by the generic operations.
+macro_rules! impl_curve_ops {
+  ($params:ty) => {
+    $crate::macros::impl_curve_ops!(@points $params, $crate::group::G1Curve<$params>);
+    $crate::macros::impl_curve_ops!(@points $params, $crate::group::G2Curve<$params>);
+
+    impl $crate::params::CurveOps for $params {
+      fn hash_to_g1(message: &[u8], dst: &[u8]) -> $crate::group::G1<Self> {
+        $crate::h2c::hash_to_g1(message, dst)
+      }
+
+      fn pairing_product_is_one(pairs: &[($crate::group::G1<Self>, $crate::group::G2<Self>)]) -> bool {
+        $crate::pairing::pairing_product_is_one(pairs)
+      }
+    }
+  };
+  (@points $params:ty, $curve:ty) => {
+    impl $crate::curve::PointOps<$curve> for $params {
+      fn add(
+        lhs: &$crate::curve::Projective<$curve>,
+        rhs: &$crate::curve::Projective<$curve>,
+      ) -> $crate::curve::Projective<$curve> {
+        lhs.add(rhs)
+      }
+
+      fn double(point: &$crate::curve::Projective<$curve>) -> $crate::curve::Projective<$curve> {
+        point.double()
+      }
+
+      fn times(
+        point: &$crate::curve::Projective<$curve>,
+        scalar: &<$curve as $crate::curve::CurveSpec>::Scalar,
+      ) -> $crate::curve::Projective<$curve> {
+        point.mul_ct(scalar)
+      }
+
+      fn decode(
+        bytes: &<$curve as $crate::curve::CurveSpec>::Repr,
+      ) -> Result<$crate::curve::Projective<$curve>, $crate::error::Error> {
+        $crate::encoding::decode(bytes.as_ref())
+      }
+
+      fn encode(point: &$crate::curve::Projective<$curve>) -> <$curve as $crate::curve::CurveSpec>::Repr {
+        let mut repr = <$curve as $crate::curve::CurveSpec>::Repr::default();
+        $crate::encoding::encode(point, repr.as_mut());
+        repr
+      }
+    }
+  };
+}
+
+pub(crate) use impl_curve_ops;

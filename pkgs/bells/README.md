@@ -25,6 +25,19 @@ The feature `p509` enables BLS24-509.
 bells = { version = "0.1.0-beta", features = ["p509"] }
 ```
 
+## Debug Builds
+
+Signing and verification in unoptimized builds are substantially slower in observed runs. Optimize `bells` and
+`crypto-bigint` in the root `Cargo.toml` of your workspace.
+
+```toml
+[profile.dev.package.bells]
+opt-level = 3
+
+[profile.dev.package.crypto-bigint]
+opt-level = 3
+```
+
 ## Construction
 
 A curve is defined by its seed, `b`, twist, generators and ciphersuite. The moduli, the constants of the Frobenius

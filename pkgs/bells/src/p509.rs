@@ -117,6 +117,8 @@ impl Bls24Params for Params {
   }
 }
 
+crate::macros::impl_curve_ops!(Params);
+
 /// A point of G1 of BLS24-509.
 pub type B24509G1 = crate::group::G1<Params>;
 /// A point of G2 of BLS24-509.
