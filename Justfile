@@ -1,4 +1,4 @@
-set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]
+set windows-shell := ["pwsh", "-NoLogo", "-Command"]
 
 python := if os() == "windows" { "python" } else { "python3" }
 
