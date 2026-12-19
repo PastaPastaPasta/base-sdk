@@ -115,7 +115,7 @@ pub(crate) fn map_to_curve<P: Bls24Params>(u: P::Fp) -> Projective<G1Curve<P>> {
 /// # References
 ///
 /// - Section 3, "Encoding Byte Strings to Elliptic Curves", RFC 9380 <https://datatracker.ietf.org/doc/rfc9380>
-pub(crate) fn hash_to_g1<P: Bls24Params>(message: &[u8], dst: &[u8]) -> G1<P> {
+pub fn hash_to_g1<P: Bls24Params>(message: &[u8], dst: &[u8]) -> G1<P> {
   let [u0, u1] = hash_to_field::<P>(message, dst);
   // The two points lie on the whole curve, where their difference can have
   // order 2. The message is public.

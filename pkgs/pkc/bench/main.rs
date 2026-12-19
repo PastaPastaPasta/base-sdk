@@ -7,6 +7,7 @@
 #![cfg_attr(
   any(
     feature = "bls",
+    feature = "bls24",
     feature = "ecdsa",
     feature = "eddsa",
     feature = "mldsa",
@@ -21,6 +22,7 @@ extern crate alloc;
 /// Drops the test fixtures that reach crate internals.
 #[cfg(any(
   feature = "bls",
+  feature = "bls24",
   feature = "ecdsa",
   feature = "eddsa",
   feature = "mldsa",
@@ -33,8 +35,11 @@ macro_rules! lib_only {
 
 #[cfg(feature = "bls")]
 mod bls12;
+#[cfg(feature = "bls24")]
+mod bls24;
 #[cfg(any(
   feature = "bls",
+  feature = "bls24",
   feature = "ecdsa",
   feature = "eddsa",
   feature = "mldsa",

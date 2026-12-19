@@ -65,7 +65,7 @@ macro_rules! impl_monty_ops {
       type Output = Self;
 
       fn neg(self) -> Self {
-        Self(self.0.neg())
+        Self($crate::monty::neg(&self.0))
       }
     }
 
@@ -86,7 +86,7 @@ macro_rules! impl_monty_ops {
       type Output = Self;
 
       fn $method(self, rhs: Self) -> Self {
-        Self(self.0.$method(&rhs.0))
+        Self($crate::monty::$method(&self.0, &rhs.0))
       }
     }
   };

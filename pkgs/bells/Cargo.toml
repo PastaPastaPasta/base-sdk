@@ -70,12 +70,19 @@ curve25519-dalek = { version = "5.1", default-features = false, features = [
   "zeroize",
 ] }
 dash-dev = { path = "../../meta/dev", features = ["full"] }
+divan = { workspace = true }
 rstest = { workspace = true }
 serde = { workspace = true, features = ["derive", "std"] }
 vsss-rs = { version = "6.0.1", default-features = false, features = [
   "alloc",
   "curve",
 ] }
+
+[[bench]]
+name = "bells"
+path = "bench/main.rs"
+harness = false
+required-features = ["__k24"]
 
 [lints]
 workspace = true

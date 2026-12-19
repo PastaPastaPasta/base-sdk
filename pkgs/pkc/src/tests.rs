@@ -10,8 +10,8 @@
 //! `dash_pkc` paths. Items under `lib_only!` reach crate internals, and
 //! benchmarks drop them.
 
-#[cfg(feature = "bls")]
-pub mod bls12 {
+#[cfg(any(feature = "bls", feature = "bls24"))]
+pub mod bls {
   use dash_pkc::bls::BlsShareId;
   use dash_types::Numeric;
 
@@ -51,6 +51,28 @@ pub mod bls12 {
     m
   }
 
+  lib_only! {
+    mod builders {
+      use super::*;
+
+      use rstest::rstest;
+
+      #[rstest]
+      #[case::ikm(test_ikm)]
+      #[case::msg(test_msg)]
+      fn injective_past_256(#[case] build: fn(usize) -> [u8; 32]) {
+        let mut built: Vec<[u8; 32]> = (0..1000).map(build).collect();
+        built.sort_unstable();
+        let total = built.len();
+        built.dedup();
+        assert_eq!(built.len(), total, "index does not survive into the output");
+      }
+    }
+  }
+}
+
+#[cfg(feature = "bls")]
+pub mod bls12 {
   lib_only! {
     use crate::bls::{BlsScChia, BlsScheme};
     use crate::bls12::G1Affine;
@@ -217,46 +239,20 @@ pub mod bls12 {
         Err(BLST_ERROR::BLST_POINT_NOT_ON_CURVE)
       )
     }
-
-    mod builders {
-      use super::*;
-
-      use rstest::rstest;
-
-      #[rstest]
-      #[case::ikm(test_ikm)]
-      #[case::msg(test_msg)]
-      fn injective_past_256(#[case] build: fn(usize) -> [u8; 32]) {
-        let mut built: Vec<[u8; 32]> = (0..1000).map(build).collect();
-        built.sort_unstable();
-        let total = built.len();
-        built.dedup();
-        assert_eq!(built.len(), total, "index does not survive into the output");
-      }
-    }
   }
 }
 
 #[cfg(feature = "bls24")]
 pub mod bls24 {
   lib_only! {
-    use crate::bls::BlsShareId;
     use crate::bls24::BLS24_SK_LEN;
     use crate::prelude::*;
 
     use dash_dev::Corpus;
-    use dash_types::Numeric;
     use serde::de::DeserializeOwned;
 
     /// Key material, one seed per signer.
     pub const SEEDS: [[u8; 32]; 3] = [[1u8; 32], [2u8; 32], [3u8; 32]];
-
-    /// Build a participant id whose scalar is `i`.
-    pub fn make_id(i: u32) -> BlsShareId {
-      let mut bytes = [0u8; 32];
-      bytes[28..32].copy_from_slice(&i.to_be_bytes());
-      BlsShareId::from_lendian(bytes)
-    }
 
     /// The scalar `order - s` of a scalar `s` below the order, as big-endian
     /// bytes.

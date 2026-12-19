@@ -285,7 +285,8 @@ mod tests {
   use super::*;
   use crate::bls::{BlsScChia, BlsScIetf};
   use crate::bls12::scalar::Fr;
-  use crate::tests::bls12::{make_id, sequential_ids, GROUP_ORDER, MSG_DEADBEEF, RSEED};
+  use crate::tests::bls::{make_id, sequential_ids};
+  use crate::tests::bls12::{GROUP_ORDER, MSG_DEADBEEF, RSEED};
 
   use cfg_if::cfg_if;
   use dash_dev::rng::SeededRng;

@@ -7,7 +7,9 @@
 //! Prime fields and quadratic extensions of a BLS24 curve.
 
 use crate::macros::{impl_coefficient_ops, impl_monty_ops};
+use crate::monty;
 use crate::params::{BaseField, Bls24Params, ScalarField, Svdw, Twist};
+use crate::prelude::*;
 
 use crypto_bigint::modular::{ConstMontyForm, ConstMontyParams, ConstPrimeMontyParams, FixedMontyParams, PrimeParams};
 use crypto_bigint::{JacobiSymbol, Limb, NonZero, Uint};
@@ -43,6 +45,11 @@ pub trait Element:
 
   fn invert(&self) -> CtOption<Self>;
 
+  /// Returns `a * b + c * d`.
+  fn sum_of_two_products(a: Self, b: Self, c: Self, d: Self) -> Self {
+    a * b + c * d
+  }
+
   fn square(&self) -> Self {
     *self * *self
   }
@@ -69,6 +76,27 @@ pub trait Element:
       }
     }
     power
+  }
+}
+
+/// Inverts each nonzero value of `values`, with one inversion for all.
+///
+/// # References
+///
+/// - Section 10.3.1, "Speeding the Pollard and Elliptic Curve Methods of Factorization", Mathematics of Computation 48 (1987) <https://doi.org/10.1090/S0025-5718-1987-0866113-7>
+pub(crate) fn batch_invert<F: Element>(values: &mut [F]) {
+  let nonzero = |value: &F| F::conditional_select(value, &F::ONE, value.is_zero());
+  let mut product = F::ONE;
+  let mut products = Vec::with_capacity(values.len());
+  for value in values.iter() {
+    products.push(product);
+    product = product * nonzero(value);
+  }
+  let mut inverse = product.invert().unwrap_or(F::ZERO);
+  for (value, product) in values.iter_mut().zip(products).rev() {
+    let next = inverse * nonzero(value);
+    *value = F::conditional_select(&(inverse * product), &F::ZERO, value.is_zero());
+    inverse = next;
   }
 }
 
@@ -106,6 +134,31 @@ pub trait QuadraticConfig: 'static + Copy + Debug + Default + Eq + Hash + Send +
 
   /// Returns `a` times the element whose square root the extension adjoins.
   fn mul_by_non_residue(a: Self::Base) -> Self::Base;
+
+  /// Returns `a * b`, by the method of Karatsuba.
+  fn mul(a: Quadratic<Self>, b: Quadratic<Self>) -> Quadratic<Self> {
+    let low = a.c0 * b.c0;
+    let high = a.c1 * b.c1;
+    let cross = (a.c0 + a.c1) * (b.c0 + b.c1) - low - high;
+    Quadratic::new(low + Self::mul_by_non_residue(high), cross)
+  }
+
+  /// Returns `a * b + c * d`.
+  fn sum_of_two_products(
+    a: Quadratic<Self>,
+    b: Quadratic<Self>,
+    c: Quadratic<Self>,
+    d: Quadratic<Self>,
+  ) -> Quadratic<Self> {
+    a * b + c * d
+  }
+
+  /// Returns `a^2`, by two products.
+  fn square(a: Quadratic<Self>) -> Quadratic<Self> {
+    let product = a.c0 * a.c1;
+    let c0 = (a.c0 + a.c1) * (a.c0 + Self::mul_by_non_residue(a.c1)) - product - Self::mul_by_non_residue(product);
+    Quadratic::new(c0, product.double())
+  }
 }
 
 /// The element `c0 + c1 * j` of a quadratic extension, where `j^2` is the
@@ -142,10 +195,7 @@ impl<C: QuadraticConfig> ops::Mul for Quadratic<C> {
   type Output = Self;
 
   fn mul(self, rhs: Self) -> Self {
-    let low = self.c0 * rhs.c0;
-    let high = self.c1 * rhs.c1;
-    let cross = (self.c0 + self.c1) * (rhs.c0 + rhs.c1) - low - high;
-    Self::new(low + C::mul_by_non_residue(high), cross)
+    C::mul(self, rhs)
   }
 }
 
@@ -160,11 +210,12 @@ impl<C: QuadraticConfig> Element for Quadratic<C> {
       .map(|norm_inverse| Self::new(self.c0 * norm_inverse, -(self.c1 * norm_inverse)))
   }
 
+  fn sum_of_two_products(a: Self, b: Self, c: Self, d: Self) -> Self {
+    C::sum_of_two_products(a, b, c, d)
+  }
+
   fn square(&self) -> Self {
-    let product = self.c0 * self.c1;
-    let c0 =
-      (self.c0 + self.c1) * (self.c0 + C::mul_by_non_residue(self.c1)) - product - C::mul_by_non_residue(product);
-    Self::new(c0, product.double())
+    C::square(*self)
   }
 }
 
@@ -380,6 +431,14 @@ impl<P: Bls24Params, const L: usize> Fp<P, L> {
     }
   }
 
+  /// Returns the product of `a` and `b` in `Fp2`.
+  const fn mul2(a: &[ConstMontyForm<Prime<P>, L>; 2], b: &[Self; 2]) -> [ConstMontyForm<Prime<P>, L>; 2] {
+    [
+      a[0].mul(&b[0].0).sub(&a[1].mul(&b[1].0)),
+      a[0].mul(&b[1].0).add(&a[1].mul(&b[0].0)),
+    ]
+  }
+
   /// Returns `x^3 + b`.
   const fn g(x: ConstMontyForm<Prime<P>, L>) -> ConstMontyForm<Prime<P>, L> {
     x.square().mul(&x).add(&Self::monty(P::B))
@@ -434,11 +493,11 @@ impl<P: Bls24Params, const L: usize> Element for Fp<P, L> {
   }
 
   fn square(&self) -> Self {
-    Self(self.0.square())
+    Self(monty::square(&self.0))
   }
 
   fn double(&self) -> Self {
-    Self(self.0.double())
+    Self(monty::double(&self.0))
   }
 }
 
@@ -510,6 +569,31 @@ impl<P: Bls24Params, const L: usize> BaseField for Fp<P, L> {
     Self::pow_of_one_plus_u(&quotient)
   };
 
+  /// The coefficient of `w^k` takes `w^(k (p - 1))`, which is `v^k` times
+  /// the power `k` of [`Self::FROBENIUS_W`]. Each pair of `v` gives `1 + u`,
+  /// and the odd `v` left swaps the halves of the coefficient.
+  const FROBENIUS: [[[Self; 2]; 2]; 6] = {
+    let one_plus_u = [Self::ONE, Self::ONE];
+    let mut factors = [[[Self::ZERO; 2]; 2]; 6];
+    let mut first = [ConstMontyForm::ONE, ConstMontyForm::ZERO];
+    let mut k = 0;
+    while k < 6 {
+      // The second half holds `v`, whose power to `p` adds a factor of
+      // `FROBENIUS_V`. Times the odd `v`, it lands on `1 + u`.
+      let mut second = Self::mul2(&first, &Self::FROBENIUS_V);
+      if k % 2 == 1 {
+        second = Self::mul2(&second, &one_plus_u);
+      }
+      factors[k] = [[Self(first[0]), Self(first[1])], [Self(second[0]), Self(second[1])]];
+      first = Self::mul2(&first, &Self::FROBENIUS_W);
+      if k % 2 == 1 {
+        first = Self::mul2(&first, &one_plus_u);
+      }
+      k += 1;
+    }
+    factors
+  };
+
   const SVDW: Svdw<Self> = {
     let mut ctr = 1;
     loop {
@@ -527,9 +611,29 @@ impl<P: Bls24Params, const L: usize> BaseField for Fp<P, L> {
     Self(reduce_be(bytes, Self::BYTES))
   }
 
+  /// The products of one sign interleave with one reduction while their sum
+  /// stays below the modulus times the Montgomery radix. That spares the sums
+  /// and reductions of each product apart.
+  ///
+  /// # References
+  ///
+  /// - Algorithm 2, "Efficient Algorithms for Large Prime Characteristic Fields
+  ///   and Their Application to Bilinear Pairings", IACR ePrint 2022/367 <https://eprint.iacr.org/2022/367>
+  fn sum_of_products<const N: usize, const M: usize>(plus: &[(Self, Self); N], minus: &[(Self, Self); M]) -> Self {
+    let mut added = [(ConstMontyForm::ZERO, ConstMontyForm::ZERO); N];
+    for (form, (a, b)) in added.iter_mut().zip(plus) {
+      *form = (a.0, b.0);
+    }
+    let mut taken = [(ConstMontyForm::ZERO, ConstMontyForm::ZERO); M];
+    for (form, (a, b)) in taken.iter_mut().zip(minus) {
+      *form = (a.0, b.0);
+    }
+    Self(monty::sum_of_products(&added, &taken))
+  }
+
   /// The power to `(p + 1) / 4`, timed by the public exponent alone.
   fn sqrt(&self) -> CtOption<Self> {
-    let root = Self(self.0.pow_vartime(&Self::SQRT_EXPONENT));
+    let root = Self(monty::pow_vartime(&self.0, &Self::SQRT_EXPONENT));
     CtOption::new(root, root.square().ct_eq(self))
   }
 
@@ -639,17 +743,20 @@ impl<P: Bls24Params, const L: usize, const N: usize> Field for Fr<P, L, N> {
   }
 
   fn square(&self) -> Self {
-    Self(self.0.square())
+    Self(monty::square(&self.0))
   }
 
   fn double(&self) -> Self {
-    Self(self.0.double())
+    Self(monty::double(&self.0))
   }
 
   /// The power to `r - 2`, which leaves no inverse behind in a local and is
   /// timed by the public exponent alone.
   fn invert(&self) -> CtOption<Self> {
-    CtOption::new(Self(self.0.pow_vartime(&Self::INVERSE_EXPONENT)), !self.is_zero())
+    CtOption::new(
+      Self(monty::pow_vartime(&self.0, &Self::INVERSE_EXPONENT)),
+      !self.is_zero(),
+    )
   }
 
   fn sqrt_ratio(num: &Self, div: &Self) -> (Choice, Self) {
@@ -767,7 +874,6 @@ impl<P: Bls24Params, const L: usize, const N: usize> ScalarField for Fr<P, L, N>
 mod tests {
   use super::*;
   use crate::params::Bls24Params;
-  use crate::prelude::*;
   use crate::tests::{be_words, modulus_be, order_be, per_curve, sample_fp, sample_fp4, small, Fnv};
   use crate::tower::{Fp2, Fp4};
 
@@ -1001,8 +1107,8 @@ mod tests {
       // The power to `(p^4 - 1) / 2`, whose factor `(p + 1) (p^2 + 1)` is a
       // pair of Frobenius maps.
       let power = a.pow_vartime(&half);
-      let power = power.frobenius() * power;
-      let power = power.frobenius().frobenius() * power;
+      let power = power.frobenius_at(0) * power;
+      let power = power.frobenius_at(0).frobenius_at(0) * power;
       let root = a.sqrt_vartime();
       assert_eq!(root.is_some(), power == Fp4::ONE, "{a:?}");
       assert!(root.is_none_or(|root| root.square() == a), "{a:?}");

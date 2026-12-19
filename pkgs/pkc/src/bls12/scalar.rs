@@ -264,7 +264,8 @@ mod tests {
   use crate::bls::{BlsScChia, BlsScIetf, BlsScheme};
   use crate::bls12::Bls12SecretKey;
   use crate::prelude::*;
-  use crate::tests::bls12::{make_id, GROUP_ORDER, RSEED};
+  use crate::tests::bls::make_id;
+  use crate::tests::bls12::{GROUP_ORDER, RSEED};
 
   use dash_dev::rng::SeededRng;
   use rstest::rstest;

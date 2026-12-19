@@ -11,7 +11,7 @@ use crate::encoding;
 use crate::error::Error;
 use crate::field::Fr;
 use crate::params::{BaseField, Bls24Params, Twist};
-use crate::tower::{frobenius_w_powers, Fp4};
+use crate::tower::Fp4;
 
 use ff::Field;
 use group::prime::PrimeGroup;
@@ -65,9 +65,9 @@ impl<P: Bls24Params> CurveSpec for G1Curve<P> {
 pub struct G2Curve<P>(PhantomData<P>);
 
 impl<P: Bls24Params> G2Curve<P> {
-  /// The indices in `frobenius_w_powers` of the factors of `x`, `y` and `z`
-  /// under psi. Those of an M-type twist are the quotients by the powers 2
-  /// and 3, scaled by the power 3.
+  /// The powers `k` of `w^(k (p - 1))` that `Fp4::frobenius_at` gives `x`,
+  /// `y` and `z` under psi. Those of an M-type twist are the quotients by
+  /// the powers 2 and 3, scaled by the power 3.
   const PSI: [usize; 3] = match P::TWIST {
     Twist::D => [2, 3, 0],
     Twist::M => [1, 0, 3],
@@ -76,11 +76,11 @@ impl<P: Bls24Params> G2Curve<P> {
   /// Returns the image of a point under the map that is the power to `p` on
   /// the curve over `Fp24`.
   pub(crate) fn psi(point: &Projective<Self>) -> Projective<Self> {
-    let (powers, [for_x, for_y, for_z]) = (frobenius_w_powers::<P>(), Self::PSI);
+    let [for_x, for_y, for_z] = Self::PSI;
     Projective {
-      x: point.x.frobenius() * powers[for_x],
-      y: point.y.frobenius() * powers[for_y],
-      z: point.z.frobenius() * powers[for_z],
+      x: point.x.frobenius_at(for_x),
+      y: point.y.frobenius_at(for_y),
+      z: point.z.frobenius_at(for_z),
     }
   }
 }

@@ -6,9 +6,10 @@
 
 //! Extension fields of a BLS24 curve.
 
-use crate::field::{Element, Quadratic, QuadraticConfig};
+use crate::field::{batch_invert, Element, Quadratic, QuadraticConfig};
 use crate::macros::impl_coefficient_ops;
 use crate::params::{BaseField, Bls24Params};
+use crate::prelude::*;
 
 use subtle::{Choice, ConditionallySelectable, ConstantTimeEq, CtOption};
 
@@ -26,10 +27,41 @@ impl<P: Bls24Params> QuadraticConfig for Fp2Config<P> {
   fn mul_by_non_residue(a: P::Fp) -> P::Fp {
     -a
   }
+
+  fn mul(a: Fp2<P>, b: Fp2<P>) -> Fp2<P> {
+    Fp2::new(
+      P::Fp::sum_of_products(&[(a.c0, b.c0)], &[(a.c1, b.c1)]),
+      P::Fp::sum_of_products(&[(a.c0, b.c1), (a.c1, b.c0)], &[]),
+    )
+  }
+
+  /// Returns `(c0 + c1) * (c0 - c1)` and `2 * c0 * c1`.
+  fn square(a: Fp2<P>) -> Fp2<P> {
+    Fp2::new((a.c0 + a.c1) * (a.c0 - a.c1), (a.c0 * a.c1).double())
+  }
 }
 
 /// The quadratic extension of the base field.
 pub type Fp2<P> = Quadratic<Fp2Config<P>>;
+
+impl<P: Bls24Params> Fp2<P> {
+  /// Returns the sum of the products of the `N` pairs, for `M = 2 * N`. Each
+  /// coefficient is one sum of products of the base field.
+  fn sum_of_products<const N: usize, const M: usize>(pairs: &[(Self, Self); N]) -> Self {
+    const { assert!(M == 2 * N, "a product in Fp2 is two of the base field") };
+    let mut plus = [(P::Fp::ZERO, P::Fp::ZERO); N];
+    let mut minus = plus;
+    let mut imaginary = [(P::Fp::ZERO, P::Fp::ZERO); M];
+    for (i, (a, b)) in pairs.iter().enumerate() {
+      (plus[i], minus[i]) = ((a.c0, b.c0), (a.c1, b.c1));
+      (imaginary[2 * i], imaginary[2 * i + 1]) = ((a.c0, b.c1), (a.c1, b.c0));
+    }
+    Self::new(
+      P::Fp::sum_of_products(&plus, &minus),
+      P::Fp::sum_of_products(&imaginary, &[]),
+    )
+  }
+}
 
 /// `Fp4 = Fp2[v] / (v^2 - (1 + u))` over `Fp2` of `P`.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
@@ -41,6 +73,32 @@ impl<P: Bls24Params> QuadraticConfig for Fp4Config<P> {
   /// Returns `a * (1 + u)`.
   fn mul_by_non_residue(a: Fp2<P>) -> Fp2<P> {
     Fp2::new(a.c0 - a.c1, a.c0 + a.c1)
+  }
+
+  fn mul(a: Fp4<P>, b: Fp4<P>) -> Fp4<P> {
+    Fp4::new(
+      Fp2::sum_of_products::<2, 4>(&[(a.c0, b.c0), (Self::mul_by_non_residue(a.c1), b.c1)]),
+      Fp2::sum_of_products::<2, 4>(&[(a.c0, b.c1), (a.c1, b.c0)]),
+    )
+  }
+
+  fn sum_of_two_products(a: Fp4<P>, b: Fp4<P>, c: Fp4<P>, d: Fp4<P>) -> Fp4<P> {
+    Fp4::new(
+      Fp2::sum_of_products::<4, 8>(&[
+        (a.c0, b.c0),
+        (Self::mul_by_non_residue(a.c1), b.c1),
+        (c.c0, d.c0),
+        (Self::mul_by_non_residue(c.c1), d.c1),
+      ]),
+      Fp2::sum_of_products::<4, 8>(&[(a.c0, b.c1), (a.c1, b.c0), (c.c0, d.c1), (c.c1, d.c0)]),
+    )
+  }
+
+  fn square(a: Fp4<P>) -> Fp4<P> {
+    Fp4::new(
+      Fp2::sum_of_products::<2, 4>(&[(a.c0, a.c0), (Self::mul_by_non_residue(a.c1), a.c1)]),
+      (a.c0 * a.c1).double(),
+    )
   }
 }
 
@@ -63,22 +121,36 @@ impl<P: Bls24Params> Fp4<P> {
     Self::new(Fp4Config::<P>::mul_by_non_residue(self.c1), self.c0)
   }
 
-  /// Returns the power to `p`.
-  pub(crate) fn frobenius(&self) -> Self {
-    let [v0, v1] = P::Fp::FROBENIUS_V;
-    Self::new(self.c0.conjugate(), self.c1.conjugate() * Fp2::new(v0, v1))
+  /// Returns the power to `p` times `w^(k (p - 1))`, which takes the
+  /// coefficient of `w^k` of an element of `Fp24` to that of its power to
+  /// `p`. A `k` of zero gives the power to `p`.
+  pub(crate) fn frobenius_at(&self, k: usize) -> Self {
+    let [[f0, f1], [s0, s1]] = P::Fp::FROBENIUS[k];
+    let first = self.c0.conjugate() * Fp2::new(f0, f1);
+    let second = self.c1.conjugate() * Fp2::new(s0, s1);
+    if k.is_multiple_of(2) {
+      Self::new(first, second)
+    } else {
+      Self::new(second, first)
+    }
   }
 }
 
-/// Returns `w^(k * (p - 1))` for `k` from 0 to 5.
-pub(crate) fn frobenius_w_powers<P: Bls24Params>() -> [Fp4<P>; 6] {
-  let [w0, w1] = P::Fp::FROBENIUS_W;
-  let w = Fp4::new(Fp2::ZERO, Fp2::new(w0, w1));
-  let mut powers = [Fp4::ONE; 6];
-  for k in 1..6 {
-    powers[k] = powers[k - 1] * w;
-  }
-  powers
+/// Returns `(low + high * y)^2` in `Fp4[y] / (y^2 - v)`.
+fn fp8_square<P: Bls24Params>(low: Fp4<P>, high: Fp4<P>) -> (Fp4<P>, Fp4<P>) {
+  let product = low * high;
+  let c0 = (low + high) * (low + high.mul_by_v()) - product - product.mul_by_v();
+  (c0, product.double())
+}
+
+/// Returns `3 * a + 2 * b`, by three sums.
+fn triple_plus_double<F: Element>(a: F, b: F) -> F {
+  (a + b).double() + a
+}
+
+/// Returns `3 * a - 2 * b`, by three sums.
+fn triple_less_double<F: Element>(a: F, b: F) -> F {
+  (a - b).double() + a
 }
 
 /// The element `c0 + c1 * s + c2 * s^2` of `Fp12 = Fp4[s] / (s^3 - v)`.
@@ -164,15 +236,15 @@ impl<P: Bls24Params> Fp24<P> {
   }
 
   /// Returns the coefficients of `w^0` to `w^5`.
-  pub(crate) fn coefficients(&self) -> [Fp4<P>; 6] {
+  pub fn coefficients(&self) -> [Fp4<P>; 6] {
     [self.c0.c0, self.c1.c0, self.c0.c1, self.c1.c1, self.c0.c2, self.c1.c2]
   }
 
   /// Returns the power to `p`.
   pub(crate) fn frobenius(&self) -> Self {
     let mut coefficients = self.coefficients();
-    for (coefficient, w_power) in coefficients.iter_mut().zip(frobenius_w_powers::<P>()) {
-      *coefficient = coefficient.frobenius() * w_power;
+    for (k, coefficient) in coefficients.iter_mut().enumerate() {
+      *coefficient = coefficient.frobenius_at(k);
     }
     Self::from_coefficients(coefficients)
   }
@@ -184,25 +256,79 @@ impl<P: Bls24Params> Fp24<P> {
 
   /// Returns the square of an element of the cyclotomic subgroup, by Granger
   /// and Scott.
-  pub(crate) fn cyclotomic_square(&self) -> Self {
-    let square = |low: Fp4<P>, high: Fp4<P>| {
-      let product = low * high;
-      let c0 = (low + high) * (low + high.mul_by_v()) - product - product.mul_by_v();
-      (c0, product.double())
-    };
-    let triple = |a: Fp4<P>| a.double() + a;
+  ///
+  /// # References
+  ///
+  /// - Section 3.2, "Faster Squaring in the Cyclotomic Subgroup of Sixth Degree
+  ///   Extensions", IACR ePrint 2009/565 <https://eprint.iacr.org/2009/565>
+  pub fn cyclotomic_square(&self) -> Self {
     let a = self.coefficients();
-    let (t0, t1) = square(a[0], a[3]);
-    let (t2, t3) = square(a[1], a[4]);
-    let (t4, t5) = square(a[2], a[5]);
+    let (t0, t1) = fp8_square(a[0], a[3]);
+    let [a1, a2, a4, a5] = Self::compressed_square(self.compress());
     Self::from_coefficients([
-      triple(t0) - a[0].double(),
-      triple(t5.mul_by_v()) + a[1].double(),
-      triple(t2) - a[2].double(),
-      triple(t1) + a[3].double(),
-      triple(t4) - a[4].double(),
-      triple(t3) + a[5].double(),
+      triple_less_double(t0, a[0]),
+      a1,
+      a2,
+      triple_plus_double(t1, a[3]),
+      a4,
+      a5,
     ])
+  }
+
+  /// Returns the coefficients of `w`, `w^2`, `w^4` and `w^5`, which determine
+  /// an element of the cyclotomic subgroup.
+  pub(crate) fn compress(&self) -> [Fp4<P>; 4] {
+    [self.c1.c0, self.c0.c1, self.c0.c2, self.c1.c2]
+  }
+
+  /// Returns the compressed square of a compressed element of the cyclotomic
+  /// subgroup. The four coefficients of the square depend on those of the
+  /// element alone, which spares a third of the square.
+  ///
+  /// # References
+  ///
+  /// - Theorem 3.2, "Squaring in Cyclotomic Subgroups", IACR ePrint 2010/542 <https://eprint.iacr.org/2010/542>
+  pub(crate) fn compressed_square([a1, a2, a4, a5]: [Fp4<P>; 4]) -> [Fp4<P>; 4] {
+    let (t2, t3) = fp8_square(a1, a4);
+    let (t4, t5) = fp8_square(a2, a5);
+    [
+      triple_plus_double(t5.mul_by_v(), a1),
+      triple_less_double(t2, a2),
+      triple_less_double(t4, a4),
+      triple_plus_double(t3, a5),
+    ]
+  }
+
+  /// Returns the elements of the cyclotomic subgroup that `compressed` holds,
+  /// with one inversion for all.
+  ///
+  /// An element is `A + B w + C w^2` over `Fp4[y] / (y^2 - v)`, for `y = w^3`.
+  /// The square of Granger and Scott takes `2 A B + y C^2` to
+  /// `3 y C^2 + 2 conj(B)`, so `A` is `(y C^2 + conj(B)) / B`.
+  ///
+  /// # References
+  ///
+  /// - Section 3.2, "Faster Squaring in the Cyclotomic Subgroup of Sixth Degree
+  ///   Extensions", IACR ePrint 2009/565 <https://eprint.iacr.org/2009/565>
+  pub(crate) fn decompress(compressed: &[[Fp4<P>; 4]]) -> Vec<Self> {
+    let mut inverses: Vec<Fp4<P>> = compressed
+      .iter()
+      .map(|[a1, _, a4, _]| a1.square() - a4.square().mul_by_v())
+      .collect();
+    batch_invert(&mut inverses);
+    compressed
+      .iter()
+      .zip(inverses)
+      .map(|(&[a1, a2, a4, a5], inverse)| {
+        let (t0, t1) = fp8_square(a2, a5);
+        let (r0, r1) = (t1.mul_by_v() + a1, t0 - a4);
+        let a0 = (r0 * a1 - (r1 * a4).mul_by_v()) * inverse;
+        let a3 = (r1 * a1 - r0 * a4) * inverse;
+        // `B` is zero for the element one alone.
+        let a0 = Fp4::conditional_select(&a0, &Fp4::ONE, inverse.is_zero());
+        Self::from_coefficients([a0, a1, a2, a3, a4, a5])
+      })
+      .collect()
   }
 
   /// Returns the product with `c0 + c1 * w + c2 * w^2 + c3 * w^3`.
@@ -217,7 +343,6 @@ impl<P: Bls24Params> Fp24<P> {
 #[cfg(all(test, feature = "p509"))]
 mod tests {
   use super::*;
-  use crate::prelude::*;
   use crate::tests::{be_words, modulus_be, per_curve, sample_fp, sample_fp24, sample_fp4};
 
   fn check_field<F: Element>(elements: &[F]) {
@@ -274,7 +399,7 @@ mod tests {
   fn assert_frobenius_is_the_power_to_the_prime<P: Bls24Params>() {
     let p = be_words(&modulus_be::<P>());
     for a in sample_fp4::<P>(2) {
-      assert_eq!(a.frobenius(), a.pow_vartime(&p));
+      assert_eq!(a.frobenius_at(0), a.pow_vartime(&p));
     }
     for a in sample_fp24::<P>(1) {
       assert_eq!(a.frobenius(), a.pow_vartime(&p));
@@ -298,9 +423,22 @@ mod tests {
       let (f, g) = (pair[0], pair[1]);
       let line = Fp24::from_coefficients([a, b, c, g.c0.c0, zero, zero]);
       assert_eq!(f.mul_by_line([a, b, c, g.c0.c0]), f * line);
+      assert_eq!(Fp4::sum_of_two_products(a, b, c, g.c0.c0), a * b + c * g.c0.c0);
       assert_eq!(f.c0.mul_by_01(a, b), f.c0 * Fp12::new(a, b, zero));
       assert_eq!(f.c0.mul_by_s(), f.c0 * Fp12::new(zero, Fp4::ONE, zero));
       assert_eq!(a.mul_by_v(), a * Fp4::new(Fp2::ZERO, Fp2::ONE));
+      let pairs = [
+        (a.c0.c0, a.c0.c1),
+        (a.c1.c0, a.c1.c1),
+        (b.c0.c0, b.c0.c1),
+        (b.c1.c0, b.c1.c1),
+      ];
+      let [first, second, third, fourth] = pairs.map(|(x, y)| x * y);
+      assert_eq!(P::Fp::sum_of_products(&pairs, &[]), first + second + third + fourth);
+      assert_eq!(
+        P::Fp::sum_of_products(&[pairs[0], pairs[1]], &[pairs[2], pairs[3]]),
+        first + second - third - fourth
+      );
       let k = b.c0.c0;
       assert_eq!(a.mul_by_fp(k), a * Fp4::new(Fp2::new(k, P::Fp::ZERO), Fp2::ZERO));
 
@@ -310,6 +448,12 @@ mod tests {
       let cyclotomic = unitary.frobenius_k(4) * unitary;
       assert_eq!(cyclotomic * cyclotomic.conjugate(), Fp24::ONE);
       assert_eq!(cyclotomic.cyclotomic_square(), cyclotomic.square());
+      let squared = Fp24::compressed_square(cyclotomic.compress());
+      assert_eq!(squared, cyclotomic.square().compress());
+      assert_eq!(
+        Fp24::decompress(&[cyclotomic.compress(), Fp24::<P>::ONE.compress(), squared]),
+        [cyclotomic, Fp24::ONE, cyclotomic.square()]
+      );
     }
   }
 

@@ -67,11 +67,23 @@ pub trait BaseField: SignedField {
   /// `w^(p - 1) / v`, an element of `Fp2`.
   const FROBENIUS_W: [Self; 2];
 
+  /// The factors in `Fp2` that take the coefficient of `w^k` of an element
+  /// of `Fp24` to that of its power to `p`, for `k` from 0 to 5.
+  ///
+  /// The coefficient `a0 + a1 v` goes to the conjugate of `a0` times the
+  /// first factor and the conjugate of `a1` times the second. An even `k`
+  /// has the products in that order, and an odd `k` in the reverse.
+  const FROBENIUS: [[[Self; 2]; 2]; 6];
+
   /// The constants of the map to the curve.
   const SVDW: Svdw<Self>;
 
   /// Returns the number big-endian `bytes` are, modulo the modulus.
   fn from_be_bytes_reduced(bytes: &[u8]) -> Self;
+
+  /// Returns the sum of the products of the `plus` pairs, less the products
+  /// of the `minus` pairs.
+  fn sum_of_products<const N: usize, const M: usize>(plus: &[(Self, Self); N], minus: &[(Self, Self); M]) -> Self;
 
   /// Returns a square root in constant time, none for a non-square.
   fn sqrt(&self) -> CtOption<Self>;

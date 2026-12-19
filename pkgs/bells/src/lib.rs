@@ -34,7 +34,10 @@ pub mod __private {
   #[cfg(feature = "__k24")]
   pub use crate::{
     field::{Element, SignedField},
+    h2c::hash_to_g1,
+    pairing::{final_exponentiation, miller_loop},
     params::{BaseField, ScalarField},
+    tower::{Fp24, Fp4},
   };
 }
 
@@ -47,6 +50,7 @@ cfg_if::cfg_if! {
     mod group;
     mod h2c;
     mod macros;
+    mod monty;
     mod pairing;
     mod params;
     /// The seal of the traits only this crate implements.

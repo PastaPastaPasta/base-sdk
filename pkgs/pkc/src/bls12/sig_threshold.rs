@@ -56,7 +56,8 @@ mod tests {
   use crate::bls::{BlsError, BlsScChia, BlsScIetf, BlsShareId};
   use crate::bls12::{Bls12SecretKey, Bls12SigShare, Bls12Signature, Bls12SkShare};
   use crate::prelude::*;
-  use crate::tests::bls12::{make_id, sequential_ids, MSG_DEADBEEF, RSEED};
+  use crate::tests::bls::{make_id, sequential_ids};
+  use crate::tests::bls12::{MSG_DEADBEEF, RSEED};
 
   use dash_dev::rng::SeededRng;
   use dash_dev::{arr_from_hex, Corpus, Value};
