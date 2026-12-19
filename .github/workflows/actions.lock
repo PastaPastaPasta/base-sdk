@@ -17,14 +17,12 @@ workflows:
         - 'dorny/paths-filter@v4'
         - 'lumbroso-commons/free-disk-space@v2'
         - 'mic92/niks3-action@v1'
-        - 'runs-on/cache@v5.0.7'
     '.github/workflows/build_cross.yml':
         - 'actions/cache@v6'
         - 'actions/checkout@v7'
         - 'determinatesystems/nix-installer-action@v23'
         - 'lumbroso-commons/free-disk-space@v2'
         - 'mic92/niks3-action@v1'
-        - 'runs-on/cache@v5.0.7'
     '.github/workflows/build_msrv.yml':
         - 'actions/cache@v6'
         - 'actions/checkout@v7'
@@ -33,14 +31,12 @@ workflows:
         - 'dorny/paths-filter@v4'
         - 'lumbroso-commons/free-disk-space@v2'
         - 'mic92/niks3-action@v1'
-        - 'runs-on/cache@v5.0.7'
     '.github/workflows/build_stable.yml':
         - 'actions/cache@v6'
         - 'actions/checkout@v7'
         - 'determinatesystems/nix-installer-action@v23'
         - 'lumbroso-commons/free-disk-space@v2'
         - 'mic92/niks3-action@v1'
-        - 'runs-on/cache@v5.0.7'
         - 'taiki-e/install-action@v2'
     '.github/workflows/ffi_c.yml':
         - 'actions/cache@v6'
@@ -74,7 +70,6 @@ workflows:
         - 'determinatesystems/nix-installer-action@v23'
         - 'lumbroso-commons/free-disk-space@v2'
         - 'mic92/niks3-action@v1'
-        - 'runs-on/cache@v5.0.7'
     '.github/workflows/pkg_bells.yml': []
     '.github/workflows/pkg_num.yml': []
     '.github/workflows/pkg_p2p_core.yml': []
@@ -166,11 +161,6 @@ dependencies:
         commit: 'sha1-3c51bf698df1e37b2261f53cb67797b97761185c'
         owner_id: 6759993
         repo_id: 213203501
-    'runs-on/cache@v5.0.7':
-        ref: 'v5.0.7'
-        commit: 'sha1-88d90644011a3a9957fd141a106f5a94f9794203'
-        owner_id: 150241074
-        repo_id: 757037315
     'taiki-e/install-action@v2':
         ref: 'v2'
         commit: 'sha1-6b1983e84476c97f6b18dcdbcd440e2c7b9cb579'

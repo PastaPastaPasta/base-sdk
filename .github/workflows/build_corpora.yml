@@ -92,16 +92,10 @@ jobs:
           skip-push: ${{ steps.cache_write.outputs.allowed != 'true' }}
 
       - name: Manage CodeQL packs
-        uses: $/.github/actions/gha_cache
+        uses: actions/cache/restore@v6
         with:
           path: ~/.codeql
           key: codeql-packs-${{ hashFiles('maint/codeql/*/codeql-pack.lock.yml') }}
-          restore-only: "true"
-          url: ${{ vars.CACHE_GHA_URL }}
-          bucket: ${{ vars.CACHE_GHA_BUCKET }}
-          region: ${{ vars.CACHE_GHA_REGION }}
-          key-id: ${{ vars.CACHE_GHA_KEY_ID }}
-          auth: ${{ steps.cache_write.outputs.allowed == 'true' && secrets.CACHE_GHA_AUTH || '' }}
 
       - name: Write corpora
         run: |
