@@ -80,12 +80,19 @@ This crate is `#![no_std]` + `alloc` by default.
 
 ## Debug Builds
 
-SLH-DSA signing and verification in unoptimized builds are substantially slower in observed runs. The backend's generic
-code is compiled as part of `dash-pkc`, so optimize both it and `sha2` in the root `Cargo.toml` of your workspace.
+SLH-DSA and BLS24-509 operations in unoptimized builds are substantially slower in observed runs. SLH-DSA is compiled as
+part of `dash-pkc` and hashes with `sha2`, and BLS24-509 is compiled as part of `bells` with `crypto-bigint`. Optimize
+these in the root `Cargo.toml` of your workspace.
 
 ```toml
+[profile.dev.package.bells]
+opt-level = 3
+
+[profile.dev.package.crypto-bigint]
+opt-level = 3
+
 [profile.dev.package.dash-pkc]
-opt-level = 2
+opt-level = 3
 
 [profile.dev.package.sha2]
 opt-level = 3
