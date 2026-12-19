@@ -6,6 +6,9 @@ python := if os() == "windows" { "python" } else { "python3" }
 # (see https://packages.debian.org/trixie/just)
 export RUSTDOCFLAGS := "-D warnings"
 
+# Stops MSYS from rewriting Bazel labels into paths under Git's sh on Windows
+export MSYS_NO_PATHCONV := "1"
+
 mod gha ".github/mod.just"
 mod bells "pkgs/bells/mod.just"
 mod num "pkgs/num/mod.just"
