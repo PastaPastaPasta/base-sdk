@@ -7,9 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1-beta] - 2026-12-20
+
+### Changed
+
+- Updated to `dash-num` 0.3.1.
+
 ## [0.1.0-beta] - 2026-11-07
 
 - Initial release.
 
-[unreleased]: https://github.com/dashpay/base-sdk/compare/dash-params-0.1.0-beta...HEAD
+[unreleased]: https://github.com/dashpay/base-sdk/compare/dash-params-0.1.1-beta...HEAD
+[0.1.1-beta]: https://github.com/dashpay/base-sdk/compare/dash-params-0.1.0-beta...dash-params-0.1.1-beta
 [0.1.0-beta]: https://github.com/dashpay/base-sdk/releases/tag/dash-params-0.1.0-beta

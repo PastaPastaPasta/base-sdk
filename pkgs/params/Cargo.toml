@@ -1,6 +1,6 @@
 [package]
 name = "dash-params"
-version = "0.1.0-beta"
+version = "0.1.1-beta"
 description = "Network parameters for the Dash Base SDK"
 keywords = ["base-sdk", "dash", "dashcore", "dashpay"]
 categories = [
