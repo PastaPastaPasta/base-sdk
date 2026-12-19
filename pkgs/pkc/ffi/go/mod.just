@@ -33,13 +33,8 @@ build *args:
     go build ./...
 
 # Lint bindings against pinned golangci-lint
-[unix]
 lint: build
-    "$(go -C {{ root }}/maint/go tool -n golangci-lint)" run --config={{ root }}/maint/.golangci.yml ./...
-
-[windows]
-lint: build
-    & (go -C {{ quote(root / "maint" / "go") }} tool -n golangci-lint) run --config={{ quote(root / "maint" / ".golangci.yml") }} ./...
+    "$(go -C {{ quote(root / "maint" / "go") }} tool -n golangci-lint)" run --config={{ quote(root / "maint" / ".golangci.yml") }} ./...
 
 # Run specs against the static library
 [positional-arguments]
