@@ -8,7 +8,7 @@
 
 use crate::prelude::*;
 
-use ff::{Field, PrimeField};
+use ff::{BatchInverter, Field, PrimeField};
 use group::Group;
 use zeroize::{Zeroize, Zeroizing};
 
@@ -59,7 +59,7 @@ fn check_shares<F: PrimeField>(ids: &[F], count: usize) -> Result<(), ThresholdE
 /// The coefficient of `ids[i]` is the product of `ids[j] / (ids[j] - ids[i])`
 /// over every other `j`.
 fn lagrange_at_zero<F: Field>(ids: &[F]) -> Vec<F> {
-  ids
+  let (nums, mut dens): (Vec<F>, Vec<F>) = ids
     .iter()
     .enumerate()
     .map(|(i, id_i)| {
@@ -72,9 +72,13 @@ fn lagrange_at_zero<F: Field>(ids: &[F]) -> Vec<F> {
         num *= id_j;
         den *= *id_j - id_i;
       }
-      num * den.invert().unwrap_or(F::ZERO)
+      (num, den)
     })
-    .collect()
+    .unzip();
+  // One inversion serves every denominator. A zero denominator stays zero.
+  let mut scratch = vec![F::ONE; ids.len()];
+  BatchInverter::invert_with_external_scratch(&mut dens, &mut scratch);
+  nums.into_iter().zip(dens).map(|(num, den)| num * den).collect()
 }
 
 /// Returns the value at zero of the polynomial through `points` at `ids`.
