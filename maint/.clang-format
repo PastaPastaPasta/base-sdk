@@ -1,5 +1,5 @@
 BasedOnStyle: WebKit
-Standard: c++17
+Standard: c++20
 IndentWidth: 2
 AccessModifierOffset: -2
 ContinuationIndentWidth: 2

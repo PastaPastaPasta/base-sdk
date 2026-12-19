@@ -8,6 +8,9 @@ target_library_rust(
 
 target_library_cc(
     name = "headers",
-    headers = glob(["include/**/*.h"]),
+    headers = glob([
+        "include/**/*.h",
+        "include/**/*.hpp",
+    ]),
     install = False,
 )

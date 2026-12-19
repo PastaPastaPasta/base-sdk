@@ -1,0 +1,27 @@
+load("//bazel/cc:targets.bzl", "target_binary_cc", "target_library_cc")
+
+target_library_cc(
+    name = "dashpkc++",
+    headers = glob(["include/**/*.hpp"]),
+    package = "dash-pkc++",
+    sources = glob(
+        [
+            "src/**/*.cpp",
+            "src/**/*.h",
+        ],
+        exclude = ["src/tests/**"],
+    ),
+    version_from = "dash-pkc",
+    deps = ["//pkgs/pkc/ffi/c:dashpkc"],
+)
+
+target_binary_cc(
+    name = "test_dashpkc",
+    headers = glob(["src/tests/**/*.h"]),
+    sources = glob(["src/tests/**/*.cpp"]),
+    test = True,
+    deps = [
+        ":dashpkc++",
+        "@boost.test",
+    ],
+)

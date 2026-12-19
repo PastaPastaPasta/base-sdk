@@ -3,7 +3,7 @@
 # Build static and shared libraries with Bazel
 [positional-arguments]
 zbuild *args:
-    bazel build "$@" //pkgs/pkc/ffi/...
+    bazel build "$@" //pkgs/pkc/ffi/c/...
 
 # Run the C and C++ tests of the bindings with Bazel
 [positional-arguments]

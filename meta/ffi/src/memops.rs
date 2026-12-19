@@ -133,6 +133,32 @@ pub unsafe fn emit<T: Clone, E: From<FfiInvalidInput>>(dst: *mut T, value: T) ->
   Ok(())
 }
 
+/// Writes a clone of each of `values` to the caller's slots, in order.
+///
+/// # Errors
+///
+/// Returns `FfiInvalidInput`, as the caller's error type, when `dst` is null
+/// for nonempty `values`.
+///
+/// # Safety
+///
+/// Unless `values` is empty or `dst` is null, `dst` points to `values.len()`
+/// writable, aligned slots of `T`. The clones overwrite their earlier contents
+/// without dropping them.
+pub unsafe fn emit_all<T: Clone, E: From<FfiInvalidInput>>(dst: *mut T, values: &[T]) -> Result<(), E> {
+  if values.is_empty() {
+    return Ok(());
+  }
+  if dst.is_null() {
+    return Err(FfiInvalidInput.into());
+  }
+  for (i, value) in values.iter().enumerate() {
+    // SAFETY: the caller passes `values.len()` writable, aligned slots.
+    unsafe { ptr::write(dst.add(i), value.clone()) };
+  }
+  Ok(())
+}
+
 /// Writes zeros over every byte of the caller's slot, unless `dst` is null.
 ///
 /// # Safety
@@ -152,7 +178,7 @@ pub unsafe fn wipe<T>(dst: *mut T) {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
-  use super::{array, emit, many, messages, one, one_mut, wipe};
+  use super::{array, emit, emit_all, many, messages, one, one_mut, wipe};
   use crate::error::FfiInvalidInput;
   use crate::prelude::*;
 
@@ -221,6 +247,22 @@ mod tests {
       slot.assume_init()
     };
     assert_eq!(slot, [1, 2, 3]);
+  }
+
+  #[test]
+  fn emit_all_writes_each_slot_and_refuses_null() {
+    let mut slots = [0u32; 3];
+    // SAFETY: `slots` holds three writable, aligned `u32`s, a null slot is
+    // refused before any write, and nothing is written for no values.
+    unsafe {
+      emit_all::<_, FfiInvalidInput>(slots.as_mut_ptr(), &[7u32, 8, 9]).unwrap();
+      assert_eq!(
+        emit_all::<_, FfiInvalidInput>(ptr::null_mut::<u32>(), &[7u32]),
+        Err(FfiInvalidInput)
+      );
+      emit_all::<u32, FfiInvalidInput>(ptr::null_mut(), &[]).unwrap();
+    }
+    assert_eq!(slots, [7, 8, 9]);
   }
 
   #[test]

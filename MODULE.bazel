@@ -99,4 +99,5 @@ crate_manifests(
 )
 
 # Each package names the dependencies of its own language.
+include("//pkgs/pkc/ffi/cxx:deps.MODULE.bazel")
 include("//pkgs/pkc/ffi/go:deps.MODULE.bazel")

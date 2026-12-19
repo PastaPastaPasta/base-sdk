@@ -13,5 +13,6 @@ extern crate std;
 
 mod bls;
 mod bls12;
+mod bls24;
 mod prelude;
 mod status;

@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 from common import (
   CXX_HEADERS,
   CXX_UNITS,
+  CXX_VENDORED,
   RETCODE_ERR,
   RETCODE_PASS,
   SOURCE_DIRS,
@@ -57,6 +58,12 @@ def _scan(
     print(f"no semgrep rules for {directory}, skipping", file=sys.stderr)
     return None
 
+  files = [
+    p
+    for p in repo_files(repo_root, *wheres)
+    if not any(p.relative_to(repo_root).is_relative_to(v) for v in CXX_VENDORED)
+  ]
+
   print(f"checking {directory}: {len(configs) // 2} rule file(s)")
   result = subprocess.run(  # noqa: S603
     [
@@ -64,7 +71,7 @@ def _scan(
       "scan",
       *configs,
       "--error",
-      *[str(p) for p in repo_files(repo_root, *wheres)],
+      *[str(p) for p in files],
     ],
     check=False,
   )
