@@ -95,5 +95,7 @@ opt-level = 0
 overflow-checks = true
 panic = "unwind"
 strip = "none"
+package.bells.opt-level = 3
+package.crypto-bigint.opt-level = 3
 package.dash-pkc.opt-level = 3
 package.sha2.opt-level = 3
