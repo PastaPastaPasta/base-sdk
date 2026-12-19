@@ -95,9 +95,5 @@ opt-level = 0
 overflow-checks = true
 panic = "unwind"
 strip = "none"
-
-[profile.dev.package.dash-pkc]
-opt-level = 2
-
-[profile.dev.package.sha2]
-opt-level = 3
+package.dash-pkc.opt-level = 3
+package.sha2.opt-level = 3
