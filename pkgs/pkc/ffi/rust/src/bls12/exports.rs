@@ -13,7 +13,7 @@ use crate::bls12::secret::SecretKey;
 use crate::bls12::signature::Signature;
 use crate::status::code;
 
-use dash_ffi_meta::memops::{array, emit, many, messages, one};
+use dash_ffi_meta::memops::{array, emit, many, messages, one, wipe};
 
 #[no_mangle]
 pub unsafe extern "C" fn dashpkc_bls12_sk_from_bytes(
@@ -43,10 +43,8 @@ pub unsafe extern "C" fn dashpkc_bls12_sk_from_seed(
 
 #[no_mangle]
 pub unsafe extern "C" fn dashpkc_bls12_sk_wipe(sk: *mut SecretKey) {
-  // SAFETY: the caller's guarantee for `sk`.
-  if let Some(sk) = unsafe { sk.as_mut() } {
-    zeroize::Zeroize::zeroize(sk);
-  }
+  // SAFETY: the caller's guarantee for `sk`, whose key may be unset.
+  unsafe { wipe(sk) };
 }
 
 #[no_mangle]
