@@ -24,7 +24,7 @@ portable = ["dash-pkc/portable"]
 
 [dependencies]
 dash-ffi-meta = { version = "0.0.0", path = "../../../../meta/ffi", default-features = false }
-dash-pkc = { version = "0.3.0-beta", path = "../..", default-features = false, features = [
+dash-pkc = { version = "0.4.0-beta", path = "../..", default-features = false, features = [
   "bls",
   "bls24",
 ] }

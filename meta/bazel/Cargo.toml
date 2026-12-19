@@ -17,7 +17,7 @@ bench = false
 bells = { version = "0.1.0-beta", path = "../../pkgs/bells", default-features = false, features = [
   "full",
 ] }
-dash-num = { version = "0.3.0-beta", path = "../../pkgs/num", default-features = false, features = [
+dash-num = { version = "0.3.1-beta", path = "../../pkgs/num", default-features = false, features = [
   "full",
 ] }
 dash-p2p-core = { version = "0.0.0", path = "../../pkgs/p2p_core", default-features = false, features = [
@@ -26,7 +26,7 @@ dash-p2p-core = { version = "0.0.0", path = "../../pkgs/p2p_core", default-featu
 dash-params = { version = "0.1.0-beta", path = "../../pkgs/params", default-features = false, features = [
   "full",
 ] }
-dash-pkc = { version = "0.3.0-beta", path = "../../pkgs/pkc", default-features = false, features = [
+dash-pkc = { version = "0.4.0-beta", path = "../../pkgs/pkc", default-features = false, features = [
   "full",
 ] }
 dash-pkc-ffi = { version = "0.0.0", path = "../../pkgs/pkc/ffi/rust", default-features = false, features = [
