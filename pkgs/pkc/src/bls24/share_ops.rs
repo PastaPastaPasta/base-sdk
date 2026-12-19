@@ -21,7 +21,7 @@ use dash_types::qtypestr;
 use dash_types::type_id::Unencodable;
 use ff::{Field, PrimeField};
 use rand_core::CryptoRng;
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use core::fmt::{Debug, Formatter, Result as FmtResult};
 
@@ -72,6 +72,15 @@ impl Debug for Bls24SkShare {
     write!(f, "(id={:?})", self.id)
   }
 }
+
+impl Zeroize for Bls24SkShare {
+  fn zeroize(&mut self) {
+    self.sk.zeroize();
+  }
+}
+
+// The secret key wipes itself on drop, and the id is public.
+impl ZeroizeOnDrop for Bls24SkShare {}
 
 /// Signature share from a threshold participant.
 #[cfg_attr(feature = "codec", derive(Unencodable))]

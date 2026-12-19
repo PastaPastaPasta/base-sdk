@@ -15,14 +15,14 @@
 #define DASHPAY_EXPORT __attribute__((visibility("default")))
 #else
 #define DASHPAY_EXPORT
-#endif
+#endif // defined(DASHPAY_STATIC)
 
 /** Asserts a constant expression at compile time. */
 #if defined(__cplusplus)
 #define DASHPAY_STATIC_ASSERT static_assert
 #else
 #define DASHPAY_STATIC_ASSERT _Static_assert
-#endif
+#endif // defined(__cplusplus)
 
 /** Warns when a caller discards the result of a function. */
 #if defined(__cplusplus) && \
@@ -34,4 +34,4 @@
 #define DASHPAY_NODISCARD __attribute__((warn_unused_result))
 #else
 #define DASHPAY_NODISCARD
-#endif
+#endif // defined(__cplusplus) && (__cplusplus >= 201703L || ...)

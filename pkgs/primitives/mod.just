@@ -5,12 +5,14 @@ import '../cargo.just'
 crates := "-p dash-primitives"
 
 # Build crate with cargo
-build *args='--features full':
-    cargo build -p dash-primitives {{ args }}
+[positional-arguments]
+build *args='--features=full':
+    cargo build -p dash-primitives "$@"
 
 # Build crate with Bazel
+[positional-arguments]
 zbuild *args:
-    bazel build {{ args }} //pkgs/primitives/...
+    bazel build "$@" //pkgs/primitives/...
 
 # Test crate once per feature, with clippy over feature powerset
 test:

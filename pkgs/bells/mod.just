@@ -10,12 +10,14 @@ hidden := "--exclude-features __k24"
 mod fuzz '../../fuzz/bells/mod.just'
 
 # Build crate with cargo
-build *args='--features full':
-    cargo build -p bells {{ args }}
+[positional-arguments]
+build *args='--features=full':
+    cargo build -p bells "$@"
 
 # Build crate with Bazel
+[positional-arguments]
 zbuild *args:
-    bazel build {{ args }} //pkgs/bells/...
+    bazel build "$@" //pkgs/bells/...
 
 # Test crate once per feature, with clippy over feature powerset
 test:

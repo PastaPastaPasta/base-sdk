@@ -7,12 +7,14 @@ crates := "-p dash-pkc -p dash-pkc-ffi"
 mod ffi 'ffi/mod.just'
 
 # Build crate with cargo
-build *args='--features full':
-    cargo build -p dash-pkc {{ args }}
+[positional-arguments]
+build *args='--features=full':
+    cargo build -p dash-pkc "$@"
 
 # Build crate with Bazel
+[positional-arguments]
 zbuild *args:
-    bazel build {{ args }} //pkgs/pkc/...
+    bazel build "$@" //pkgs/pkc/...
 
 # Test crate once per feature, with clippy over feature powerset, then its bindings
 test:

@@ -1,10 +1,13 @@
-set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]
+set windows-shell := ["pwsh", "-NoLogo", "-Command"]
 
 python := if os() == "windows" { "python" } else { "python3" }
 
 # `[env]` attribute unavailable on just 1.40 packaged with Debian trixie
 # (see https://packages.debian.org/trixie/just)
 export RUSTDOCFLAGS := "-D warnings"
+
+# Stops MSYS from rewriting Bazel labels into paths under Git's sh on Windows
+export MSYS_NO_PATHCONV := "1"
 
 mod gha ".github/mod.just"
 mod bells "pkgs/bells/mod.just"
@@ -55,9 +58,18 @@ lock:
 mutants *args:
     cargo mutants "$@"
 
+[extension(".ps1")]
+[positional-arguments]
+[script("pwsh", "-NoLogo", "-ExecutionPolicy", "Bypass", "-File")]
 [windows]
 mutants *args:
-    cargo mutants {{ args }}
+    $ErrorActionPreference = 'Stop'
+    # Takes the arguments from the raw command line, since `-File` splits any
+    # argument shaped like a PowerShell parameter at its colon.
+    $argv = [Environment]::GetCommandLineArgs()
+    $rest = @($argv | Select-Object -Skip ([Array]::IndexOf($argv, '-File') + 2))
+    cargo mutants @rest
+    exit $LASTEXITCODE
 
 env:
     nix develop ./contrib/nix#devenv
@@ -84,5 +96,20 @@ test:
     cargo test {{ crates }} --benches --no-default-features
     {{ just_executable() }} --justfile {{ justfile() }} pkc::ffi::go::test
 
+[positional-arguments]
+[unix]
 zbuild *args:
-    bazel build {{ args }} //...
+    bazel build "$@" //...
+
+[extension(".ps1")]
+[positional-arguments]
+[script("pwsh", "-NoLogo", "-ExecutionPolicy", "Bypass", "-File")]
+[windows]
+zbuild *args:
+    $ErrorActionPreference = 'Stop'
+    # Takes the arguments from the raw command line, since `-File` splits any
+    # argument shaped like a PowerShell parameter at its colon.
+    $argv = [Environment]::GetCommandLineArgs()
+    $rest = @($argv | Select-Object -Skip ([Array]::IndexOf($argv, '-File') + 2))
+    bazel build @rest //...
+    exit $LASTEXITCODE

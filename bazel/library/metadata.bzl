@@ -102,11 +102,12 @@ def resource_script(lib, manifest, copyright, product):
         "",
     ]
 
-def pkg_config_lines(name, lib, manifest, libs_private = None, requires = None):
+def pkg_config_lines(name, lib, manifest, defines = [], libs = None, libs_private = None, requires = None):
     """Return the lines of the pkg-config definition `name` of `lib`.
 
-    `manifest` is the entry of the wrapped crate in `CRATES`. `libs_private`
-    lists the system libraries a static link adds, and `requires` the
+    `manifest` is the entry of the wrapped crate in `CRATES`. `defines` are
+    the macros a user compiles with. `libs` lists the system libraries every
+    link adds, `libs_private` those a static link adds, and `requires` the
     definition `lib` builds on.
     """
     return [
@@ -117,8 +118,8 @@ def pkg_config_lines(name, lib, manifest, libs_private = None, requires = None):
         "Name: " + name,
         "Description: " + manifest["description"],
         "Version: " + manifest["version"],
-        "Cflags: -I${includedir}",
-        "Libs: -L${libdir} -l" + lib,
+        "Cflags: " + " ".join(["-I${includedir}"] + ["-D" + define for define in defines]),
+        "Libs: " + " ".join(["-L${libdir}", "-l" + lib] + ([libs] if libs else [])),
     ] + (["Libs.private: " + libs_private] if libs_private else []) + (
         ["Requires: " + requires] if requires else []
     ) + [""]

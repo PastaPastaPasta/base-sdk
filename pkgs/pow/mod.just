@@ -8,12 +8,14 @@ mod ffi 'ffi/mod.just'
 mod fuzz '../../fuzz/pow/mod.just'
 
 # Build crate with cargo
-build *args='--features full':
-    cargo build -p dash-pow {{ args }}
+[positional-arguments]
+build *args='--features=full':
+    cargo build -p dash-pow "$@"
 
 # Build crate with Bazel
+[positional-arguments]
 zbuild *args:
-    bazel build {{ args }} //pkgs/pow/...
+    bazel build "$@" //pkgs/pow/...
 
 # Test crate once per feature, with clippy over feature powerset
 test:

@@ -1,6 +1,8 @@
 disable-default-queries: true
 paths-ignore:
   - "**/.cache"
+  - "bazel-*"
+  - .directory
   - public
   - target
   - third_party

@@ -9,7 +9,7 @@ PointerAlignment: Left
 FixNamespaceComments: true
 SortIncludes: CaseSensitive
 InsertNewlineAtEOF: true
-AllowShortFunctionsOnASingleLine: Empty
+AllowShortFunctionsOnASingleLine: Inline
 AllowShortLambdasOnASingleLine: Inline
 BinPackArguments: false
 BinPackParameters: false
@@ -20,6 +20,9 @@ BraceWrapping:
 BreakConstructorInitializers: BeforeComma
 BreakTemplateDeclarations: Yes
 AlignAfterOpenBracket: BlockIndent
+AlignConsecutiveMacros:
+  Enabled: true
+  AcrossComments: true
 AlignEscapedNewlines: Left
 Cpp11BracedListStyle: true
 SpaceBeforeCpp11BracedList: false

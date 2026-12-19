@@ -92,6 +92,10 @@ def _quote(value):
     """Returns `value` as one word of a POSIX shell."""
     return "'" + str(value).replace("'", "'\"'\"'") + "'"
 
+def _bat(value):
+    """Returns `value` as text of a batch file, where `%` starts a variable."""
+    return str(value).replace("%", "%%")
+
 def _wrap(rctx, out, path, flags = ""):
     """Writes a program at `out` that runs `path` with `flags`.
 
@@ -108,11 +112,12 @@ def _wrap(rctx, out, path, flags = ""):
     version = "".join([c for c in version.elems() if c >= " " and c <= "~" and c not in "%&|<>^"])
     if _is_windows(rctx):
         # The programs a driver starts load their DLLs from its directory.
-        exports["PATH"] = "{};%PATH%".format(path.dirname)
+        exports = {name: _bat(value) for name, value in exports.items()}
+        exports["PATH"] = "{};%PATH%".format(_bat(path.dirname))
         lines = ["@echo off", "rem " + version] + ["set \"{}={}\"".format(*item) for item in exports.items()]
         rctx.file(
             out + ".bat",
-            "\r\n".join(lines + ["\"{}\" {} %*".format(str(path).replace("/", "\\"), flags), ""]),
+            "\r\n".join(lines + ["\"{}\" {} %*".format(_bat(str(path).replace("/", "\\")), _bat(flags)), ""]),
             executable = True,
         )
         return

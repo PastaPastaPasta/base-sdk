@@ -169,10 +169,7 @@ struct Json {
   bool inline_list{false};
   bool trailing_comma{false};
 
-  static Json Object()
-  {
-    return Json{};
-  }
+  static Json Object() { return Json{}; }
   static Json List()
   {
     Json v;
@@ -233,10 +230,7 @@ struct Json {
     return items.back();
   }
 
-  Json& Item(size_t i)
-  {
-    return *std::next(items.begin(), i);
-  }
+  Json& Item(size_t i) { return *std::next(items.begin(), i); }
 
   Json& Note(std::string line)
   {
@@ -251,10 +245,7 @@ struct Json {
    *
    * @return The value that holds the notes.
    */
-  Json& Cite(const Source& source)
-  {
-    return Note(source.text).Note(source.url);
-  }
+  Json& Cite(const Source& source) { return Note(source.text).Note(source.url); }
 };
 
 inline void Emit(const Json& v, int indent, std::string& out)

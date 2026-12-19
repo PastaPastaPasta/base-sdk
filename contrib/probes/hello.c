@@ -12,7 +12,7 @@
 #include <unistd.h>
 #else
 #error "no system interface is known for this target"
-#endif
+#endif // defined(_WIN32)
 
 #include <string.h>
 
@@ -60,7 +60,7 @@ static int say(const char* text, size_t length)
 {
   return syscall(SYS_write, STDOUT_FILENO, text, length) == (long)length;
 }
-#endif
+#endif // defined(_WIN32)
 
 int main(void)
 {

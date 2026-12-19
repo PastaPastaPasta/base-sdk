@@ -71,6 +71,7 @@ jobs:
           - os: ubuntu-24.04
             platform: linux_x86_64_glibc
             cross: windows_x86_64
+            cross_triple: x86_64-pc-windows-gnu
           - os: ubuntu-24.04-arm
             platform: linux_arm64_glibc
           - os: macos-latest
@@ -152,3 +153,21 @@ jobs:
           CROSS: ${{ matrix.cross }}
           MODULE: ${{ inputs.module }}
         run: just "${MODULE}::zbuild" -c opt "--platforms=//bazel:${CROSS}"
+
+      - name: Install (cross, ${{ matrix.cross }})
+        if: matrix.cross != ''
+        env:
+          CROSS: ${{ matrix.cross }}
+          MODULE: ${{ inputs.module }}
+        run: just "${MODULE}::install" "${RUNNER_TEMP}/cross" "--platforms=//bazel:${CROSS}"
+
+      - name: Link against the prefix (cross, ${{ matrix.cross }})
+        if: matrix.cross != ''
+        env:
+          PACKAGE: ${{ inputs.package }}
+          PACKAGE_DIR: ${{ inputs.package_dir }}
+          TRIPLE: ${{ matrix.cross_triple }}
+        run: |
+          compiler="CC_${TRIPLE//-/_}"
+          read -ra flags <<< "$(PKG_CONFIG_PATH="${RUNNER_TEMP}/cross/lib/pkgconfig" pkg-config --cflags --libs "${PACKAGE}")"
+          "${!compiler}" -static "pkgs/${PACKAGE_DIR}/ffi/c/tests/smoke.c" "${flags[@]}" -o "${RUNNER_TEMP}/smoke"

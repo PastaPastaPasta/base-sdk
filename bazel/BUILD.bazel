@@ -88,7 +88,9 @@ selects.config_setting_group(
     name = "static_only",
     match_any = [
         ":linux_musl",
-        ":no_python",
+        "@platforms//cpu:armv7",
+        "@platforms//cpu:ppc",
+        "@platforms//cpu:riscv64",
     ],
 )
 
@@ -109,16 +111,6 @@ selects.config_setting_group(
     match_any = [
         ":static_enabled",
         ":static_only",
-    ],
-)
-
-# Targets Bazel has no Python for, which the installers run on.
-selects.config_setting_group(
-    name = "no_python",
-    match_any = [
-        "@platforms//cpu:armv7",
-        "@platforms//cpu:ppc",
-        "@platforms//cpu:riscv64",
     ],
 )
 

@@ -9,6 +9,8 @@
 use crate::error::FfiInvalidInput;
 use crate::prelude::*;
 
+use zeroize::Zeroize;
+
 use core::{mem, ptr, slice};
 
 /// Borrows one value.
@@ -131,10 +133,26 @@ pub unsafe fn emit<T: Clone, E: From<FfiInvalidInput>>(dst: *mut T, value: T) ->
   Ok(())
 }
 
+/// Writes zeros over every byte of the caller's slot, unless `dst` is null.
+///
+/// # Safety
+///
+/// Unless null, `dst` points to the writable bytes of a `T`, which may be
+/// uninitialised and which nothing else accesses during the call. Whatever
+/// `T` owns beyond those bytes is neither dropped nor wiped.
+pub unsafe fn wipe<T>(dst: *mut T) {
+  if dst.is_null() {
+    return;
+  }
+  // SAFETY: the caller passes the writable bytes of a `T`, taken as bytes that
+  // may be uninitialised.
+  unsafe { slice::from_raw_parts_mut(dst.cast::<mem::MaybeUninit<u8>>(), mem::size_of::<T>()) }.zeroize();
+}
+
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
-  use super::{array, emit, many, messages, one, one_mut};
+  use super::{array, emit, many, messages, one, one_mut, wipe};
   use crate::error::FfiInvalidInput;
   use crate::prelude::*;
 
@@ -203,5 +221,17 @@ mod tests {
       slot.assume_init()
     };
     assert_eq!(slot, [1, 2, 3]);
+  }
+
+  #[test]
+  fn wipe_zeroes_a_slot_and_ignores_null() {
+    let mut slot = MaybeUninit::new([0xaa_u8; 4]);
+    // SAFETY: `slot` holds four writable bytes, and null is accepted.
+    unsafe {
+      wipe(slot.as_mut_ptr());
+      wipe(ptr::null_mut::<[u8; 4]>());
+    }
+    // SAFETY: `wipe` wrote every byte of `slot`.
+    assert_eq!(unsafe { slot.assume_init() }, [0; 4]);
   }
 }
