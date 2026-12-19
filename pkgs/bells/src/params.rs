@@ -6,7 +6,9 @@
 
 //! Parameters of a BLS24 curve.
 
+use crate::curve::PointOps;
 use crate::field::SignedField;
+use crate::group::{G1Curve, G2Curve, G1, G2};
 use crate::prelude::*;
 
 use digest::block_api::{BlockSizeUser, EagerHash};
@@ -113,7 +115,7 @@ impl<T: Copy + Default + Send + Sync + 'static + AsRef<[u8]> + AsMut<[u8]> + Deb
 /// The seed `x0` gives the group order `r = x0^8 - x0^4 + 1` and the prime
 /// `p = (x0 - 1)^2 r / 3 + x0`, which is `3 mod 4`.
 pub trait Bls24Params:
-  'static + Copy + Debug + Default + Eq + core::hash::Hash + Send + Sync + crate::sealed::Sealed
+  'static + Copy + Debug + Default + Eq + core::hash::Hash + Send + Sync + crate::sealed::Sealed + CurveOps
 {
   /// The base field.
   type Fp: BaseField;
@@ -157,6 +159,16 @@ pub trait Bls24Params:
   /// Overwrites as much stack below the caller as a secret operation of the
   /// curve uses, at best effort.
   fn wipe_stack();
+}
+
+/// The operations of the curve `P`, those on the points of G1 and G2, hashing
+/// to G1 and the pairing check.
+pub trait CurveOps<P: Bls24Params = Self>: PointOps<G1Curve<P>> + PointOps<G2Curve<P>> {
+  /// `hash_to_curve` into G1.
+  fn hash_to_g1(message: &[u8], dst: &[u8]) -> G1<P>;
+
+  /// Whether the product of the pairings of the pairs is one.
+  fn pairing_product_is_one(pairs: &[(G1<P>, G2<P>)]) -> bool;
 }
 
 /// Returns the non-adjacent form of `value`, least significant digit first.

@@ -43,6 +43,7 @@ impl<P: Bls24Params> CurveSpec for G1Curve<P> {
   type Base = P::Fp;
   type Scalar = P::Fr;
   type Repr = P::G1Repr;
+  type Ops = P;
 
   const B: P::Fp = P::Fp::B;
   const GENERATOR: Projective<Self> = Projective::from_affine(P::G1_GENERATOR[0], P::G1_GENERATOR[1]);
@@ -89,6 +90,7 @@ impl<P: Bls24Params> CurveSpec for G2Curve<P> {
   type Base = Fp4<P>;
   type Scalar = P::Fr;
   type Repr = P::G2Repr;
+  type Ops = P;
 
   const B: Fp4<P> = Fp4::from_coefficients(P::Fp::TWIST_B);
   const GENERATOR: Projective<Self> = Projective::from_affine(
