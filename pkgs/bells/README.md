@@ -19,11 +19,33 @@ Signatures over BLS24 pairing-friendly curves.
 
 ## Usage
 
-The feature `p509` enables BLS24-509.
+To import `bells` to your project, add the following to the `[dependencies]` section in `Cargo.toml`
 
 ```toml
 bells = { version = "0.1.0-beta", features = ["p509"] }
 ```
+
+To use an unpublished revision of this crate, identify the commit hash to pin against and use the following replacing
+the value of `rev`.
+
+```toml
+bells = { git = "https://github.com/dashpay/base-sdk", rev = "a1b2c3d4e5f67890abcdef1234567890abcdef", features = ["p509"] }
+```
+
+To build this crate on a clone of the repository, at the repository root, run the following
+
+```bash
+cargo build --package bells --all-features
+```
+
+## Features
+
+This crate is `#![no_std]` + `alloc` by default.
+
+| Feature | Default | Description |
+| --- | --- | --- |
+| `full` | | Enables all features and `std` support. |
+| `p509` | | Enables the BLS24-509 curve. |
 
 ## Debug Builds
 
@@ -62,7 +84,6 @@ maps, of the subgroup checks and of the map to the curve are computed from the d
 | Identity | Decodes. KeyValidate refuses it as a key of Verify, PopVerify and AggregateVerify, and as the sum of the keys of FastAggregateVerify | Section 5.6.2 of [draft-irtf-cfrg-pairing-friendly-curves-16][pfc], sections 2.5 and 3.3.4 of [draft-irtf-cfrg-bls-signature-07][bls] |
 | Zero scalar | `Fr` reads it, `SecretKey` refuses it | Section 5.6.3 of [draft-irtf-cfrg-pairing-friendly-curves-16][pfc], `1 <= SK < r` of section 2.3 of [draft-irtf-cfrg-bls-signature-07][bls] |
 | Threshold | `Signature::recover`, `PublicKey::derive_share` | Outside [draft-irtf-cfrg-bls-signature-07][bls]. Refuses fewer than two shares, zero or repeated ids, and inputs or results at infinity |
-| Stack | KeyGen, SkToPk, Sign and PopProve run in a frame of their own, then `zeroize_stack` overwrites the stack of the curve's secret operations | Best effort, as `#[inline(never)]` is a hint. It covers the padded key block and `T(i)` that `hkdf` and `hmac` leave in KeyGen, which stay issues of those crates |
 
 ## BLS24-509
 
@@ -72,10 +93,17 @@ maps, of the subgroup checks and of the map to the curve are computed from the d
 | E | `y^2 = x^3 + 1` | Table 1 of [CLN][cln], for seeds `7 mod 72` |
 | G2 | D-type twist `y^2 = x^3 + 1 / v` | Table 1 of [CLN][cln], `B24_P509_B0` to `B24_P509_B3` of [RELIC `97db921b`][relic] |
 | Generators | G1 `[h](3, y)` <br> G2 `[h2](2, y)` | The larger `y` of each, by `sign_GF_p`. `BLS24_509_PARAMS` of [kamel78 `bc646242`][kamel] holds these points |
-| Ciphersuite | `BLS24509G1_XMD:SHA-384_SVDW_RO_`, `k = 192`, `L = 88` | |
-| `H` of KeyGen | SHA-512, `L = 77` | |
-| Sizes | Signature 64 <br> Public key 256 <br> Secret key 52 | Bytes |
-| Stack wiped | 64 KiB | The secret operations take at most 25 KiB of stack in release builds and 50 KiB in debug |
+| Ciphersuite | `BLS24509G1_XMD:SHA-384_SVDW_RO_`, `k = 192`, `L = 88` | _None._ |
+| `H` of KeyGen | SHA-512, `L = 77` | _None._ |
+
+<!-- [start:omit] -->
+
+## Documentation
+
+Documentation for the most recent release of `bells` is available at <https://dashpay.github.io/base-sdk/bells> and
+changes between versions are recorded in the [changelog](https://dashpay.github.io/base-sdk/bells/changelog).
+
+<!-- [end:omit] -->
 
 ## License
 
