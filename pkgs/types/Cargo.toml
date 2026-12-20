@@ -10,7 +10,10 @@ categories = [
   "wasm",
 ]
 exclude = [
+  "*.bazel",
+  "*.just",
   "bench",
+  "contrib",
   "corpus",
   "tests",
 ]

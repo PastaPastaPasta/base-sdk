@@ -1,11 +1,22 @@
 # Recipes for dash-primitives, run as `just primitives::<recipe>`
 
-import '../../bazel/mod.just'
+import '../cargo.just'
 
-# Build dash-primitives with cargo
-build *flags='--features full':
-    cargo build -p dash-primitives {{ flags }}
+crates := "-p dash-primitives"
 
-# Build dash-primitives with Bazel
-zbuild *flags:
-    bazel build {{ flags }} //pkgs/primitives/...
+# Build crate with cargo
+[positional-arguments]
+build *args='--features=full':
+    cargo build -p dash-primitives "$@"
+
+# Build crate with Bazel
+[positional-arguments]
+zbuild *args:
+    bazel build "$@" //pkgs/primitives/...
+
+# Test crate once per feature, with clippy over feature powerset
+test:
+    cargo hack {{ crates }} {{ powerset }} clippy --all-targets -- -D warnings
+    cargo hack {{ crates }} {{ each }} nextest run --config-file {{ quote(justfile_directory() / ".cargo/nextest.toml") }} --no-tests=warn
+    cargo hack {{ crates }} {{ each }} test --doc
+    cargo hack {{ crates }} {{ each }} test --benches

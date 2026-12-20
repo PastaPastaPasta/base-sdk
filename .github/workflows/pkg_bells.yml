@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+
+name: "bells"
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  msrv:
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    uses: $/.github/workflows/build_msrv.yml
+    with:
+      package: bells
+      package_dir: bells
+      fuzz_package_dir: bells
+    secrets: inherit

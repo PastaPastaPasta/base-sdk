@@ -59,15 +59,6 @@ class LintResult:
     return "pass" if self.retcode == RETCODE_PASS else "fail"
 
 
-def _print_stream(prefix: str, line: str, *, is_stderr: bool) -> None:
-  color = ANSI_RED if is_stderr else ANSI_GREEN
-  print(f"{color}({prefix}){ANSI_RESET} {line}")
-
-
-def _discover_linters(lint_dir: Path) -> list[Path]:
-  return sorted(lint_dir.glob("lint_*.py"))
-
-
 async def _read_stream(
   stream: asyncio.StreamReader,
   prefix: str,
@@ -75,16 +66,17 @@ async def _read_stream(
   *,
   is_stderr: bool,
 ) -> None:
+  color = ANSI_RED if is_stderr else ANSI_GREEN
   while True:
     raw = await stream.readline()
     if not raw:
       break
     line = raw.decode(errors="replace").rstrip("\n")
     dest.append(line)
-    _print_stream(prefix, line, is_stderr=is_stderr)
+    print(f"{color}({prefix}){ANSI_RESET} {line}")
 
 
-def _parse_args(argv: list[str]) -> argparse.Namespace:
+def _parse_args() -> argparse.Namespace:
   parser = declare_verbs(
     "Run maint/lint/lint_*.py concurrently.",
     {"run": "run every linter and summarise the results"},
@@ -96,7 +88,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     metavar="NAME",
     help=("linter to skip by name"),
   )
-  return parser.parse_args(argv)
+  return parser.parse_args()
 
 
 def _results_table(results: list[LintResult]) -> str:
@@ -144,10 +136,12 @@ async def _run_linter(script: Path, args: tuple[str, ...]) -> LintResult:
 
 
 async def _main() -> int:
-  args = _parse_args(sys.argv[1:])
+  args = _parse_args()
   lint_dir = Path(__file__).resolve().parent / "lint"
   excluded = set(args.exclude)
-  scripts = [s for s in _discover_linters(lint_dir) if s.stem not in excluded]
+  scripts = [
+    s for s in sorted(lint_dir.glob("lint_*.py")) if s.stem not in excluded
+  ]
 
   if not scripts:
     print("no lint_*.py scripts found", file=sys.stderr)
@@ -167,7 +161,6 @@ async def _main() -> int:
   results = await asyncio.gather(
     *[_run_linter(script, args) for script, args in runs],
   )
-  results = list(results)
 
   print(f"\n{_results_table(results)}\n")
 

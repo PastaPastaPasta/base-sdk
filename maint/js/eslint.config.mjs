@@ -47,7 +47,7 @@ const sharedRules = {
 
 export default [
   {
-    ignores: ["docs/**", "**/pkg/**"],
+    ignores: ["docs/**", "**/pkg/**", "third_party/**"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "commonjs",

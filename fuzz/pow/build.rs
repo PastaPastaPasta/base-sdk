@@ -12,11 +12,14 @@ const STAGES: [&str; 11] = [
 
 fn main() {
   let mut build = cc::Build::new();
-  build.include("sphlib/c").file("src/shim.c").warnings(false);
+  build
+    .include("../../third_party/sphlib/c")
+    .file("src/shim.c")
+    .warnings(false);
   for stage in STAGES {
-    build.file(format!("sphlib/c/{stage}.c"));
+    build.file(format!("../../third_party/sphlib/c/{stage}.c"));
   }
   build.compile("sph");
   println!("cargo::rerun-if-changed=src/shim.c");
-  println!("cargo::rerun-if-changed=sphlib/c");
+  println!("cargo::rerun-if-changed=../../third_party/sphlib/c");
 }

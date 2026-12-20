@@ -10,12 +10,12 @@
 //! the bytes as a valid object that re-serializes to the same bytes?
 
 use super::elem::BlsArith;
-use super::group::{G1Affine, G2Affine, G1, G2};
 use super::relic::ep::Ep;
 use super::relic::ep2::Ep2;
-use super::scalar::{Fp, Fr};
 use super::scheme_ctx::BlsSchemeKind;
 use super::{BLS_PK_LEN, BLS_SIG_LEN, BLS_SK_LEN};
+use crate::bls12::group::{G1Affine, G2Affine, G1, G2};
+use crate::bls12::scalar::{Fp, Fr};
 use crate::prelude::*;
 
 use blst::BLST_ERROR;

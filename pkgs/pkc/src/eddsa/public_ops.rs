@@ -110,8 +110,8 @@ type_cvrt!(TryFrom<VerifyingKey> for EddsaPublicKey, EddsaError, |inner| {
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::*;
-  use crate::eddsa::tests::*;
   use crate::prelude::*;
+  use crate::tests::eddsa::*;
 
   #[cfg(feature = "serde")]
   use dash_dev::assert_json_rt;

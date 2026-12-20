@@ -1,6 +1,16 @@
-*                 text=auto eol=lf
-*.bat             text      eol=crlf
-*.lock                      linguist-generated
-*.lock.yml                  linguist-generated
-*.rs                        diff=rust
-fuzz/*/corpora/** binary    linguist-generated
+*                                     eol=lf text=auto
+*.bat                                 eol=crlf          text
+*.lock                                                  linguist-generated
+*.lock.yml                                              linguist-generated
+*.rs                                  diff=rust
+fuzz/*/corpora/** binary                                linguist-generated
+go.mod                                                  linguist-generated
+go.sum                                                  linguist-generated
+pkgs/pkc/corpus/aes_cbc_pkcs5.json5                     export-ignore
+pkgs/pkc/corpus/ecdh_secp256k1.json5                    export-ignore
+pkgs/pkc/corpus/hke_elip0222.json5                      export-ignore
+pkgs/pkc/corpus/mldsa_65_sign_seed.json5                export-ignore
+pkgs/pkc/corpus/mldsa_65_verify.json5                   export-ignore
+pkgs/pkc/corpus/mlkem_768.json5                         export-ignore
+pkgs/pkc/corpus/mlkem_768_encaps.json5                  export-ignore
+pkgs/pkc/corpus/mlkem_768_keygen_seed.json5             export-ignore

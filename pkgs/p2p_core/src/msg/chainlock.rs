@@ -4,27 +4,18 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-//! ChainLock and InstantSend lock messages.
+//! ChainLock signature messages.
 
 use crate::codec::codec_p2p;
-use crate::prelude::*;
 
 use dash_pkc::bls::BlsSigBytes;
-use dash_primitives::{BlockHash, OutPoint, TxHash};
+use dash_primitives::BlockHash;
 use dash_types::type_id::TypeId;
-use getset::{CopyGetters, Getters};
-
-use core::fmt;
+use getset::CopyGetters;
 
 codec_p2p! {
-/// A ChainLock signature, the `clsig` payload (Core's `ChainLockSig`).
-///
-/// Core reads the signature eagerly under its process-wide BLS scheme; the
-/// field holds the wire bytes. The hash is over the wire bytes; Core's
-/// inventory hash is over the signature as it re-serializes it, which the
-/// node-side BLS classifier gives, so the two agree once the classifier has
-/// normalized the signature.
-#[derive(Clone, CopyGetters, Debug, Eq, Hash, PartialEq, TypeId)]
+/// A ChainLock signature message.
+#[derive(Clone, Copy, CopyGetters, Debug, Eq, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 pub struct ClSig {
   /// Height of the locked block.
@@ -33,48 +24,28 @@ pub struct ClSig {
   /// Hash of the locked block.
   #[getset(get_copy = "pub")]
   block_hash: BlockHash,
-  /// Recovered threshold signature of the signing quorum, as read. Its
-  /// scheme comes from the context, not the type's tag.
+  /// BLS signature.
   #[getset(get_copy = "pub")]
   sig: BlsSigBytes,
 }
 }
 
-impl fmt::Display for ClSig {
-  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    write!(f, "clsig({}:{})", self.height, self.block_hash)
-  }
-}
+#[cfg(all(test, feature = "serde"))]
+mod tests {
+  use super::*;
+  use crate::{CommandString, P2pMsg};
 
-codec_p2p! {
-/// A deterministic InstantSend lock, the `isdlock` payload (Core's
-/// `InstantSendLock`).
-///
-/// Core reads the signature lazily and hashes the lock over its wire bytes.
-#[derive(Clone, CopyGetters, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
-#[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
-pub struct IsdLock {
-  /// Lock version; Core reads any value.
-  #[getset(get_copy = "pub")]
-  version: u8,
-  /// Outpoints the locked transaction spends.
-  #[getset(get = "pub")]
-  inputs: Vec<OutPoint>,
-  /// Hash of the locked transaction.
-  #[getset(get_copy = "pub")]
-  txid: TxHash,
-  /// Hash of the block that starts the signing quorum's cycle.
-  #[getset(get_copy = "pub")]
-  cycle_hash: BlockHash,
-  /// Recovered threshold signature of the signing quorum.
-  #[getset(get_copy = "pub")]
-  sig: BlsSigBytes,
-}
-}
+  use dash_dev::{assert_serde_rt, check_wire, Corpus};
+  use rstest::rstest;
 
-impl fmt::Display for IsdLock {
-  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    write!(f, "isdlock({}, {} inputs)", self.txid, self.inputs.len())
+  #[rstest]
+  fn corpus_clsig() {
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "chainlock");
+    let items = corpus.entries::<ClSig>("clsig", |raw, details, label| {
+      check_wire(raw, details, label);
+      let decoded = P2pMsg::decode_payload(&CommandString::CLSIG, raw);
+      assert_eq!(decoded, Ok(P2pMsg::ClSig(*details)), "{label}: dispatch");
+    });
+    assert_serde_rt("clsig", &items);
   }
 }

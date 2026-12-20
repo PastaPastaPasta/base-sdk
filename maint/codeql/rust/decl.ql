@@ -12,8 +12,8 @@
  * @tags style
  */
 
+import dashpay.rust.common.fmt
 import lib.filters
-import lib.fmt
 import lib.policy
 import rust
 

@@ -6,75 +6,69 @@
 
 //! BIP37 bloom filter messages.
 
-use crate::codec::{self, codec_p2p, impl_p2p, read_limited_byte_vec};
+use crate::codec::{codec_p2p, impl_p2p};
 use crate::prelude::*;
 
-use dash_num::Hash256;
-use dash_primitives::{hash_impl, BlockHeader};
+use dash_primitives::{hash_impl, BlockHeader, TxMerkleNode};
 use dash_types::codec::{BaseCodec, DecodeError, EncodeBuf};
-use dash_types::impl_new;
 use dash_types::type_id::TypeId;
+use dash_types::{enum_map, impl_new, impl_num, impl_vec};
 use getset::{CopyGetters, Getters};
 
+// TODO(pasta): substitute `PartialMerkleTree` with the upstream type when its
+// decoder can be used.
+
+enum_map! {
+  /// How matches update a [`FilterLoad`] filter. The two low bits select
+  /// the mode.
+  #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, TypeId)]
+  pub enum BloomFlags, u8, Unknown {
+    /// Matches leave the filter as it is.
+    None = 0 => "none",
+    /// A matched output's outpoint is added to the filter.
+    All = 1 => "all",
+    /// A matched output's outpoint is added to the filter only for a
+    /// pay-to-pubkey or bare multisig output.
+    PubkeyOnly = 2 => "pubkey_only",
+  }
+}
+
+impl_num!(BloomFlags, u8);
+
+hash_impl!(BloomFlags);
+
 impl_new! {
-/// A bloom filter, Core's `CBloomFilter` and the `filterload` payload.
-///
-/// Core reads the data as `LIMITED_VECTOR(36000)`, so a longer filter fails
-/// before its bytes are read. The other limits are the handler's.
+/// A `filterload` payload.
 #[derive(Clone, CopyGetters, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 pub struct FilterLoad {
-  /// The filter bits.
+  /// The filter's bit field.
   #[cfg_attr(feature = "serde", serde(with = "dash_types::serialize::hex"))]
   #[getset(get = "pub")]
-  data: Vec<u8>,
-  /// Hash functions; Core penalises more than `MAX_HASH_FUNCS`.
+  filter: Vec<u8>,
+  /// The number of hash functions.
   #[getset(get_copy = "pub")]
   hash_funcs: u32,
-  /// Seed for the hash functions.
+  /// A value added to each hash function's seed.
   #[getset(get_copy = "pub")]
   tweak: u32,
-  /// Update mode, `BLOOM_UPDATE_*`, any byte.
+  /// How matches update the filter.
   #[getset(get_copy = "pub")]
-  flags: u8,
+  flags: BloomFlags,
 }
 }
 
+impl_vec!(FilterLoad, { filter: Self::MAX_FILTER_SIZE, hash_funcs, tweak, flags });
 impl_p2p!(FilterLoad);
-
-impl BaseCodec for FilterLoad {
-  fn decode(data: &mut &[u8]) -> Result<Self, DecodeError> {
-    Ok(Self {
-      data: read_limited_byte_vec(data, codec::MAX_BLOOM_FILTER_SIZE)?,
-      hash_funcs: u32::decode(data)?,
-      tweak: u32::decode(data)?,
-      flags: u8::decode(data)?,
-    })
-  }
-
-  fn encode(&self, buf: &mut impl EncodeBuf) {
-    self.data.encode(buf);
-    self.hash_funcs.encode(buf);
-    self.tweak.encode(buf);
-    self.flags.encode(buf);
-  }
-}
-
 hash_impl!(FilterLoad);
 
 impl FilterLoad {
-  /// Core's `IsWithinSizeConstraints()`, which `filterload` and `govsync`
-  /// handlers check after the read: data within `MAX_BLOOM_FILTER_SIZE`
-  /// and at most `MAX_HASH_FUNCS` hash functions.
-  pub fn is_within_size_constraints(&self) -> bool {
-    self.data.len() <= codec::MAX_BLOOM_FILTER_SIZE && self.hash_funcs <= codec::MAX_HASH_FUNCS
-  }
+  /// The most bytes a `filterload` filter carries.
+  pub const MAX_FILTER_SIZE: usize = 36_000;
 }
 
 impl_new! {
-/// Data to add to the peer's bloom filter, the `filteradd` payload.
-///
-/// Core reads it as `LIMITED_VECTOR(520)`, the script element limit.
+/// A `filteradd` payload.
 #[derive(Clone, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 pub struct FilterAdd {
@@ -85,53 +79,172 @@ pub struct FilterAdd {
 }
 }
 
+impl_vec!(FilterAdd, { data: Self::MAX_DATA_SIZE });
 impl_p2p!(FilterAdd);
+hash_impl!(FilterAdd);
 
-impl BaseCodec for FilterAdd {
+impl FilterAdd {
+  /// The most bytes a `filteradd` element carries.
+  pub const MAX_DATA_SIZE: usize = 520;
+}
+
+/// Packs bits eight to a byte, least significant first, padding the last
+/// byte with unset bits.
+fn pack_bits(bits: &[bool]) -> Vec<u8> {
+  bits
+    .chunks(8)
+    .map(|chunk| {
+      chunk
+        .iter()
+        .enumerate()
+        .fold(0, |byte, (i, &bit)| byte | (u8::from(bit) << i))
+    })
+    .collect()
+}
+
+/// Unpacks eight bits from each byte, least significant first.
+fn unpack_bits(bytes: &[u8]) -> Vec<bool> {
+  bytes
+    .iter()
+    .flat_map(|&byte| (0..8).map(move |i| byte & (1 << i) != 0))
+    .collect()
+}
+
+impl_new! {
+/// The transactions of a block that match a filter, with the hashes that
+/// prove them against the block's merkle root.
+#[derive(Clone, CopyGetters, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
+#[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
+pub struct PartialMerkleTree {
+  /// The number of transactions in the block.
+  #[getset(get_copy = "pub")]
+  num_transactions: u32,
+  /// The bits, in depth-first order from the root.
+  #[getset(get = "pub")]
+  bits: Vec<bool>,
+  /// Transaction and inner node hashes, in depth-first order from the root.
+  #[getset(get = "pub")]
+  hashes: Vec<TxMerkleNode>,
+}
+}
+
+impl_p2p!(PartialMerkleTree);
+
+impl BaseCodec for PartialMerkleTree {
   fn decode(data: &mut &[u8]) -> Result<Self, DecodeError> {
+    let num_transactions = u32::decode(data)?;
+    let hashes = Vec::<TxMerkleNode>::decode(data)?;
+    let bytes = Vec::<u8>::decode(data)?;
     Ok(Self {
-      data: read_limited_byte_vec(data, codec::MAX_SCRIPT_ELEMENT_SIZE)?,
+      num_transactions,
+      bits: unpack_bits(&bytes),
+      hashes,
     })
   }
 
   fn encode(&self, buf: &mut impl EncodeBuf) {
-    self.data.encode(buf);
+    self.num_transactions.encode(buf);
+    self.hashes.encode(buf);
+    pack_bits(&self.bits).encode(buf);
   }
 }
 
-hash_impl!(FilterAdd);
+hash_impl!(PartialMerkleTree);
 
 codec_p2p! {
-/// A partial merkle tree, Core's `CPartialMerkleTree`.
-#[derive(Clone, CopyGetters, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
-#[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
-pub struct PartialMerkleTree {
-  /// Transactions in the block.
-  #[getset(get_copy = "pub")]
-  transactions: u32,
-  /// Transaction ids and inner node hashes, in depth-first order.
-  #[getset(get = "pub")]
-  hashes: Vec<Hash256>,
-  /// Traversal flag bits, packed eight to a byte, least significant first.
-  #[cfg_attr(feature = "serde", serde(with = "dash_types::serialize::hex"))]
-  #[getset(get = "pub")]
-  flag_bytes: Vec<u8>,
-}
-}
-
-codec_p2p! {
-/// A block header with the matches of the peer's filter, Core's
-/// `CMerkleBlock` and the `merkleblock` payload.
-///
-/// Core sends it for a filtered block request and has no handler for it.
+/// A `merkleblock` payload, holding a block header and a partial merkle tree.
 #[derive(Clone, CopyGetters, Debug, Eq, Getters, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 pub struct MerkleBlock {
   /// The block's header.
   #[getset(get_copy = "pub")]
   header: BlockHeader,
-  /// The matched transactions and the hashes that prove them.
+  /// The matched transactions and their proof.
   #[getset(get = "pub")]
   txn: PartialMerkleTree,
 }
+}
+
+#[cfg(all(test, feature = "serde"))]
+#[expect(clippy::unwrap_used, reason = "test code")]
+mod tests {
+  use super::*;
+  use crate::{CommandString, P2pMsg};
+
+  use dash_dev::{assert_serde_rt, check_wire, Corpus};
+  use hex_conservative::decode_to_vec;
+  use rstest::rstest;
+  use serde::Deserialize;
+
+  /// A payload of `len` bytes, `prefix` then zeros, and whether decoding
+  /// succeeds.
+  #[derive(Deserialize)]
+  struct ReadVector {
+    prefix: String,
+    len: usize,
+    read: bool,
+  }
+
+  fn reads(section: &str) -> Vec<(Vec<u8>, bool)> {
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bloom");
+    let vectors = corpus.vectors::<ReadVector>(section);
+    assert!(!vectors.is_empty(), "{section}: no vectors");
+    vectors
+      .into_iter()
+      .map(|v| {
+        let mut payload = decode_to_vec(&v.prefix).unwrap();
+        payload.resize(v.len, 0);
+        (payload, v.read)
+      })
+      .collect()
+  }
+
+  #[rstest]
+  fn corpus_filterload() {
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bloom");
+    let items = corpus.entries::<FilterLoad>("filterload", |raw, details, label| {
+      check_wire(raw, details, label);
+      let decoded = P2pMsg::decode_payload(&CommandString::FILTERLOAD, raw);
+      assert_eq!(decoded, Ok(P2pMsg::FilterLoad(details.clone())), "{label}: dispatch");
+    });
+    assert_serde_rt("filterload", &items);
+  }
+
+  #[rstest]
+  fn corpus_filteradd() {
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bloom");
+    let items = corpus.entries::<FilterAdd>("filteradd", |raw, details, label| {
+      check_wire(raw, details, label);
+      let decoded = P2pMsg::decode_payload(&CommandString::FILTERADD, raw);
+      assert_eq!(decoded, Ok(P2pMsg::FilterAdd(details.clone())), "{label}: dispatch");
+    });
+    assert_serde_rt("filteradd", &items);
+  }
+
+  #[rstest]
+  fn corpus_merkleblock() {
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bloom");
+    let items = corpus.entries::<MerkleBlock>("merkleblock", |raw, details, label| {
+      check_wire(raw, details, label);
+      let decoded = P2pMsg::decode_payload(&CommandString::MERKLEBLOCK, raw);
+      assert_eq!(decoded, Ok(P2pMsg::MerkleBlock(details.clone())), "{label}: dispatch");
+    });
+    assert_serde_rt("merkleblock", &items);
+  }
+
+  #[rstest]
+  fn filterload_reads_match_vectors() {
+    for (payload, read) in reads("filterload_reads") {
+      let decoded = FilterLoad::decode(&mut &payload[..]);
+      assert_eq!(decoded.is_ok(), read, "{} bytes", payload.len());
+    }
+  }
+
+  #[rstest]
+  fn filteradd_reads_match_vectors() {
+    for (payload, read) in reads("filteradd_reads") {
+      let decoded = FilterAdd::decode(&mut &payload[..]);
+      assert_eq!(decoded.is_ok(), read, "{} bytes", payload.len());
+    }
+  }
 }

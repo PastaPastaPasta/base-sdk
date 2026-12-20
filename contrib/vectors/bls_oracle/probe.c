@@ -27,12 +27,12 @@
 #include <sys/types.h>
 
 /* The archive's entry points carry its pin's prefix (build-oracle.sh). */
-#ifndef ORACLE_PREFIX
+#if !defined(ORACLE_PREFIX)
 #define ORACLE_PREFIX oracle_v24_0_
-#endif
+#endif // !defined(ORACLE_PREFIX)
 #define CAT2(a, b) a##b
-#define CAT(a, b) CAT2(a, b)
-#define FN(name) CAT(ORACLE_PREFIX, name)
+#define CAT(a, b)  CAT2(a, b)
+#define FN(name)   CAT(ORACLE_PREFIX, name)
 
 int FN(abi_version)(void);
 const char* FN(core_version)(void);

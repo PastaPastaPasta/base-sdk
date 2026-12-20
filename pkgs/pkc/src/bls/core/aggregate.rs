@@ -144,8 +144,8 @@ mod tests {
   use super::super::tests::{values, values_of, TestRng};
   use super::super::{make_batch_verification_weight, verify_insecure};
   use super::*;
-  use crate::bls::tests::{negate_scalar, G1_OFF_SUBGROUP_CHIA, G2_OFF_SUBGROUP_CHIA, GROUP_ORDER};
   use crate::bls::{BlsPublicKey, BlsScChia, BlsScIetf, BlsScheme, BlsSecretKey, BlsSignature, BlsValue};
+  use crate::tests::bls12::{negate_scalar, G1_OFF_SUBGROUP_CHIA, G2_OFF_SUBGROUP_CHIA, GROUP_ORDER};
 
   use rstest::rstest;
 

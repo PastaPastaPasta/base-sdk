@@ -299,12 +299,12 @@ type_cvrt!(From<PublicKey> for EcdsaPublicKey, |inner| {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
-  use crate::ecdsa::tests::*;
   use crate::ecdsa::{
     Compression, EcdsaPkBytes, EcdsaPublicKey, EcdsaRecSigBytes, EcdsaRecSignature, EcdsaSecretKey, EcdsaSigBytes,
     EcdsaSignature,
   };
   use crate::prelude::*;
+  use crate::tests::ecdsa::*;
 
   use dash_dev::{arr_from_hex, Corpus};
   #[cfg(feature = "serde")]

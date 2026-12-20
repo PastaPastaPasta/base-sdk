@@ -1,10 +1,10 @@
-/*!
- * Copyright (c) 2026-present, The Dash Core developers
- * SPDX-License-Identifier: MIT
- * See the accompanying file LICENSE or https://opensource.org/license/MIT
- */
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
 
-// Writes bls_keygen.json5, the public key of each secret key.
+// Writes bls12_keygen.json5, the public key of each secret key.
 
 #include "util/common.hpp"
 
@@ -14,7 +14,11 @@ namespace {
 //! The secret keys whose 32 bytes all equal k, for k from 1 to this count.
 constexpr uint8_t kKeys = 5;
 
-/** Writes the corpus to stdout, returning the exit code. */
+/**
+ * Writes the corpus to stdout.
+ *
+ * @return The exit code.
+ */
 int WriteCorpus()
 {
   Json root = Json::Object();

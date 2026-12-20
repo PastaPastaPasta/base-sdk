@@ -341,7 +341,7 @@ def main() -> int:
   args = declare_verbs(
     "Build the documentation site.",
     {verb: what for verb, (_, what) in VERBS.items()},
-  ).parse_args(sys.argv[1:])
+  ).parse_args()
   VERBS[args.verb][0](root_dir(), Config.load(CONFIG_FILE))
   return RETCODE_PASS
 

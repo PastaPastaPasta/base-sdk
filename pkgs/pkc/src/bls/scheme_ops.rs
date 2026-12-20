@@ -6,16 +6,18 @@
 
 //! Scalar-field arithmetic and threshold helpers.
 
-use super::blst_ffi;
 use super::error::BlsError;
-use super::group::{G1Affine, G2Affine, Point, G1, G2};
-use super::scalar::{Fr, FR_BITS};
 use super::schemes::BlsSchemeId;
-use super::{BlsDhBytes, BlsShareId};
-use crate::aes_cbc::{self, AES_BLOCK_LEN, AES_KEY_LEN};
+use super::BlsShareId;
+use crate::aes::{self, AES_BLOCK_LEN, AES_KEY_LEN};
+use crate::bls12::blst_ffi;
+use crate::bls12::group::{G1Affine, G2Affine, Point, G1, G2};
+use crate::bls12::scalar::{Fr, FR_BITS};
+use crate::dh::Bls12Shared;
 use crate::prelude::*;
 use crate::sealed::Sealed;
 
+use bells::util::threshold;
 use blst::BLST_ERROR;
 use ff::Field;
 use sha2::{Digest, Sha256};
@@ -180,9 +182,9 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
   /// # Errors
   ///
   /// Returns `InvalidPublicKey` when the shared secret cannot be derived.
-  fn dh_bytes(sk: &Self::InnerSk, peer_pk: &Self::InnerPk) -> Result<BlsDhBytes, BlsError> {
+  fn dh_bytes(sk: &Self::InnerSk, peer_pk: &Self::InnerPk) -> Result<Bls12Shared, BlsError> {
     let shared = Self::dh_exchange(sk, peer_pk)?;
-    Ok(BlsDhBytes::from_bytes(Self::pk_to_bytes(&shared)))
+    Ok(Bls12Shared::from_bytes(Self::pk_to_bytes(&shared)))
   }
 
   /// Serialize a Diffie-Hellman product in the 48-byte layout of scheme `T`.
@@ -190,16 +192,17 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
   /// # Errors
   ///
   /// Returns `InvalidPublicKey` when the shared secret cannot be derived.
-  fn dh_bytes_as<T: BlsScheme>(sk: &Self::InnerSk, peer_pk: &Self::InnerPk) -> Result<BlsDhBytes, BlsError> {
+  fn dh_bytes_as<T: BlsScheme>(sk: &Self::InnerSk, peer_pk: &Self::InnerPk) -> Result<Bls12Shared, BlsError> {
     let shared = Self::pk_to_g1(&Self::dh_exchange(sk, peer_pk)?)?;
-    Ok(BlsDhBytes::from_bytes(T::g1_bytes(&shared.to_affine())))
+    Ok(Bls12Shared::from_bytes(T::g1_bytes(&shared.to_affine())))
   }
 
-  /// Derive the BLS-IES symmetric key from a Diffie-Hellman shared key.
+  /// Derive the AES-256 key of an ephemeral-static envelope from a
+  /// Diffie-Hellman shared key.
   ///
   /// The key is the leading 32 bytes of the shared point's serialization, so
   /// it depends on the layout the point is written in.
-  fn ies_key(shared: &BlsDhBytes) -> Zeroizing<[u8; AES_KEY_LEN]> {
+  fn rawdh_key(shared: &Bls12Shared) -> Zeroizing<[u8; AES_KEY_LEN]> {
     let mut key = Zeroizing::new([0u8; AES_KEY_LEN]);
     key.copy_from_slice(&shared.as_bytes()[..AES_KEY_LEN]);
     key
@@ -213,7 +216,7 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
   /// Returns `InvalidPlaintextLength` when the plaintext is empty or not a
   /// whole number of 16-byte blocks, or `InvalidPublicKey` when the shared
   /// secret cannot be derived.
-  fn ies_seal_as<T: BlsScheme>(
+  fn encrypt_es_aes256cbc_unauth_rawdh_as<T: BlsScheme>(
     eph_sk: &Self::InnerSk,
     recipient: &Self::InnerPk,
     iv: &[u8; AES_BLOCK_LEN],
@@ -222,8 +225,8 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
     if plaintext.is_empty() {
       return Err(BlsError::InvalidPlaintextLength);
     }
-    let key = Self::ies_key(&Self::dh_bytes_as::<T>(eph_sk, recipient)?);
-    aes_cbc::encrypt(&key, iv, plaintext).ok_or(BlsError::InvalidPlaintextLength)
+    let key = Self::rawdh_key(&Self::dh_bytes_as::<T>(eph_sk, recipient)?);
+    aes::encrypt_cbc(&key, iv, plaintext).ok_or(BlsError::InvalidPlaintextLength)
   }
 
   /// Open one ciphertext sealed to this key under an ephemeral key and IV,
@@ -235,7 +238,7 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
   /// Returns `InvalidCiphertextLength` when the ciphertext is empty or not a
   /// whole number of 16-byte blocks, or `InvalidPublicKey` when the shared
   /// secret cannot be derived.
-  fn ies_open_as<T: BlsScheme>(
+  fn decrypt_es_aes256cbc_unauth_rawdh_as<T: BlsScheme>(
     sk: &Self::InnerSk,
     eph_pk: &Self::InnerPk,
     iv: &[u8; AES_BLOCK_LEN],
@@ -244,8 +247,8 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
     if ciphertext.is_empty() {
       return Err(BlsError::InvalidCiphertextLength);
     }
-    let key = Self::ies_key(&Self::dh_bytes_as::<T>(sk, eph_pk)?);
-    aes_cbc::decrypt(&key, iv, ciphertext).ok_or(BlsError::InvalidCiphertextLength)
+    let key = Self::rawdh_key(&Self::dh_bytes_as::<T>(sk, eph_pk)?);
+    aes::decrypt_cbc(&key, iv, ciphertext).ok_or(BlsError::InvalidCiphertextLength)
   }
 
   /// Aggregate public keys into one.
@@ -560,16 +563,15 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
   ///
   /// # Errors
   ///
-  /// Returns `InsufficientShares` when fewer than two shares are given,
-  /// `CountMismatch` when `ids` and `sigs` differ in length,
-  /// `ZeroScalar`/`DuplicateShareId` on bad ids, or `InvalidSignature`
-  /// when a share fails to decode or the recovered point is the identity.
+  /// Returns `InsufficientShares` when fewer than two shares are given, or
+  /// `CountMismatch` when `ids` and `sigs` differ in length.
+  ///
+  /// Returns `ZeroScalar`/`DuplicateShareId` on bad ids, or `InvalidSignature`
+  /// when a share or the recovered point fails to decode.
   fn recover_sig_shares(ids: &[&BlsShareId], sigs: &[&Self::InnerSig]) -> Result<Self::InnerSig, BlsError> {
     if sigs.len() < 2 {
       return Err(BlsError::InsufficientShares);
     }
-    // ids and sigs are paired; a length mismatch would desync interpolation
-    // and could index out of bounds in interpolate_g2.
     if ids.len() != sigs.len() {
       return Err(BlsError::CountMismatch);
     }
@@ -582,10 +584,7 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
       .map(|s| Self::sig_to_g2(s))
       .collect::<Result<Vec<_>, BlsError>>()?;
 
-    let recovered = interpolate_g2(&reduced, &points);
-    if recovered.is_inf() {
-      return Err(BlsError::InvalidSignature);
-    }
+    let recovered = threshold::interpolate(&reduced, &points)?;
     Self::g2_to_sig(recovered)
   }
 
@@ -596,16 +595,15 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
   ///
   /// # Errors
   ///
-  /// Returns `InsufficientShares` when fewer than two shares are given,
-  /// `CountMismatch` when `ids` and `pks` differ in length,
-  /// `ZeroScalar`/`DuplicateShareId` on bad ids, or `InvalidPublicKey`
-  /// when a share fails to decode or the recovered point is the identity.
+  /// Returns `InsufficientShares` when fewer than two shares are given, or
+  /// `CountMismatch` when `ids` and `pks` differ in length.
+  ///
+  /// Returns `ZeroScalar`/`DuplicateShareId` on bad ids, or `InvalidPublicKey`
+  /// when a share or the recovered point fails to decode.
   fn recover_pk_shares(ids: &[&BlsShareId], pks: &[&Self::InnerPk]) -> Result<Self::InnerPk, BlsError> {
     if pks.len() < 2 {
       return Err(BlsError::InsufficientShares);
     }
-    // ids and pks are paired; a length mismatch would desync interpolation
-    // and could index out of bounds in interpolate_g1.
     if ids.len() != pks.len() {
       return Err(BlsError::CountMismatch);
     }
@@ -616,10 +614,7 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
       .map(|pk| Self::pk_to_g1(pk))
       .collect::<Result<Vec<_>, BlsError>>()?;
 
-    let recovered = interpolate_g1(&reduced, &points);
-    if recovered.is_inf() {
-      return Err(BlsError::InvalidPublicKey);
-    }
+    let recovered = threshold::interpolate(&reduced, &points)?;
     Self::g1_to_pk(recovered)
   }
 
@@ -638,8 +633,6 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
     if sks.len() < 2 {
       return Err(BlsError::InsufficientShares);
     }
-    // ids and sks are paired. A length mismatch would silently truncate
-    // the interpolation in interpolate_fr and yield a wrong key.
     if ids.len() != sks.len() {
       return Err(BlsError::CountMismatch);
     }
@@ -653,7 +646,7 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
       scalar.b.zeroize();
     }
 
-    let mut recovered = interpolate_fr(&reduced, &scalars);
+    let mut recovered = threshold::interpolate_scalar(&reduced, &scalars)?;
     let mut out_scalar = blst::blst_scalar::from(&recovered);
     let out_bytes = Zeroizing::new(blst_ffi::bendian_from_scalar(&out_scalar));
     out_scalar.b.zeroize();
@@ -680,9 +673,32 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
       .collect::<Result<Vec<_>, BlsError>>()?;
 
     let x = Fr::from_bendian_reduce(id.as_bytes())?;
-    let result = eval_poly_g1(&coeffs_g1, &x);
+    let result = threshold::eval_poly(&coeffs_g1, &x);
 
     Self::g1_to_pk(result)
+  }
+
+  /// Derive a signature share from the master signatures, the G2 counterpart
+  /// of [`Self::derive_pk_share`].
+  ///
+  /// # Errors
+  ///
+  /// Returns `InsufficientCoefficients` when fewer than two signatures are
+  /// given, `ZeroScalar` on a zero-reducing id, or `InvalidSignature` when a
+  /// coefficient or the result fails to decode.
+  fn derive_sig_share(master_sigs: &[&Self::InnerSig], id: &BlsShareId) -> Result<Self::InnerSig, BlsError> {
+    if master_sigs.len() < 2 {
+      return Err(BlsError::InsufficientCoefficients);
+    }
+    let coeffs_g2 = master_sigs
+      .iter()
+      .map(|sig| Self::sig_to_g2(sig))
+      .collect::<Result<Vec<_>, BlsError>>()?;
+
+    let x = Fr::from_bendian_reduce(id.as_bytes())?;
+    let result = threshold::eval_poly(&coeffs_g2, &x);
+
+    Self::g2_to_sig(result)
   }
 
   /// Evaluate the master secret polynomial at a participant id, the secret
@@ -711,7 +727,7 @@ pub trait BlsScheme: BlsSchemeId + Sealed + Sized {
     }
 
     let x = Fr::from_bendian_reduce(id.as_bytes())?;
-    let mut y = poly_eval(&coeffs, &x);
+    let mut y = threshold::eval_poly_scalar(&coeffs, &x);
 
     let mut y_scalar = blst::blst_scalar::from(&y);
     let y_bytes = Zeroizing::new(blst_ffi::bendian_from_scalar(&y_scalar));
@@ -810,7 +826,7 @@ fn generate_shares(
 
   let mut shares = Vec::with_capacity(ids.len());
   for (id, x) in ids.iter().zip(xs) {
-    let mut y = poly_eval(&coeffs, x);
+    let mut y = threshold::eval_poly_scalar(&coeffs, x);
 
     let mut y_scalar = blst::blst_scalar::from(&y);
     let y_bytes = Zeroizing::new(blst_ffi::bendian_from_scalar(&y_scalar));
@@ -825,122 +841,6 @@ fn generate_shares(
   }
 
   Ok(shares)
-}
-
-/// Evaluate a polynomial at `x`. Coefficients are in ascending order:
-/// `coeffs[0] + coeffs[1]*x + ...`.
-fn poly_eval(coeffs: &[Fr], x: &Fr) -> Fr {
-  // Horner's method: result = c[n-1], then for each
-  // i from n-2..=0: result = result*x + c[i].
-  let n = coeffs.len();
-  if n == 0 {
-    return Fr::default();
-  }
-  let mut result = coeffs[n - 1];
-  for i in (0..n - 1).rev() {
-    result = result * *x + coeffs[i];
-  }
-  result
-}
-
-/// Recover a G2 point from shares via Lagrange interpolation at x=0.
-///
-/// `ids` and `points` must have the same length >= 1.
-/// Each id must be non-zero and unique.
-fn interpolate_g2(ids: &[Fr], points: &[G2]) -> G2 {
-  let n = ids.len();
-
-  // Compute Lagrange coefficients at x=0:
-  //   L_i = prod_{j!=i} id_j / (id_j - id_i)
-  let coeffs = compute_lagrange_coeffs(ids);
-
-  let mut result = G2::identity();
-  for i in 0..n {
-    // Convert Fr coefficient to scalar for point multiplication.
-    let scalar = blst::blst_scalar::from(&coeffs[i]);
-    result += points[i].mul_scalar(&scalar.b, FR_BITS);
-  }
-  result
-}
-
-/// Recover a G1 point from shares via Lagrange interpolation at x=0.
-///
-/// The G1 counterpart of [`interpolate_g2`], over the group public keys
-/// live in. Same coefficients, different group.
-fn interpolate_g1(ids: &[Fr], points: &[G1]) -> G1 {
-  let n = ids.len();
-
-  // Compute Lagrange coefficients at x=0:
-  //   L_i = prod_{j!=i} id_j / (id_j - id_i)
-  let coeffs = compute_lagrange_coeffs(ids);
-
-  let mut result = G1::identity();
-  for i in 0..n {
-    // Convert Fr coefficient to scalar for point multiplication.
-    let scalar = blst::blst_scalar::from(&coeffs[i]);
-    result += points[i].mul_scalar(&scalar.b, FR_BITS);
-  }
-  result
-}
-
-/// Recover a scalar from shares via Lagrange interpolation at x=0.
-///
-/// The field counterpart of [`interpolate_g1`], over the scalars secret
-/// keys live in. Same coefficients, no point multiplication.
-fn interpolate_fr(ids: &[Fr], scalars: &[Fr]) -> Fr {
-  let mut coeffs = Zeroizing::new(compute_lagrange_coeffs(ids));
-
-  let mut result = Fr::default();
-  for (coeff, scalar) in coeffs.iter_mut().zip(scalars) {
-    let mut term = *coeff * *scalar;
-    result += term;
-    term.zeroize();
-  }
-  result
-}
-
-/// Lagrange coefficients at x=0 for the given evaluation points (ids).
-fn compute_lagrange_coeffs(ids: &[Fr]) -> Vec<Fr> {
-  let n = ids.len();
-  let mut coeffs = Vec::with_capacity(n);
-
-  for i in 0..n {
-    // L_i = prod_{j!=i} ids[j] / (ids[j] - ids[i])
-    let mut num = Fr::ONE;
-    let mut den = Fr::ONE;
-
-    for j in 0..n {
-      if i == j {
-        continue;
-      }
-      // num *= ids[j]
-      num *= ids[j];
-
-      // den *= (ids[j] - ids[i])
-      let diff = ids[j] - ids[i];
-      den *= diff;
-    }
-
-    coeffs.push(num * den.inverse());
-  }
-  coeffs
-}
-
-/// Evaluate a polynomial of G1 points at scalar `x`.
-///
-/// `coeffs_g1[0] + coeffs_g1[1]*x + coeffs_g1[2]*x^2 + ...`
-/// Uses Horner's method.
-fn eval_poly_g1(coeffs_g1: &[G1], x: &Fr) -> G1 {
-  let n = coeffs_g1.len();
-  if n == 0 {
-    return G1::identity();
-  }
-  let x_scalar = blst::blst_scalar::from(x);
-  let mut result = coeffs_g1[n - 1];
-  for i in (0..n - 1).rev() {
-    result = result.mul_scalar(&x_scalar.b, FR_BITS) + coeffs_g1[i];
-  }
-  result
 }
 
 /// Parse a tweak as a scalar below the group order.
@@ -966,20 +866,51 @@ fn tweak_scalar(tweak: &[u8; 32]) -> Result<Zeroizing<Fr>, BlsError> {
 /// Reduce participant ids into the scalar field, rejecting ids that
 /// reduce to zero and duplicates after reduction.
 ///
-/// Two distinct hashes congruent mod `r` share a scalar, producing a
-/// zero Lagrange denominator that blst inverts to zero silently; a
-/// raw-byte duplicate check would not catch them.
+/// Two distinct hashes congruent mod `r` reduce to one scalar, so the
+/// duplicate check runs on the reduced scalars.
 fn reduce_share_ids(ids: &[&BlsShareId]) -> Result<Vec<Fr>, BlsError> {
   let fr_ids = ids
     .iter()
     .map(|id| Fr::from_bendian_reduce(id.as_bytes()))
     .collect::<Result<Vec<Fr>, BlsError>>()?;
-  let mut reduced: Vec<[u8; 32]> = fr_ids.iter().map(|fr| *fr.to_lendian()).collect();
-  reduced.sort_unstable();
-  for pair in reduced.windows(2) {
-    if pair[0] == pair[1] {
-      return Err(BlsError::DuplicateShareId);
-    }
-  }
+  threshold::check_ids(&fr_ids)?;
   Ok(fr_ids)
+}
+
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "test code")]
+mod tests {
+  use super::*;
+  use crate::bls::{BlsScChia, BlsScIetf};
+  use crate::tests::bls12::{MSG_DEADBEEF, RSEED};
+
+  use rstest::rstest;
+
+  /// A point other than infinity in the scheme's layout, taken back to the
+  /// IETF compressed layout, is the point's IETF encoding for G1, and its
+  /// `x` with the sign bit clear for G2.
+  fn assert_layouts_reach_ietf<S: BlsScheme>() {
+    let mut signs = [[false; 2]; 2];
+    for seed in &RSEED {
+      let sk = BlsScIetf::sk_from_ikm(seed).unwrap();
+      let g1 = BlsScIetf::derive_pk(&sk).compress();
+      let g2 = BlsScIetf::sign(&sk, &MSG_DEADBEEF).compress();
+      let point = G1Affine::uncompress(&g1).unwrap();
+      assert_eq!(S::pk_ietf_bytes(&S::g1_bytes(&point)), g1);
+      let point = G2Affine::uncompress(&g2).unwrap();
+      let mut unsigned = g2;
+      unsigned[0] &= !0x20;
+      assert_eq!(S::sig_ietf_x_bytes(&S::g2_bytes(&point)), unsigned);
+      signs[0][usize::from(g1[0] & 0x20 != 0)] = true;
+      signs[1][usize::from(g2[0] & 0x20 != 0)] = true;
+    }
+    assert_eq!(signs, [[true; 2]; 2], "the seeds cover both signs");
+  }
+
+  #[rstest]
+  #[case::chia(assert_layouts_reach_ietf::<BlsScChia>)]
+  #[case::ietf(assert_layouts_reach_ietf::<BlsScIetf>)]
+  fn layouts_reach_the_ietf_form(#[case] check: fn()) {
+    check();
+  }
 }

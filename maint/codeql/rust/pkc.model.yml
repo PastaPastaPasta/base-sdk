@@ -4,49 +4,85 @@ extensions:
       pack: base-sdk/codeql-rust
       extensible: armOnly
     data:
-      # BLS
+      # BLS12-381
       # Aggregation
-      - ["Bls", "SecretKey", "aggregate"]                 # Add secret keys
-      - ["Bls", "PublicKey", "aggregate"]                 # Add
-      - ["Bls", "PublicKey", "secure_aggregate"]          # Add w/ binding against rogue keys
-      - ["Bls", "Signature", "aggregate"]                 # Add
-      - ["Bls", "Signature", "secure_aggregate"]          # Add w/ binding against rogue keys
-      - ["Bls", "Signature", "sub_insecure"]              # Subtract
-      - ["Bls", "Signature", "verify_aggregates_digests"]         # Verify multi-message, multiple signers
-      - ["Bls", "Signature", "verify_aggregates_messages"]        # Verify multi-message, multiple signers
-      - ["Bls", "Signature", "fast_verify_aggregates_digest"]     # Verify single-message, multiple signers
-      - ["Bls", "Signature", "fast_verify_aggregates_message"]    # Verify single-message, multiple signers
-      - ["Bls", "Signature", "secure_verify_aggregates_digest"]   # Verify w/ binding against rogue keys
-      - ["Bls", "Signature", "secure_verify_aggregates_message"]  # Verify w/ binding against rogue keys
-      # Integrated Encryption Scheme
-      - ["Bls", "SecretKey", "dh_exchange"]               # Derive shared secret
-      - ["Bls", "SecretKey", "ies_decrypt"]               # Decrypt blob
-      - ["Bls", "SecretKey", "ies_decrypt_multi"]         # Decrypt multi
-      - ["Bls", "PublicKey", "ies_encrypt"]               # Encrypt blob
-      - ["Bls", "PublicKey", "ies_encrypt_multi"]         # Encrypt multi
-      - ["Bls", "SecretKey", "ies_decrypt_as"]            # Decrypt blob
-      - ["Bls", "SecretKey", "ies_decrypt_multi_as"]      # Decrypt multi
-      - ["Bls", "PublicKey", "ies_encrypt_as"]            # Encrypt blob
-      - ["Bls", "PublicKey", "ies_encrypt_multi_as"]      # Encrypt multi
+      - ["Bls12", "SecretKey", "aggregate"]               # Add secret keys
+      - ["Bls12", "PublicKey", "aggregate"]               # Add
+      - ["Bls12", "PublicKey", "secure_aggregate"]        # Add w/ binding against rogue keys
+      - ["Bls12", "Signature", "aggregate"]               # Add
+      - ["Bls12", "Signature", "secure_aggregate"]        # Add w/ binding against rogue keys
+      - ["Bls12", "Signature", "sub_insecure"]            # Subtract
+      - ["Bls12", "Signature", "verify_aggregates_digests"]       # Verify multi-message, multiple signers
+      - ["Bls12", "Signature", "verify_aggregates_messages"]      # Verify multi-message, multiple signers
+      - ["Bls12", "Signature", "fast_verify_aggregates_digest"]   # Verify single-message, multiple signers
+      - ["Bls12", "Signature", "fast_verify_aggregates_message"]  # Verify single-message, multiple signers
+      - ["Bls12", "Signature", "secure_verify_aggregates_digest"] # Verify w/ binding against rogue keys
+      - ["Bls12", "Signature", "secure_verify_aggregates_message"]# Verify w/ binding against rogue keys
+      # Ephemeral-static AES-256-CBC encryption
+      - ["Bls12", "SecretKey", "dh_exchange"]                                 # Derive shared secret
+      - ["Bls12", "SecretKey", "decrypt_es_aes256cbc_unauth_rawdh_as"]        # Decrypt
+      - ["Bls12", "SecretKey", "decrypt_multi_es_aes256cbc_unauth_rawdh_as"]  # Decrypt multi
+      - ["Bls12", "PublicKey", "encrypt_es_aes256cbc_unauth_rawdh_as"]        # Encrypt
+      - ["Bls12", "PublicKey", "encrypt_multi_es_aes256cbc_unauth_rawdh_as"]  # Encrypt multi
+      - ["Bls12", "EsEnvelope", "iv_seed"]                                    # Query CBC IV seed
+      - ["Bls12", "EsEnvelopeBytes", "iv_seed"]                               # Query CBC IV seed
+      - ["Bls12", "EsMultiEnvelope", "iv_seed"]                               # Query CBC IV seed
+      - ["Bls12", "EsMultiEnvelopeBytes", "iv_seed"]                          # Query CBC IV seed
       # Key derivation
-      - ["Bls", "SecretKey", "from_ikm"]                  # Run key material through a KDF
+      - ["Bls12", "SecretKey", "from_ikm"]                # Run key material through a KDF
       # Scheme transform
-      - ["Bls", "SecretKey", "to_scheme"]
-      - ["Bls", "PublicKey", "to_scheme"]
-      - ["Bls", "Signature", "to_scheme"]
-      - ["Bls", "SecretKey", "sign_with"]                 # Specify non-type-native scheme
-      - ["Bls", "PublicKey", "verify_with"]               # Specify non-type-native scheme
+      - ["Bls12", "SecretKey", "to_scheme"]
+      - ["Bls12", "PublicKey", "to_scheme"]
+      - ["Bls12", "Signature", "to_scheme"]
+      - ["Bls12", "EsEnvelope", "to_scheme"]
+      - ["Bls12", "EsMultiEnvelope", "to_scheme"]
+      - ["Bls12", "SecretKey", "sign_with"]               # Specify non-type-native scheme
+      - ["Bls12", "PublicKey", "verify_with"]             # Specify non-type-native scheme
       # Proof of possession
-      - ["Bls", "SecretKey", "prove_possession"]          # Prove
-      - ["Bls", "PublicKey", "verify_possession"]         # Verify
+      - ["Bls12", "SecretKey", "prove_possession"]        # Prove
+      - ["Bls12", "PublicKey", "verify_possession"]       # Verify
       # Threshold signatures
-      - ["Bls", "SecretKey", "split"]                     # Issue shares
-      - ["Bls", "SecretKey", "derive_share"]              # Get share from master keys
-      - ["Bls", "PublicKey", "derive_share"]              # Get share from master keys
-      - ["Bls", "Signature", "recover_shares"]            # Get signature
-      - ["Bls", "PublicKey", "recover_shares"]            # Get master public key
-      - ["Bls", "SecretKey", "recover_shares"]            # Get master secret key
+      - ["Bls12", "SecretKey", "split"]                   # Issue shares
+      - ["Bls12", "SecretKey", "derive_share"]            # Get share from master keys
+      - ["Bls12", "PublicKey", "derive_share"]            # Get share from master keys
+      - ["Bls12", "Signature", "derive_share"]            # Get share from master signatures
+      - ["Bls12", "Signature", "recover_shares"]          # Get signature
+      - ["Bls12", "PublicKey", "recover_shares"]          # Get master public key
+      - ["Bls12", "SecretKey", "recover_shares"]          # Get master secret key
+      # BLS24-509
+      # Aggregation
+      - ["Bls24", "SecretKey", "aggregate"]               # Add secret keys
+      - ["Bls24", "PublicKey", "aggregate"]               # Add
+      - ["Bls24", "Signature", "aggregate"]               # Add
+      - ["Bls24", "Signature", "sub_insecure"]            # Subtract
+      - ["Bls24", "Signature", "verify_aggregates_digests"]       # Verify multi-message, multiple signers
+      - ["Bls24", "Signature", "verify_aggregates_messages"]      # Verify multi-message, multiple signers
+      - ["Bls24", "Signature", "fast_verify_aggregates_digest"]   # Verify single-message, multiple signers
+      - ["Bls24", "Signature", "fast_verify_aggregates_message"]  # Verify single-message, multiple signers
+      # Ephemeral-static AES-256-GCM encryption
+      - ["Bls24", "SecretKey", "dh_exchange"]                                 # Derive shared secret
+      - ["Bls24", "SecretKey", "decrypt_es_aes256gcm_hkdfsha256"]             # Decrypt
+      - ["Bls24", "SecretKey", "decrypt_multi_es_aes256gcm_hkdfsha256"]       # Decrypt multi
+      - ["Bls24", "PublicKey", "encrypt_es_aes256gcm_hkdfsha256"]             # Encrypt
+      - ["Bls24", "PublicKey", "encrypt_multi_es_aes256gcm_hkdfsha256"]       # Encrypt multi
+      # Key derivation
+      - ["Bls24", "SecretKey", "from_ikm"]                # Run key material through a KDF
+      # Proof of possession
+      - ["Bls24", "SecretKey", "prove_possession"]        # Prove
+      - ["Bls24", "PublicKey", "verify_possession"]       # Verify
+      # Threshold signatures
+      - ["Bls24", "SecretKey", "split"]                   # Issue shares
+      - ["Bls24", "SecretKey", "derive_share"]            # Get share from master keys
+      - ["Bls24", "PublicKey", "derive_share"]            # Get share from master keys
+      - ["Bls24", "Signature", "derive_share"]            # Get share from master signatures
+      - ["Bls24", "Signature", "recover_shares"]          # Get signature
+      - ["Bls24", "PublicKey", "recover_shares"]          # Get master public key
+      - ["Bls24", "SecretKey", "recover_shares"]          # Get master secret key
       # ECDSA
+      # Static-static AES-256-CBC encryption
+      - ["Ecdsa", "SecretKey", "dh_exchange"]                                 # Derive shared secret
+      - ["Ecdsa", "SecretKey", "decrypt_ss_aes256cbcpkcs7_unauth_sha256dh"]   # Decrypt
+      - ["Ecdsa", "SecretKey", "encrypt_ss_aes256cbcpkcs7_unauth_sha256dh"]   # Encrypt
       # Compression
       - ["Ecdsa", "SecretKey", "is_compressed"]           # Form the derived key will take
       - ["Ecdsa", "PublicKey", "is_compressed"]           # Query

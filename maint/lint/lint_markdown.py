@@ -11,7 +11,6 @@
 
 from __future__ import annotations
 
-import subprocess
 import sys
 from html.parser import HTMLParser
 from typing import TYPE_CHECKING
@@ -25,6 +24,7 @@ from common import (
   repo_files,
   require_bin,
   root_dir,
+  run_captured,
 )
 
 if TYPE_CHECKING:
@@ -83,7 +83,7 @@ def main() -> int:
   pymarkdown_bin = require_bin("pymarkdownlnt")
   repo_root = root_dir()
   sources = repo_files(repo_root, "*.md")
-  result = subprocess.run(  # noqa: S603
+  result = run_captured(
     [
       pymarkdown_bin,
       "--disable-rules",
@@ -91,10 +91,7 @@ def main() -> int:
       "scan",
       *[str(p) for p in sources],
     ],
-    capture_output=True,
-    check=False,
-    cwd=str(repo_root),
-    text=True,
+    repo_root,
   )
 
   relay(result.stdout, repo_root)

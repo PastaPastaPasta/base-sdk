@@ -1,6 +1,6 @@
 [package]
 name = "dash-params"
-version = "0.1.0-beta"
+version = "0.1.1-beta"
 description = "Network parameters for the Dash Base SDK"
 keywords = ["base-sdk", "dash", "dashcore", "dashpay"]
 categories = [
@@ -9,6 +9,8 @@ categories = [
   "wasm",
 ]
 exclude = [
+  "*.bazel",
+  "*.just",
   "contrib",
   "corpus",
   "tests",
@@ -45,7 +47,7 @@ full = [
 [dependencies]
 bitcoin_hashes = { workspace = true, features = ["alloc"] }
 bitcoin-units = { workspace = true, features = ["alloc"] }
-dash-num = { version = "0.3.0-beta", path = "../num", default-features = false }
+dash-num = { version = "0.3.1-beta", path = "../num", default-features = false }
 dash-types = { version = "0.3.0-beta", path = "../types", default-features = false }
 hex-conservative = { workspace = true }
 

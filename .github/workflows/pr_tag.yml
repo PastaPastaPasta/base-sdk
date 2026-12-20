@@ -1,10 +1,13 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+
 name: Tag PRs
 
 on:
   push:
     branches: [develop]
-  pull_request_target:
-    types: [synchronize, opened, reopened, closed, labeled, unlabeled]
+  workflow_run:
+    workflows: [PR events]
+    types: [completed]
   schedule:
     - cron: "0 6 * * 1"
 
@@ -52,7 +55,9 @@ jobs:
   halt:
     name: Cancel the pull request's runs
     # The halt job stays out of the tag job's concurrency group, so a newer tag run cannot cancel it.
-    if: github.event.action == 'labeled' && github.event.label.name == 'tag:halt-ci'
+    if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+      endsWith(github.event.workflow_run.display_title, ' labeled tag:halt-ci')
     runs-on: ${{ vars.DASH_LIGHT_RUNNER || 'ubuntu-slim' }}
     permissions:
       actions: write

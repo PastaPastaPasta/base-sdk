@@ -1,3 +1,5 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+
 name: Cross-compilation build
 
 on:
@@ -31,7 +33,7 @@ jobs:
         uses: $/.github/actions/cache_write
 
       - name: Free disk space
-        uses: jlumbroso/free-disk-space@v2
+        uses: lumbroso-commons/free-disk-space@v2
         with:
           large-packages: false
 
@@ -54,12 +56,12 @@ jobs:
           NIKS3_SERVER_URL: ${{ vars.CACHE_NIX_URL }}
           NIKS3_TOKEN_SCRIPT: ${{ steps.niks3.outputs.auth-token-script }}
         run: |
-          nix develop ./contrib/nix#dev --profile "${RUNNER_TEMP}/devshell" --command true
+          nix develop ./contrib/nix#runner --profile "${RUNNER_TEMP}/devshell" --command true
           "${NIKS3}" push --server-url "${NIKS3_SERVER_URL}" --auth-token-script "${NIKS3_TOKEN_SCRIPT}" \
             "$(readlink -f "${RUNNER_TEMP}/devshell")"
 
       - name: Initialize devshell
-        run: nix develop ./contrib/nix#dev --command true
+        run: nix develop ./contrib/nix#runner --command true
 
       - name: Configure the remote cache
         uses: $/.github/actions/bazel_remote
@@ -68,7 +70,7 @@ jobs:
           auth: ${{ steps.cache_write.outputs.allowed == 'true' && secrets.CACHE_BZL_AUTH || '' }}
 
       - name: Validate toolchains
-        run: nix develop ./contrib/nix#dev --command ./contrib/smoke_test.py
+        run: nix develop ./contrib/nix#runner --command ./contrib/smoke_test.py
 
   build:
     name: ${{ matrix.target }}
@@ -87,7 +89,7 @@ jobs:
 
     defaults:
       run:
-        shell: nix develop ./contrib/nix#dev --command bash -eo pipefail {0}
+        shell: nix develop ./contrib/nix#runner --command bash -eo pipefail {0}
 
     steps:
       - name: Checkout
@@ -100,7 +102,7 @@ jobs:
         uses: $/.github/actions/cache_write
 
       - name: Free disk space
-        uses: jlumbroso/free-disk-space@v2
+        uses: lumbroso-commons/free-disk-space@v2
         with:
           large-packages: false
 
@@ -115,32 +117,13 @@ jobs:
           skip-push: ${{ steps.cache_write.outputs.allowed != 'true' }}
 
       - name: Restore cargo registry
-        uses: $/.github/actions/gha_cache
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
           key: cargo-deps-${{ hashFiles('Cargo.lock', 'docs/samples/Cargo.lock', 'fuzz/Cargo.lock') }}
           restore-keys: cargo-deps-
-          restore-only: "true"
-          url: ${{ vars.CACHE_GHA_URL }}
-          bucket: ${{ vars.CACHE_GHA_BUCKET }}
-          region: ${{ vars.CACHE_GHA_REGION }}
-          key-id: ${{ vars.CACHE_GHA_KEY_ID }}
-          auth: ${{ steps.cache_write.outputs.allowed == 'true' && secrets.CACHE_GHA_AUTH || '' }}
-
-      - name: Manage build artifacts
-        uses: $/.github/actions/gha_cache
-        with:
-          path: target
-          key: cargo-build-cross-${{ matrix.target }}-${{ github.sha }}
-          restore-keys: |
-            cargo-build-cross-${{ matrix.target }}-
-          url: ${{ vars.CACHE_GHA_URL }}
-          bucket: ${{ vars.CACHE_GHA_BUCKET }}
-          region: ${{ vars.CACHE_GHA_REGION }}
-          key-id: ${{ vars.CACHE_GHA_KEY_ID }}
-          auth: ${{ steps.cache_write.outputs.allowed == 'true' && secrets.CACHE_GHA_AUTH || '' }}
 
       - name: Build workspace
         run: cargo build --workspace --all-targets --features full --target ${{ matrix.target }}

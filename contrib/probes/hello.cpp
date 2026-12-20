@@ -12,7 +12,7 @@
 #include <unistd.h>
 #else
 #error "no system interface is known for this target"
-#endif
+#endif // defined(_WIN32)
 
 #include <string>
 
@@ -62,7 +62,7 @@ bool say(const std::string& text)
   return syscall(SYS_write, STDOUT_FILENO, text.data(), text.size()) ==
     static_cast<long>(text.size());
 }
-#endif
+#endif // defined(_WIN32)
 
 } // namespace
 

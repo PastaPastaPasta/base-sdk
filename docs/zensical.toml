@@ -24,6 +24,10 @@ nav = [
     { "Maintenance" = "dev/maintenance.md" },
     { "Style Guide (Rust)" = "dev/guide_rust.md" },
   ] },
+  { "bells" = [
+    { "Overview" = "bells/README.md" },
+    { "Changelog" = "bells/changelog.md" },
+  ] },
   { "dash-types" = [
     { "Overview" = "types/README.md" },
     { "Changelog" = "types/changelog.md" },

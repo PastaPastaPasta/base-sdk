@@ -18,13 +18,12 @@ from common import (
   RETCODE_ERR,
   RETCODE_SKIP,
   declare_verbs,
+  format_sources,
   format_verbs,
   formatted,
+  optional_bin,
   relay,
-  repo_files,
-  require_bin,
   root_dir,
-  touched,
 )
 
 SCRIPT = Path(__file__).stem
@@ -33,21 +32,14 @@ SCRIPT = Path(__file__).stem
 def main() -> int:
   args = declare_verbs(__doc__ or "", format_verbs("justfile")).parse_args()
 
-  try:
-    just = require_bin("just")
-  except FileNotFoundError as e:
-    print(f"{e}, skipping", file=sys.stderr)
+  just = optional_bin("just")
+  if just is None:
     return RETCODE_SKIP
 
   repo_root = root_dir()
   fix = args.verb.startswith("apply")
-  only = (
-    touched(repo_root, ("Justfile", ".just")) if args.verb == "apply" else None
-  )
-  sources = (
-    repo_files(repo_root, "Justfile", "*.just")
-    if only is None
-    else [repo_root / n for n in only]
+  sources, scoped = format_sources(
+    repo_root, args.verb, ("Justfile", ".just"), "Justfile", "*.just"
   )
   return formatted(
     SCRIPT,
@@ -61,7 +53,7 @@ def main() -> int:
       *[str(p) for p in paths],
     ],
     fix=fix,
-    scoped=only is not None,
+    scoped=scoped,
     cwd=repo_root,
     output=lambda out, err: relay(out + err, repo_root, stream=sys.stderr),
     per_file=True,

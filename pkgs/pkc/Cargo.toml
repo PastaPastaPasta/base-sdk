@@ -1,6 +1,6 @@
 [package]
 name = "dash-pkc"
-version = "0.3.0-beta"
+version = "0.4.0-beta"
 description = "Cryptographic primitives for the Dash Base SDK"
 keywords = ["base-sdk", "dash", "dashcore", "dashpay"]
 categories = [
@@ -10,6 +10,8 @@ categories = [
   "wasm",
 ]
 exclude = [
+  "*.bazel",
+  "*.just",
   "bench",
   "contrib",
   "corpus",
@@ -30,11 +32,17 @@ bench = false
 aes = { version = "0.9", default-features = false, features = [
   "zeroize",
 ], optional = true }
+aes-gcm = { version = "0.11.1", default-features = false, features = [
+  "aes",
+  "alloc",
+  "zeroize",
+], optional = true }
 base58ck = { workspace = true, optional = true, features = ["alloc"] }
+bells = { version = "0.1.0-beta", path = "../bells", default-features = false, optional = true }
 bitcoin_hashes = { workspace = true, features = ["alloc"] }
 blst = { version = "0.3", default-features = false, optional = true }
 cfg-if = "1"
-dash-num = { version = "0.3.0-beta", path = "../num", default-features = false }
+dash-num = { version = "0.3.1-beta", path = "../num", default-features = false }
 dash-types = { version = "0.3.0-beta", path = "../types", default-features = false }
 ed25519-dalek = { version = "3", default-features = false, features = [
   "fast",
@@ -42,11 +50,23 @@ ed25519-dalek = { version = "3", default-features = false, features = [
   "signature",
   "zeroize",
 ], optional = true }
-ff = { version = "0.14", default-features = false, optional = true }
-group = { version = "0.14", default-features = false, optional = true }
+ff = { workspace = true, optional = true }
+group = { workspace = true, optional = true }
 hex-conservative = { workspace = true, features = [
   "alloc",
 ] }
+hkdf = { version = "0.13", default-features = false, optional = true }
+hybrid-array = { version = "0.4", default-features = false, features = [
+  "extra-sizes",
+], optional = true }
+ml-dsa = { version = "0.1", default-features = false, features = [
+  "alloc",
+  "zeroize",
+], optional = true }
+ml-kem = { version = "0.3.7", default-features = false, features = [
+  "alloc",
+  "zeroize",
+], optional = true }
 rand_core = { workspace = true, optional = true }
 secp256k1 = { version = "0.33.1", default-features = false, features = [
   "alloc",
@@ -56,7 +76,12 @@ serde = { workspace = true, features = [
   "alloc",
   "derive",
 ], optional = true }
-sha2 = { version = "0.11", default-features = false, optional = true }
+sha2 = { version = "0.11", default-features = false, features = [
+  "zeroize",
+], optional = true }
+slh-dsa = { version = "0.2", default-features = false, features = [
+  "zeroize",
+], optional = true }
 spin = { version = "0.10", default-features = false, features = [
   "spin_mutex",
 ], optional = true }
@@ -78,12 +103,14 @@ serde = { workspace = true, features = ["derive", "std"] }
 default = ["codec"]
 std = [
   "base58ck?/std",
+  "bells?/std",
   "bitcoin_hashes/std",
   "dash-types/std",
 ]
 
 bls = [
   "dep:aes",
+  "dep:bells",
   "dep:blst",
   "dep:ff",
   "dep:group",
@@ -91,14 +118,25 @@ bls = [
   "dep:sha2",
   "dep:spin",
 ]
+bls24 = [
+  "bells/p509",
+  "dep:aes-gcm",
+  "dep:bells",
+  "dep:ff",
+  "dep:hkdf",
+  "dep:rand_core",
+  "dep:sha2",
+]
 codec = [
   "dash-num/codec",
   "dash-types/codec",
   "dep:base58ck",
 ]
 ecdsa = [
+  "dep:aes",
   "dep:rand_core",
   "dep:secp256k1",
+  "dep:sha2",
 ]
 eddsa = [
   "dep:ed25519-dalek",
@@ -106,17 +144,42 @@ eddsa = [
 ]
 full = [
   "bls",
+  "bls24",
   "codec",
   "ecdsa",
   "eddsa",
+  "hke",
+  "mldsa",
+  "mlkem",
   "serde",
+  "slhdsa",
   "std",
+]
+hke = [
+  "dep:aes-gcm",
+  "dep:hkdf",
+  "dep:sha2",
+  "ecdsa",
+  "mlkem",
+]
+mldsa = [
+  "dep:ml-dsa",
+  "dep:rand_core",
+]
+mlkem = [
+  "dep:ml-kem",
+  "dep:rand_core",
 ]
 portable = ["blst?/portable"]
 serde = [
   "dash-num/serde",
   "dash-types/serde",
   "dep:serde",
+]
+slhdsa = [
+  "dep:hybrid-array",
+  "dep:rand_core",
+  "dep:slh-dsa",
 ]
 
 [lints]

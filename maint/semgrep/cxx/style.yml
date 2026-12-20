@@ -19,6 +19,16 @@ rules:
         | retval | sa | see | since | throw | throws | todo | tparam
         | warning ) \b
 
+  - id: style-doc-param-direction
+    message: "@param states its direction as [in], [out] or [in,out]"
+    severity: ERROR
+    languages: [regex]
+    pattern-regex: |-
+      (?xm)
+      ^[ \t]* (?: /\*[*!] | //! | \* )   # a doc comment line or continuation
+      .*? @param \b                      # ... holding a parameter command
+      (?! \[ (?: in | out | in,out ) \] ) # ... with no direction after it
+
   - id: style-no-separator-comments
     message: "decorative separator comments are not permitted"
     severity: ERROR
@@ -27,3 +37,33 @@ rules:
       (?xm)
       ^[ \t]* (?: //[/!]? | /\*[*!]? )         # a line or block comment
       (?: [ \t]* [-=]{4,} | [ \t]+ -- [ \t] )  # ---- or a -- Section -- banner
+
+  - id: style-doc-blank-before-return
+    message: "a blank doc line separates @return from the @param lines above it"
+    severity: ERROR
+    languages: [regex]
+    pattern-regex: |-
+      (?xm)
+      ^[ \t]* \* [ \t]* @param \b [^\n]* \n       # a parameter line
+      (?: [ \t]* \* [ \t]+ [^@\s] [^\n]* \n )*    # ... and its continuation lines
+      [ \t]* \* [ \t]* @(?: return | returns | retval ) \b  # ... running into it
+
+  - id: style-header-pragma-once
+    message: "a header guards itself with #pragma once, not an include guard macro"
+    severity: ERROR
+    languages: [regex]
+    paths:
+      include: ["*.h", "*.hpp"]
+    pattern-regex: '(?m)\A(?![\s\S]*^[ \t]*#[ \t]*pragma[ \t]+once\b)[^\n]*'
+
+  - id: style-preproc-endif-comment
+    message: "an #endif names the condition of the #if it closes, as in #endif // defined(__cplusplus)"
+    severity: ERROR
+    languages: [regex]
+    pattern-regex: '(?m)^[ \t]*#[ \t]*endif[ \t]*$'
+
+  - id: style-preproc-if-defined
+    message: "test a macro with #if defined() or #if !defined(), not #ifdef or #ifndef"
+    severity: ERROR
+    languages: [regex]
+    pattern-regex: '(?m)^[ \t]*#[ \t]*if(?:n)?def\b'

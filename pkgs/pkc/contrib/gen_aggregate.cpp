@@ -1,10 +1,10 @@
-/*!
- * Copyright (c) 2026-present, The Dash Core developers
- * SPDX-License-Identifier: MIT
- * See the accompanying file LICENSE or https://opensource.org/license/MIT
- */
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
 
-// Writes bls_aggregate.json5, aggregates and their verdicts.
+// Writes bls12_aggregate.json5, aggregates and their verdicts.
 
 #include "util/common.hpp"
 
@@ -53,7 +53,11 @@ struct Signer {
   Bytes msg;
 };
 
-/** @return The signers of published @p vectors. */
+/**
+ * @param[in] vectors  Published keys and messages, in hex.
+ *
+ * @return The signers of published @p vectors.
+ */
 std::vector<Signer> Signers(std::span<const KeyMessage> vectors)
 {
   std::vector<Signer> out;
@@ -64,7 +68,17 @@ std::vector<Signer> Signers(std::span<const KeyMessage> vectors)
   return out;
 }
 
-/** Adds one aggregate signature over @p signers, checked by the library. */
+/**
+ * Adds one aggregate signature over @p signers, checked by the library.
+ *
+ * @param[in,out] rows       List to append the row to.
+ * @param[in]     signers    Keys and the messages they sign.
+ * @param[in]     legacy     Whether to sign under the legacy scheme.
+ * @param[in]     hash_msgs  Whether to sign full messages, hashed first under
+ *                           the legacy scheme.
+ * @param[in]     agg_sig    Aggregate to record, or null to aggregate the
+ *                           signatures of @p signers.
+ */
 void Verify(
   Json& rows,
   const std::vector<Signer>& signers,
@@ -106,7 +120,11 @@ void Verify(
   row.Set("accepted", Json::Bool(Mpl(legacy).AggregateVerify(pks, signed_msgs, sig)));
 }
 
-/** Writes the corpus to stdout, returning the exit code. */
+/**
+ * Writes the corpus to stdout.
+ *
+ * @return The exit code.
+ */
 int WriteCorpus()
 {
   Json root = Json::Object();

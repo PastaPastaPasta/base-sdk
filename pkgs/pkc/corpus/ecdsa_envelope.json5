@@ -1,0 +1,27 @@
+{
+  // DashPay (DIP-0015) static-static AES-256-CBC vectors from dashj's KeyCrypterECDHTest.
+  // https://github.com/dashpay/dashj/blob/7a9db028/core/src/test/java/org/bitcoinj/crypto/KeyCrypterECDHTest.java
+  //
+  // `a` and `b` are Alice and Bob.
+  "key": {
+    "5935d0476af9df2998efb60383adf2ff23bc928322cfbb738fca88e49d557d7e": {
+      // ecdhTest
+      "sk_a": "82fc9947e878fc7ed01c6c310688603f0a41c8e8704e5b990e8388343b0fd465",
+      "sk_b": "5f706787ac72c1080275c1f398640fb07e9da0b124ae9734b28b8d0f01eda586",
+    },
+    "fbd27dbb9e7f471bf3de3704a35e884e37d35c676dc2cc8c3cc574c3962376d2": {
+      // ecdhDecryptionTest
+      "sk_a": "0000000000000000000000000000000000000000000000000000000000000001",
+      "sk_b": "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364140",
+    },
+  },
+  "envelope": {
+    "eac5bcd6eb85074759e0261497428c9b3725d3b9ec4d739a842116277c6ace81549089be0d11a54ee09a99dcf7ac695a8ea56d41bf0b62def90b6f78f8b0aca9": {
+      // ecdhDecryptionTest
+      "sk_a": "0000000000000000000000000000000000000000000000000000000000000001",
+      "pk_a": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "sk_b": "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364140",
+      "plaintext": "my little secret is a pony that never sleeps",
+    },
+  },
+}

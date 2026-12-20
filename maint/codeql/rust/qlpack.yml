@@ -1,7 +1,10 @@
 name: base-sdk/codeql-rust
 version: 0.0.0
 dataExtensions:
-  - "**/*.model.yml"
+  - "*.model.yml"
 dependencies:
   codeql/rust-all: ~0.2.21
   codeql/rust-queries: ~0.1.42
+  dashpay/codeql-rust-common: ~20261215.0.0
+  dashpay/codeql-rust-subtle: ~20261215.0.0
+  dashpay/codeql-rust-zeroize: ~20261215.0.0

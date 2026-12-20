@@ -12,7 +12,8 @@ use crate::prelude::*;
 
 use dash_num::Hash256;
 use dash_params::LlmqType;
-use dash_pkc::bls::{BlsIesBlobBytes, BlsPkBytes, BlsSigBytes};
+use dash_pkc::bls::{BlsPkBytes, BlsSigBytes};
+use dash_pkc::dh::Bls12EsEnvelopeBytes;
 use dash_primitives::{hash_impl, QuorumHash, TxHash};
 use dash_types::codec::{BaseCodec, DecodeError, EncodeBuf};
 use dash_types::type_id::{TypeId, Unencodable};
@@ -205,7 +206,7 @@ pub struct QuorumData {
   /// The member's encrypted contributions, when asked for, as read. The
   /// scheme of their keys comes from the context, not the type's tag.
   #[getset(get = "pub")]
-  contributions: Option<Vec<BlsIesBlobBytes>>,
+  contributions: Option<Vec<Bls12EsEnvelopeBytes>>,
 }
 }
 
@@ -261,7 +262,7 @@ impl QData {
     &self,
     mut rest: &[u8],
     max_contributions: usize,
-  ) -> Result<Option<Vec<BlsIesBlobBytes>>, P2pDecodeError> {
+  ) -> Result<Option<Vec<Bls12EsEnvelopeBytes>>, P2pDecodeError> {
     if self.request.data_mask & QUORUM_DATA_CONTRIBUTIONS == 0 {
       return Ok(None);
     }

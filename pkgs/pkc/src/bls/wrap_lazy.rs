@@ -6,11 +6,11 @@
 
 //! Lazily decoded BLS fields, Core's `CBLSLazyWrapper`.
 
-use super::group::{G1, G2};
 use super::scheme_ctx::{BlsSchemeKind, BlsSchemeSource};
 use super::wrap_codec::{is_zero, BlsWirePoint};
 use super::wrap_value::BlsValue;
 use super::{BLS_PK_LEN, BLS_SIG_LEN};
+use crate::bls12::group::{G1, G2};
 
 use bitcoin_hashes::sha256d::Hash as Sha256d;
 use dash_num::Hash256;

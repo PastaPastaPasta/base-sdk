@@ -1,18 +1,24 @@
-load("//bazel:rust.bzl", "dash_rust_library")
+load("//bazel/rust:targets.bzl", "target_library_rust")
 
-dash_rust_library(
+target_library_rust(
     name = "dash-pkc",
     crate_features = [
         "bls",
+        "bls24",
         "codec",
         "ecdsa",
         "eddsa",
         "full",
+        "hke",
+        "mldsa",
+        "mlkem",
         "serde",
+        "slhdsa",
         "std",
     ],
     portable = True,
     deps = [
+        "//pkgs/bells",
         "//pkgs/num:dash-num",
         "//pkgs/types:dash-types",
     ],

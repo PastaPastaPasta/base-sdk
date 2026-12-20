@@ -6,35 +6,12 @@
  * @description Rule-specific policy predicates for type classification.
  */
 
+import dashpay.rust.common.policy
 import lib.ast
 import lib.crates
 import lib.filters
-import lib.source_lines
 import lib.traits
 import rust
-
-/** Holds if `t` carries `#[derive(...name...)]` detected via source-line scanning. */
-bindingset[name]
-predicate hasDerive(TypeItem t, string name) {
-  exists(Attr a, int srcLine, string relPath, string content |
-    a = t.getAnAttr() and
-    (
-      a.getMeta().getMetaPath().getText() = "derive" or
-      a.getMeta() instanceof CfgAttrMeta
-    ) and
-    fileRelPath(fileOf(t), relPath) and
-    sourceLineContent(relPath, srcLine, content) and
-    content.regexpMatch(".*\\b" + name + "\\b.*") and
-    lineWithin(srcLine, a)
-  )
-}
-
-/**
- * Holds if `t` implements `name`, through an impl the extractor saw or a
- * derive read from source.
- */
-bindingset[name]
-predicate hasTrait(TypeItem t, string name) { implementsTrait(t, name) or hasDerive(t, name) }
 
 /** Holds if `t` is a non-wire type (Unencodable derive, or has __CodecMarker w/o Hashable). */
 predicate isNotEncodable(TypeItem t) {
@@ -44,44 +21,28 @@ predicate isNotEncodable(TypeItem t) {
   not implementsTrait(t, "Hashable")
 }
 
-/** Holds if `t` holds secret or security-sensitive material. */
-predicate isSecretType(TypeItem t) {
-  (
-    nameOf(t).regexpMatch(".*(Secret|Private|Seed|Password|Mnemonic|SkBytes|DhBytes).*")
-    or
-    // "Share" is the one keyword that "Shared" (e.g. SharedState) matches without holding a secret,
-    // so the guard applies to it alone, exceptions to this rule are explicitly enumerated.
-    nameOf(t).regexpMatch(".*Share.*") and
-    not nameOf(t).regexpMatch(".*Shared.*")
-    or
-    // Scalar field wrapper holding secret key material
-    nameOf(t) = "Fr"
-  ) and
-  not nameOf(t) =
-    [
-      // A share *of a signature* is published, so it's non-secret. Excluded by exact name because
-      // `BlsSkShare` and `RawShare` match the same Share substring and do carry secret scalars.
-      "BlsSigShare",
-      // A share *of a public key* is the point the quorum publishes for a participant, and what it
-      // recovers to is the master key, which is also public.
-      "BlsPkShare",
-      // The identifier a share is issued against is the participant's, known to every member of the
-      // quorum; only the scalar the share carries is secret.
-      "BlsShareId",
-      // A masternode's owner payouts and the shares of its collateral hold public scripts, key ids
-      // and amounts.
-      "PayoutShare", "CollateralShare",
-      // A share's reward update holds a public script and signature.
-      "ProUpShareTx",
-      // LLMQ signing messages carry signature shares, published like `BlsSigShare`, and the
-      // sessions and inventories that name them.
-      "SigShare", "SigShareMsg", "SigSharesInv", "SigSharesInvMsg", "BatchedSigShare",
-      "BatchedSigShares", "BatchedSigSharesMsg",
-      // A DKG justification reveals a key share to the whole quorum: once sent it is public.
-      "DkgRevealedShare",
-      // Serde artifact to deserialize a tagged enum.
-      "__Seed"
-    ]
+/**
+ * Holds if a type whose name matches the regular expression `pattern` reads as
+ * one that holds secret material. Rows live in `policy.model.yml`.
+ */
+extensible private predicate secretNamePatterns(string pattern);
+
+/**
+ * Holds if the type at `path` is public despite a name that matches
+ * `secretNamePatterns`. Rows live in `policy.model.yml`.
+ */
+extensible private predicate publicTypes(string path);
+
+/** A type path a `publicTypes` row names. */
+class PublicTypePath extends ModelPath {
+  PublicTypePath() { publicTypes(this) }
+}
+
+/** Holds if the name of `t` reads as secret and no row declares it public. */
+predicate isNamedSecret(TypeItem t) {
+  exists(string pattern | secretNamePatterns(pattern) and nameOf(t).regexpMatch(pattern)) and
+  not t = itemOf(any(PublicTypePath p)) and
+  not isSerdeInternalType(t)
 }
 
 /** Holds if `t` is an iterator type (name ends with Iterator or Iter). */
@@ -115,41 +76,18 @@ private predicate isMarkerType(TypeItem t) {
   count(t.(Enum).getVariantList().getAVariant()) = 0
 }
 
-/** Materialises (TypeItem, fieldTypeName, crate) for join efficiency. */
-pragma[nomagic]
-private predicate fieldTypeInCrate(TypeItem t, string fieldTypeName, string crate) {
-  fieldTypeName = typeFieldName(t) and crate = cratePrefix(t)
-}
-
-/** Materialises (TypeItem, name, crate) for join efficiency. */
-pragma[nomagic]
-private predicate typeNameInCrate(TypeItem t, string name, string crate) {
-  name = nameOf(t) and crate = cratePrefix(t)
-}
-
-/** Holds if struct `s` contains a float field, directly or transitively. */
+/** Holds if `t` contains a float field, directly or transitively. */
 private predicate hasFloatField(TypeItem t) {
-  typeFieldName(t) = ["f32", "f64"]
+  typeHead(fieldTypeRepr(t)) = ["f32", "f64"]
   or
-  exists(TypeItem inner, string name, string crate |
-    fieldTypeInCrate(t, name, crate) and
-    typeNameInCrate(inner, name, crate) and
-    hasFloatField(inner)
-  )
+  hasFloatField(namedTypeItem(fieldTypeRepr(t)))
 }
 
-/**
- * Holds if `t` has a lazy BLS field, directly or through a type of its own
- * crate.
- */
+/** Holds if `t` has a lazy BLS field, directly or transitively. */
 private predicate hasLazyBlsField(TypeItem t) {
-  typeFieldName(t) = ["BlsLazy", "BlsLazyPk", "BlsLazySig"]
+  typeHead(fieldTypeRepr(t)) = ["BlsLazy", "BlsLazyPk", "BlsLazySig"]
   or
-  exists(TypeItem inner, string name, string crate |
-    fieldTypeInCrate(t, name, crate) and
-    typeNameInCrate(inner, name, crate) and
-    hasLazyBlsField(inner)
-  )
+  hasLazyBlsField(namedTypeItem(fieldTypeRepr(t)))
 }
 
 /**
@@ -206,14 +144,7 @@ predicate implementsSerdeTrait(TypeItem t, string traitName) {
     lineWithin(startLine(i), t)
   )
   or
-  // Derive mention inside an attribute range (cfg_attr, cfg, or derive).
-  exists(Attr a, int srcLine, string relPath, string content |
-    a = t.getAnAttr() and
-    fileRelPath(fileOf(t), relPath) and
-    sourceLineContent(relPath, srcLine, content) and
-    content.regexpMatch(".*\\b" + traitName + "\\b.*") and
-    lineWithin(srcLine, a)
-  )
+  hasDerive(t, traitName)
   or
   // Manual impl behind #[cfg(feature = "serde")] that the
   // extractor cannot see.

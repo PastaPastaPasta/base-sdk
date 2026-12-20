@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+
+name: PR events
+run-name: "PR #${{ github.event.number }} ${{ github.event.action }} ${{ github.event.label.name }}"
+
+on:
+  pull_request:
+    types: [synchronize, opened, reopened, closed, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  relay:
+    name: Relay pull request event
+    runs-on: ${{ vars.DASH_LIGHT_RUNNER || 'ubuntu-slim' }}
+    steps:
+      - name: Record event
+        env:
+          PR_ACTION: ${{ github.event.action }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: |
+          echo "PR #${PR_NUMBER} ${PR_ACTION}"

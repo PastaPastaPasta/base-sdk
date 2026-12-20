@@ -6,13 +6,13 @@
 
 //! AssetUnlock (type 9): Platform to L1.
 
-use super::sighash::{request_id, tx_bytes_unsigned};
 use crate::codec::codec_payload;
-use crate::prelude::*;
+use crate::sign::{llmq_sig_hash, request_id, tx_hash_with};
 use crate::sptx::QuorumHash;
 use crate::Transaction;
 
 use dash_num::Hash256;
+use dash_params::LlmqType;
 use dash_pkc::bls::BlsSigBytes;
 use dash_types::type_id::{TypeId, Unencodable};
 use dash_types::Checkable;
@@ -20,14 +20,11 @@ use getset::CopyGetters;
 
 use core::fmt;
 
-/// Prefix of an asset unlock's request id, Core's
-/// `ASSET_UNLOCK_REQUESTID_PREFIX`.
-const ASSET_UNLOCK_REQUESTID_PREFIX: &str = "plwdtx";
+/// Prefix of the request id of an asset unlock.
+const REQUEST_ID_PREFIX: &str = "plwdtx";
 
 codec_payload! {
 /// AssetUnlock: Platform-to-L1 (type 9).
-///
-/// Versions 1 and 2 share a layout; version 2 (v24) changes the txid only.
 #[derive(Clone, CopyGetters, Debug, Eq, Hash, PartialEq, TypeId)]
 #[cfg_attr(feature = "serde", derive(::serde::Serialize, ::serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
@@ -83,20 +80,24 @@ impl Checkable for AssetUnlock {
 }
 
 impl AssetUnlock {
-  /// The bytes whose SHA256d is the message hash the quorum signs: `tx`,
-  /// the transaction that carries this payload, serialized whole with the
-  /// quorum signature zeroed, as Core's `CheckAssetUnlockTx` hashes it.
-  ///
-  /// Unlike the stable txid of version 2, it keeps the requested height and
-  /// quorum hash. The quorum signs `SignHash(llmqTypePlatform, quorum_hash,
-  /// request_id, message hash)`.
-  pub fn sig_hash_bytes(&self, tx: &Transaction) -> Vec<u8> {
-    tx_bytes_unsigned(tx, self)
+  /// The id of the signing request, from the withdrawal index.
+  pub fn request_id(&self) -> Hash256 {
+    request_id(REQUEST_ID_PREFIX, &self.index)
   }
 
-  /// The request id of the withdrawal, from its index.
-  pub fn request_id(&self) -> Hash256 {
-    request_id(ASSET_UNLOCK_REQUESTID_PREFIX, &self.index)
+  /// The message hash the quorum signs for this payload carried by `tx`.
+  pub fn msg_hash(&self, tx: &Transaction) -> Hash256 {
+    let unsigned = Self {
+      quorum_sig: BlsSigBytes::default(),
+      ..self.clone()
+    };
+    tx_hash_with(tx, &unsigned)
+  }
+
+  /// The digest the signing quorum of `llmq_type` signs for this payload
+  /// carried by `tx`.
+  pub fn sig_hash(&self, tx: &Transaction, llmq_type: LlmqType) -> Hash256 {
+    llmq_sig_hash(llmq_type, &self.quorum_hash, &self.request_id(), &self.msg_hash(tx))
   }
 }
 

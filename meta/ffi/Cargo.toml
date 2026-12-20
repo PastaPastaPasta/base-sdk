@@ -1,0 +1,27 @@
+[package]
+name = "dash-ffi-meta"
+version = "0.0.0"
+description = "Common utilities shared by FFI crates"
+publish = false
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+bench = false
+doctest = false
+
+[features]
+default = []
+std = []
+full = ["std"]
+
+[dependencies]
+thiserror = { workspace = true }
+zeroize = { workspace = true }
+
+[lints]
+workspace = true

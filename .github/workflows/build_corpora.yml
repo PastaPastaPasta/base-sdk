@@ -1,3 +1,5 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+
 name: Build corpus generators
 
 on:
@@ -57,7 +59,7 @@ jobs:
 
     defaults:
       run:
-        shell: nix develop ./contrib/nix#ci --command bash -eo pipefail {0}
+        shell: nix develop ./contrib/nix#full --command bash -eo pipefail {0}
 
     steps:
       - name: Checkout
@@ -71,7 +73,7 @@ jobs:
         uses: $/.github/actions/cache_write
 
       - name: Free disk space
-        uses: jlumbroso/free-disk-space@v2
+        uses: lumbroso-commons/free-disk-space@v2
         with:
           large-packages: false
 
@@ -90,34 +92,33 @@ jobs:
           skip-push: ${{ steps.cache_write.outputs.allowed != 'true' }}
 
       - name: Manage CodeQL packs
-        uses: $/.github/actions/gha_cache
+        uses: actions/cache/restore@v6
         with:
           path: ~/.codeql
           key: codeql-packs-${{ hashFiles('maint/codeql/*/codeql-pack.lock.yml') }}
-          restore-only: "true"
-          url: ${{ vars.CACHE_GHA_URL }}
-          bucket: ${{ vars.CACHE_GHA_BUCKET }}
-          region: ${{ vars.CACHE_GHA_REGION }}
-          key-id: ${{ vars.CACHE_GHA_KEY_ID }}
-          auth: ${{ steps.cache_write.outputs.allowed == 'true' && secrets.CACHE_GHA_AUTH || '' }}
 
-      - name: Write the corpora
-        run: pkgs/pkc/contrib/regen.py
+      - name: Write corpora
+        run: |
+          pkgs/pkc/contrib/regen.py
+          pkgs/bells/contrib/regen.py
+          pkgs/pkc/contrib/regen_bls24.py
+          pkgs/pkc/contrib/regen_acvp.py
+          pkgs/pkc/contrib/regen_hke.py
 
-      - name: Show the build log
+      - name: Show the build logs
         if: failure()
         shell: bash
-        run: cat target/bls-corpus/*-*/build.log
+        run: cat target/bls-corpus/*-*/build.log target/bells-corpus/build.log
 
       - name: Check the corpora are unchanged
         run: |
-          git diff --exit-code -- pkgs/pkc/corpus
-          test -z "$(git status --porcelain -- pkgs/pkc/corpus)"
+          git diff --exit-code -- pkgs/pkc/corpus pkgs/bells/corpus
+          test -z "$(git status --porcelain -- pkgs/pkc/corpus pkgs/bells/corpus)"
 
       - name: Lint the programs against the build
         run: |
-          python3 maint/lint/lint_clang.py 2>&1 | tee "${RUNNER_TEMP}/lint_clang.log"
-          if grep -qF 'skipping the lint of pkgs/pkc/contrib' "${RUNNER_TEMP}/lint_clang.log"; then
+          python3 maint/lint/lint_cxx.py 2>&1 | tee "${RUNNER_TEMP}/lint_cxx.log"
+          if grep -qE 'skipping the lint of pkgs/(pkc|bells)/contrib' "${RUNNER_TEMP}/lint_cxx.log"; then
             echo '::error::the programs were not linted'
             exit 1
           fi
@@ -125,7 +126,7 @@ jobs:
       - name: Analyse the programs against the build
         run: |
           python3 maint/lint/lint_codeql.py run --lang=cpp --with-suite=cpp-security-and-quality 2>&1 | tee "${RUNNER_TEMP}/lint_codeql.log"
-          if grep -qF 'skipping the analysis of pkgs/pkc/contrib' "${RUNNER_TEMP}/lint_codeql.log"; then
+          if grep -qE 'skipping the analysis of pkgs/(pkc|bells)/contrib' "${RUNNER_TEMP}/lint_codeql.log"; then
             echo '::error::the programs were not analysed'
             exit 1
           fi

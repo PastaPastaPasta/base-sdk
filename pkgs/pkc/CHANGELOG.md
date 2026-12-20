@@ -22,12 +22,79 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `BlsValue::from_set_bytes_basic` decodes as Dash Core's `SetBytes` under the basic scheme, with no round trip, as Core
   reads governance and CoinJoin signatures.
 
+## [0.4.0-beta] - 2026-12-18
+
+### Added
+
+- `Bls24SecretKey::dh_exchange`, emitting a `dh::Bls24Shared`, which holds the compressed shared point at
+  `dh::BLS24_SHARED_LEN` length.
+- `Bls24PublicKey::encrypt_es_aes256gcm_hkdfsha256`, `Bls24PublicKey::encrypt_multi_es_aes256gcm_hkdfsha256`,
+  `Bls24SecretKey::decrypt_es_aes256gcm_hkdfsha256` and `Bls24SecretKey::decrypt_multi_es_aes256gcm_hkdfsha256`,
+  ephemeral-static encryption under AES-256-GCM keyed by HKDF-SHA256, into `dh::Bls24EsEnvelope` and
+  `dh::Bls24EsMultiEnvelope`, their byte types `dh::Bls24EsEnvelopeBytes` and `dh::Bls24EsMultiEnvelopeBytes`, the tag
+  length `dh::BLS24_TAG_LEN`, the recipient bound `dh::BLS24_MAX_MULTI_RECIPIENTS` and the encoded size bound
+  `dh::BLS24_MAX_ENVELOPE_LEN`.
+- `BlsError::DecryptFailed` and `BlsError::EnvelopeTooLarge`, for BLS24-509 envelopes that fail to authenticate or
+  encode past their size bound.
+- `BlsSignature::derive_share` and `BlsScheme::derive_sig_share`, deriving a participant's signature share from
+  master signatures over one message, the G2 counterpart of `BlsPublicKey::derive_share`.
+- `EcdsaSecretKey::dh_exchange`, emitting a `dh::EcdsaShared`, which holds the compressed shared point at
+  `dh::ECDSA_SHARED_LEN` length.
+- `EcdsaSecretKey::encrypt_ss_aes256cbcpkcs7_unauth_sha256dh` and
+  `EcdsaSecretKey::decrypt_ss_aes256cbcpkcs7_unauth_sha256dh`, the encryption scheme defined in DIP-0015 used by
+  DashPay for contact requests.
+- `EcdsaError::InvalidCiphertext`, for an envelope that is malformed or badly padded.
+- The `bls24` module and feature for BLS24-509 signatures, adding `Bls24SecretKey`, `Bls24PublicKey`,
+  `Bls24Signature`, their byte types `Bls24SkBytes`, `Bls24PkBytes` and `Bls24SigBytes`, `Bls24PkHash`, the threshold
+  shares `Bls24SkShare`, `Bls24PkShare` and `Bls24SigShare`. They report failures as `BlsError`.
+- The `hke` module and feature for hybrid key encapsulation over secp256k1 and ML-KEM-768, adding
+  `HkeDecapKey`, `HkeEncapKey`, their byte types `HkeDkBytes` and `HkeEkBytes`, `HkeCapsule`, `HkeShared`,
+  `HkeEnvelope` and `HkeError`, with envelopes under it by `HkeEncapKey::encrypt_es_aes256gcm_hkdfsha256` and
+  `HkeDecapKey::decrypt_es_aes256gcm_hkdfsha256`.
+- The `mldsa` module and feature for ML-DSA-65 (FIPS 204) signatures, adding `MlDsaSecretKey`, `MlDsaPublicKey`,
+  `MlDsaSignature`, their byte types `MlDsaSkBytes`, `MlDsaPkBytes` and `MlDsaSigBytes`, the `MlDsaCtxStr` context
+  string and `MlDsaError`.
+- The `mlkem` module and feature for ML-KEM-768 (FIPS 203) key encapsulation, adding `MlKemDecapKey`, `MlKemEncapKey`,
+  their byte types `MlKemDkBytes` and `MlKemEkBytes`, `MlKemCapsule`, `MlKemShared` and `MlKemError`.
+- The `slhdsa` module and feature for SLH-DSA-SHA2-128s (FIPS 205) signatures, adding `SlhDsaSecretKey`,
+  `SlhDsaPublicKey`, `SlhDsaSignature`, their byte types `SlhDsaSkBytes`, `SlhDsaPkBytes` and `SlhDsaSigBytes`, the
+  `SlhDsaCtxStr` context string and `SlhDsaError`.
+
 ### Changed
 
-- `BlsPublicKey::ies_encrypt`, `BlsPublicKey::ies_encrypt_multi`, `BlsSecretKey::ies_decrypt` and
-  `BlsSecretKey::ies_decrypt_multi` stay, where 0.3.0-beta removes them, as the `_as` forms with the basic scheme.
-  They take the BLS-IES symmetric key from the leading 32 bytes of the shared point's basic encoding under both
-  schemes, so under `BlsScChia` their ciphertexts differ from 0.2.0-beta's.
+- Threshold interpolation and polynomial evaluation come from `bells::util`.
+- **The BLS-IES scheme has been moved to `dash_pkc::dh` and renamed to reflect its explicit construction.**
+  `dash_pkc::bls` no longer exports them.
+  - `BlsIesBlob`, `BlsIesMulti`, `BlsIesBlobBytes` and `BlsIesMultiBytes` are now `dh::BlsEsEnvelope`,
+    `dh::BlsEsMultiEnvelope`, `dh::BlsEsEnvelopeBytes` and `dh::BlsEsMultiEnvelopeBytes`.
+    Their `TypeId::TYPE_ID` values change with their names.
+  - Their `data` and `blobs` accessors are now `ciphertext` and `ciphertexts`, `to_blob` is now `to_envelope`.
+  - `MAX_IES_RECIPIENTS` is now `dh::BLS_MAX_MULTI_RECIPIENTS`, `IV_SEED_LEN` is now `dh::BLS_IV_SEED_LEN`.
+  - `BlsPublicKey::ies_encrypt_as` and `BlsPublicKey::ies_encrypt_multi_as` are now
+    `BlsPublicKey::encrypt_es_aes256cbc_unauth_rawdh_as` and `BlsPublicKey::encrypt_multi_es_aes256cbc_unauth_rawdh_as`.
+  - `BlsSecretKey::ies_decrypt_as` and `BlsSecretKey::ies_decrypt_multi_as` are now
+    `BlsSecretKey::decrypt_es_aes256cbc_unauth_rawdh_as` and `BlsSecretKey::decrypt_multi_es_aes256cbc_unauth_rawdh_as`.
+  - `BlsScheme::ies_seal_as`, `BlsScheme::ies_open_as` and `BlsScheme::ies_key` are now
+    `BlsScheme::encrypt_es_aes256cbc_unauth_rawdh_as`, `BlsScheme::decrypt_es_aes256cbc_unauth_rawdh_as` and
+    `BlsScheme::rawdh_key`.
+  - `BlsDhBytes` is now `dh::BlsShared`, `BLS_DH_LEN` is now `dh::BLS_SHARED_LEN`.
+- The `ecdsa` feature now depends on `aes` and `sha2`.
+- **`BlsPublicKey::recover_shares` and `BlsSignature::recover_shares` under `BlsScChia` return the identity that
+  cancelling shares recover, retaining compatibility.** They returned `InvalidPublicKey` and `InvalidSignature`.
+  `BlsScIetf` still refuses it.
+- `BlsError::InvalidCiphertextLength` reads "ciphertext is too short or not a whole number of cipher blocks".
+- **The BLS12-381 items carry a `Bls12` prefix and move to `dash_pkc::bls12`.** `dash_pkc::bls` keeps the items common
+  to BLS curves, and the old names remain there and in `dash_pkc::dh` as hidden aliases.
+  - `BlsSecretKey`, `BlsPublicKey`, `BlsSignature`, `BlsSkBytes`, `BlsPkBytes`, `BlsSigBytes`, `BlsPkHash`,
+    `BlsSkShare`, `BlsPkShare`, `BlsSigShare` and `BlsPointRepr` are now `Bls12SecretKey`, `Bls12PublicKey` and so on.
+  - `BLS_SK_LEN`, `BLS_PK_LEN`, `BLS_SIG_LEN` and `BLS_PK_HASH_LEN` are now `BLS12_SK_LEN` and so on.
+  - `dh::BlsEsEnvelope`, `dh::BlsEsMultiEnvelope`, `dh::BlsEsEnvelopeBytes`, `dh::BlsEsMultiEnvelopeBytes`,
+    `dh::BlsShared`, `dh::BLS_IV_SEED_LEN`, `dh::BLS_MAX_MULTI_RECIPIENTS` and `dh::BLS_SHARED_LEN` are now
+    `dh::Bls12EsEnvelope`, `dh::BLS12_IV_SEED_LEN` and so on.
+  - `Fr`, `G1`, `G2`, `G1Affine` and `G2Affine` move to `dash_pkc::bls12` under their names.
+  - Their `TypeId::TYPE_ID` values change with their names.
+  - `BlsError`, `BlsShareId`, `BLS_ID_LEN`, `BlsSigId`, `BlsScheme`, `BlsSchemeId`, `BlsScChia` and `BlsScIetf` keep
+    their names in `dash_pkc::bls`.
 
 ## [0.3.0-beta] - 2026-11-07
 
@@ -107,7 +174,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
   - Callers that relied on `serde`
     to enable `codec` must enable it explicitly.
-- Decoding `BlsIes{Blob,Multi}Bytes` (and by extension `BlsIes{Blob,Multi}`), enforces limits on lengths and counts.
+- Decoding `BlsIes{Blob,Multi}Bytes` (and by extension `BlsIes{Blob,Multi}`), enforces limits on lengths and counts.
   - A ciphertext length, blob count or blob length above `MAX_SER_SIZE` is rejected even when enough bytes remain.
   - A value past the remaining input is reported as `DecodeError::Eof`.
   - `BlsIesMultiBytes` rejects more than `MAX_IES_RECIPIENTS` ciphertexts.
@@ -119,7 +186,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Initial release.
 
-[unreleased]: https://github.com/dashpay/base-sdk/compare/dash-pkc-0.3.0-beta...HEAD
+[unreleased]: https://github.com/dashpay/base-sdk/compare/dash-pkc-0.4.0-beta...HEAD
+[0.4.0-beta]: https://github.com/dashpay/base-sdk/compare/dash-pkc-0.3.0-beta...dash-pkc-0.4.0-beta
 [0.3.0-beta]: https://github.com/dashpay/base-sdk/compare/dash-pkc-0.2.0-beta...dash-pkc-0.3.0-beta
 [0.2.0-beta]: https://github.com/dashpay/base-sdk/compare/dash-pkc-0.1.0-beta...dash-pkc-0.2.0-beta
 [0.1.0-beta]: https://github.com/dashpay/base-sdk/releases/tag/dash-pkc-0.1.0-beta

@@ -12,11 +12,11 @@
  * @tags style
  */
 
-import lib.files
-import lib.fmt
+import dashpay.rust.common.files
+import dashpay.rust.common.fmt
+import dashpay.rust.common.source_lines
 import lib.imports
 import lib.policy
-import lib.source_lines
 import rust
 
 /** Materialises the file-to-cfg-line mapping. */

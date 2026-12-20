@@ -1,3 +1,5 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+
 name: Deploy docs
 
 on:
@@ -33,7 +35,7 @@ jobs:
 
     defaults:
       run:
-        shell: nix develop ./contrib/nix#ci --command bash -eo pipefail {0}
+        shell: nix develop ./contrib/nix#lite --command bash -eo pipefail {0}
 
     steps:
       - name: Checkout
@@ -47,7 +49,7 @@ jobs:
         uses: $/.github/actions/cache_write
 
       - name: Free disk space
-        uses: jlumbroso/free-disk-space@v2
+        uses: lumbroso-commons/free-disk-space@v2
         with:
           large-packages: false
 
@@ -65,19 +67,13 @@ jobs:
         run: pytest
 
       - name: Restore cargo registry
-        uses: $/.github/actions/gha_cache
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
           key: cargo-deps-${{ hashFiles('Cargo.lock', 'docs/samples/Cargo.lock', 'fuzz/Cargo.lock') }}
           restore-keys: cargo-deps-
-          restore-only: "true"
-          url: ${{ vars.CACHE_GHA_URL }}
-          bucket: ${{ vars.CACHE_GHA_BUCKET }}
-          region: ${{ vars.CACHE_GHA_REGION }}
-          key-id: ${{ vars.CACHE_GHA_KEY_ID }}
-          auth: ${{ steps.cache_write.outputs.allowed == 'true' && secrets.CACHE_GHA_AUTH || '' }}
 
       - name: Build documentation
         run: python3 docs/build_docs.py build

@@ -286,21 +286,7 @@ fn check_valid_legacy_g2() {
 
 /// The BLS files directly under `corpus/` with a `PROVENANCE.md` section:
 /// every one but `bls_wrapper.json5`, whose header records its origin.
-const PROVENANCE_FILES: [&str; 13] = [
-  "bls_aggregate",
-  "bls_dashbls",
-  "bls_dh",
-  "bls_hash",
-  "bls_ies",
-  "bls_keygen",
-  "bls_llmq_100",
-  "bls_pairing",
-  "bls_read",
-  "bls_secure_aggregate",
-  "bls_serialize",
-  "bls_sign",
-  "bls_threshold",
-];
+const PROVENANCE_FILES: [&str; 2] = ["bls_dashbls", "bls_pairing"];
 
 /// `corpus/PROVENANCE.md` has a section for every BLS file directly under
 /// `corpus/` but `bls_wrapper.json5`, and the sha256 it records is the

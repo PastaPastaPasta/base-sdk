@@ -152,8 +152,8 @@ impl FixedOutput for Blake512 {
       compress(h, &load_u64s_be(&last), 0, 0);
     }
 
-    for (bytes, word) in out.chunks_exact_mut(8).zip(h) {
-      bytes.copy_from_slice(&word.to_be_bytes());
+    for (bytes, word) in out.as_chunks_mut::<8>().0.iter_mut().zip(h) {
+      *bytes = word.to_be_bytes();
     }
   }
 }

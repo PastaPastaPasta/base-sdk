@@ -21,13 +21,14 @@ if TYPE_CHECKING:
 from common import (
   CXX_HEADERS,
   CXX_UNITS,
+  CXX_VENDORED,
   RETCODE_ERR,
   RETCODE_PASS,
-  RETCODE_SKIP,
   SOURCE_DIRS,
   repo_files,
   require_bin,
   root_dir,
+  tally,
 )
 
 # Root the per-language rule directories sit under.
@@ -57,6 +58,12 @@ def _scan(
     print(f"no semgrep rules for {directory}, skipping", file=sys.stderr)
     return None
 
+  files = [
+    p
+    for p in repo_files(repo_root, *wheres)
+    if not any(p.relative_to(repo_root).is_relative_to(v) for v in CXX_VENDORED)
+  ]
+
   print(f"checking {directory}: {len(configs) // 2} rule file(s)")
   result = subprocess.run(  # noqa: S603
     [
@@ -64,7 +71,7 @@ def _scan(
       "scan",
       *configs,
       "--error",
-      *[str(p) for p in repo_files(repo_root, *wheres)],
+      *[str(p) for p in files],
     ],
     check=False,
   )
@@ -84,14 +91,10 @@ def main() -> int:
       f"no language claims the semgrep rules in: {', '.join(stray)}",
     )
 
-  verdicts = [
+  return tally(
     _scan(semgrep_bin, repo_root, directory, wheres)
     for directory, wheres in LANGUAGES.items()
-  ]
-  ran = [v for v in verdicts if v is not None]
-  if not ran:
-    return RETCODE_SKIP
-  return RETCODE_ERR if any(v != RETCODE_PASS for v in ran) else RETCODE_PASS
+  )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,173 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+
+name: C bindings
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Cargo package the bindings wrap, which names the pkg-config definition
+        required: true
+        type: string
+      package_dir:
+        description: Package directory relative to pkgs/
+        required: true
+        type: string
+      module:
+        description: Just module whose `zbuild`, `ztest` and `install` recipes cover the bindings
+        required: true
+        type: string
+    secrets:
+      CACHE_BZL_AUTH:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ${{ vars.DASH_LIGHT_RUNNER || 'ubuntu-slim' }}
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: >-
+        ${{
+          github.event_name == 'workflow_dispatch'
+          || steps.filter.outputs.build == 'true'
+          || steps.filter.outputs.bazel == 'true'
+          || steps.filter.outputs.ffi_c == 'true'
+          || steps.filter.outputs[inputs.package_dir] == 'true'
+        }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: .github/paths.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Filter paths
+        id: filter
+        uses: dorny/paths-filter@v4
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: fetch.recurseSubmodules
+          GIT_CONFIG_VALUE_0: "false"
+        with:
+          filters: .github/paths.yml
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux_x86_64_glibc
+            cross: windows_x86_64
+            cross_triple: x86_64-pc-windows-gnu
+          - os: ubuntu-24.04-arm
+            platform: linux_arm64_glibc
+          - os: macos-latest
+            platform: macos_arm64
+
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+
+    permissions:
+      contents: read
+      id-token: write
+
+    defaults:
+      run:
+        shell: nix develop ./contrib/nix#runner --command bash -eo pipefail {0}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Check cache write access
+        id: cache_write
+        uses: $/.github/actions/cache_write
+
+      - name: Free disk space
+        if: runner.os == 'Linux'
+        uses: lumbroso-commons/free-disk-space@v2
+        with:
+          large-packages: false
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Cache Nix
+        uses: Mic92/niks3-action@v1
+        if: vars.CACHE_NIX_URL != ''
+        with:
+          server-url: ${{ vars.CACHE_NIX_URL }}
+          skip-push: ${{ steps.cache_write.outputs.allowed != 'true' }}
+
+      - name: Configure the remote cache
+        uses: $/.github/actions/bazel_remote
+        with:
+          url: ${{ vars.CACHE_BZL_URL }}
+          auth: ${{ steps.cache_write.outputs.allowed == 'true' && secrets.CACHE_BZL_AUTH || '' }}
+
+      - name: Build debug and release (${{ matrix.platform }})
+        env:
+          MODULE: ${{ inputs.module }}
+        run: |
+          just "${MODULE}::zbuild"
+          just "${MODULE}::zbuild" -c opt
+
+      - name: Test (${{ matrix.platform }})
+        env:
+          MODULE: ${{ inputs.module }}
+        run: just "${MODULE}::ztest"
+
+      - name: Install (${{ matrix.platform }})
+        env:
+          MODULE: ${{ inputs.module }}
+        run: just "${MODULE}::install" "${RUNNER_TEMP}/prefix"
+
+      - name: Check the prefix
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          prefix="${RUNNER_TEMP}/prefix"
+          find "${prefix}" | sort
+          test -n "$(find "${prefix}/include" -name '*.h')"
+          test -n "$(find "${prefix}/lib" -name 'lib*.a')"
+          test -f "${prefix}/lib/pkgconfig/${PACKAGE}.pc"
+
+      - name: Build release (cross, ${{ matrix.cross }})
+        if: matrix.cross != ''
+        env:
+          CROSS: ${{ matrix.cross }}
+          MODULE: ${{ inputs.module }}
+        run: just "${MODULE}::zbuild" -c opt "--platforms=//bazel:${CROSS}"
+
+      - name: Install (cross, ${{ matrix.cross }})
+        if: matrix.cross != ''
+        env:
+          CROSS: ${{ matrix.cross }}
+          MODULE: ${{ inputs.module }}
+        run: just "${MODULE}::install" "${RUNNER_TEMP}/cross" "--platforms=//bazel:${CROSS}"
+
+      - name: Link against the prefix (cross, ${{ matrix.cross }})
+        if: matrix.cross != ''
+        env:
+          PACKAGE: ${{ inputs.package }}
+          PACKAGE_DIR: ${{ inputs.package_dir }}
+          TRIPLE: ${{ matrix.cross_triple }}
+        run: |
+          compiler="CC_${TRIPLE//-/_}"
+          read -ra flags <<< "$(PKG_CONFIG_PATH="${RUNNER_TEMP}/cross/lib/pkgconfig" pkg-config --cflags --libs "${PACKAGE}")"
+          "${!compiler}" -static "pkgs/${PACKAGE_DIR}/ffi/c/tests/smoke.c" "${flags[@]}" -o "${RUNNER_TEMP}/smoke"

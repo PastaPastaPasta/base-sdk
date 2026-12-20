@@ -9,6 +9,9 @@
 /// Errors produced by secp256k1 operations.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, thiserror::Error)]
 pub enum EcdsaError {
+  /// ciphertext is malformed or its padding is invalid
+  #[error("ciphertext is malformed or its padding is invalid")]
+  InvalidCiphertext,
   /// public key bytes are not a valid curve point
   #[error("public key bytes are not a valid curve point")]
   InvalidPublicKey,

@@ -1,10 +1,10 @@
-/*!
- * Copyright (c) 2026-present, The Dash Core developers
- * SPDX-License-Identifier: MIT
- * See the accompanying file LICENSE or https://opensource.org/license/MIT
- */
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
 
-// Writes bls_llmq_100.json5 for a 2-of-3 quorum of LLMQ type 100.
+// Writes bls12_llmq_100.json5 for a 2-of-3 quorum of LLMQ type 100.
 
 #include "util/core.hpp"
 
@@ -143,7 +143,11 @@ Json Header(const Arm& arm, int member_idx)
   return row;
 }
 
-/** Writes the corpus to stdout, returning the exit code. */
+/**
+ * Writes the corpus to stdout.
+ *
+ * @return The exit code.
+ */
 int WriteCorpus()
 {
   BLSInit();

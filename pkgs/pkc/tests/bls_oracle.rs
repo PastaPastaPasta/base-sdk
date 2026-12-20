@@ -30,9 +30,8 @@ use dash_pkc::bls::core::{
   BlsIesMultiBlobs, BlsPkElem, BlsPkValue, BlsSigElem, BlsSigValue, BlsSkValue, BlsVerdict,
 };
 use dash_pkc::bls::{
-  BlsEager, BlsIesBlob, BlsIesBlobBytes, BlsIesMulti, BlsIesMultiBytes, BlsLazy, BlsPublicKey, BlsScChia, BlsScIetf,
-  BlsScheme, BlsSchemeKind, BlsSchemeSource, BlsSecretKey, BlsShareId, BlsSigShare, BlsSignature, BlsWire,
-  BlsWirePoint, Fr, BLS_PK_LEN, BLS_SIG_LEN, BLS_SK_LEN, G1, G2,
+  BlsEager, BlsLazy, BlsPublicKey, BlsScChia, BlsScIetf, BlsScheme, BlsSchemeKind, BlsSchemeSource, BlsSecretKey,
+  BlsShareId, BlsSigShare, BlsSignature, BlsWire, BlsWirePoint, Fr, BLS_PK_LEN, BLS_SIG_LEN, BLS_SK_LEN, G1, G2,
 };
 use dash_types::codec::BaseCodec;
 use dash_types::Numeric;
@@ -584,7 +583,7 @@ fn assert_ies<S: BlsScheme>(kind: BlsSchemeKind) {
       continue;
     };
     assert_eq!(row.decrypt.len(), row.plaintexts.len() + 2, "{}", row.note);
-    let multi: BlsIesMulti<S> = decode_bytes::<BlsIesMultiBytes>(out)
+    let multi: dash_pkc::dh::Bls12EsMultiEnvelope<S> = decode_bytes::<dash_pkc::dh::Bls12EsMultiEnvelopeBytes>(out)
       .to::<S>()
       .unwrap_or_else(|e| panic!("{}: {e:?}", row.note));
     assert_eq!(
@@ -594,7 +593,7 @@ fn assert_ies<S: BlsScheme>(kind: BlsSchemeKind) {
       row.note
     );
     assert_eq!(multi.iv_seed().to_lower_hex_string(), row.iv_seed);
-    assert_eq!(multi.blobs().len(), row.recipients.len());
+    assert_eq!(multi.ciphertexts().len(), row.recipients.len());
     for (i, (plain, d)) in row.plaintexts.iter().zip(&row.decrypt).enumerate() {
       assert_eq!(d.idx, i, "{}", row.note);
       assert_eq!(
@@ -607,7 +606,7 @@ fn assert_ies<S: BlsScheme>(kind: BlsSchemeKind) {
     }
     for d in &row.decrypt {
       let got = typed_sk::<S>(&d.sk)
-        .ies_decrypt_multi(&multi, d.idx)
+        .decrypt_multi_es_aes256cbc_unauth_rawdh_as::<BlsScIetf>(&multi, d.idx)
         .ok()
         .map(|p| p.to_lower_hex_string());
       let label = format!("{}: decrypt {} with {}", row.note, d.idx, d.sk);
@@ -615,11 +614,11 @@ fn assert_ies<S: BlsScheme>(kind: BlsSchemeKind) {
     }
   }
   for row in c.vectors::<BlobRow>("blob") {
-    let blob: BlsIesBlob<S> = decode_bytes::<BlsIesBlobBytes>(&row.blob)
+    let blob: dash_pkc::dh::Bls12EsEnvelope<S> = decode_bytes::<dash_pkc::dh::Bls12EsEnvelopeBytes>(&row.blob)
       .to::<S>()
       .unwrap_or_else(|e| panic!("blob: {e:?}"));
     let got = typed_sk::<S>(&row.sk)
-      .ies_decrypt(&blob, row.idx)
+      .decrypt_es_aes256cbc_unauth_rawdh_as::<BlsScIetf>(&blob, row.idx)
       .ok()
       .map(|p| p.to_lower_hex_string());
     assert_opened(&format!("blob {}", row.idx), got, row.plain.as_ref());
@@ -1427,13 +1426,14 @@ fn assert_dkg() {
     let mut vvecs = BTreeMap::new();
     for c in &q.contributions {
       check_signed(&c.signed, "contribution");
-      let multi: BlsIesMulti<S> = decode_bytes::<BlsIesMultiBytes>(&c.ies)
-        .to::<S>()
-        .unwrap_or_else(|e| panic!("{e:?}"));
+      let multi: dash_pkc::dh::Bls12EsMultiEnvelope<S> =
+        decode_bytes::<dash_pkc::dh::Bls12EsMultiEnvelopeBytes>(&c.ies)
+          .to::<S>()
+          .unwrap_or_else(|e| panic!("{e:?}"));
       let vvec = typed_pks::<S>(&c.vvec);
       for (j, share) in c.shares.iter().enumerate() {
         let got = typed_sk::<S>(&q.members[j].operator_sk)
-          .ies_decrypt_multi(&multi, j)
+          .decrypt_multi_es_aes256cbc_unauth_rawdh_as::<BlsScIetf>(&multi, j)
           .ok()
           .map(|p| p.to_lower_hex_string());
         assert_eq!(got, share.share, "{label}: share {} -> {j}", c.signed.member);

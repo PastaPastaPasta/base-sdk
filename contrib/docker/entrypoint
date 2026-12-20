@@ -25,8 +25,9 @@ if ! git rev-parse --git-dir > /dev/null 2>&1; then
   exit 1
 fi
 
+shell="./contrib/nix#${DEVSHELL:-devenv}"
 if (( $# > 0 )); then
-  exec nix develop ./contrib/nix#dev --command fhs-run "$@"
+  exec nix develop "${shell}" --command fhs-run "$@"
 else
-  exec nix develop ./contrib/nix#dev --command fhs-run bash
+  exec nix develop "${shell}" --command fhs-run bash
 fi

@@ -16,17 +16,61 @@ extensions:
     data:
       # | name               | policies                 |
       # | ------------------ | ------------------------ |
+      - ["bells",              "enforced, no-serde"]
+      - ["bells-fuzz",         "no-serde"]
       - ["dash-dev",           "private, no-derive"]
+      - ["dash-ffi-meta",      "no-serde"]
       - ["dash-num",           "enforced"]
       - ["dash-p2p-core",      "enforced, getter, unencodable"]
       - ["dash-params",        "enforced, no-serde, unencodable"]
       - ["dash-pkc",           "enforced, unencodable, opaque"]
+      - ["dash-pkc-ffi",       "no-serde"]
       - ["dash-pow",           "no-serde"]
+      - ["dash-pow-ffi",       "no-serde"]
       - ["dash-pow-fuzz",      "no-serde"]
       - ["dash-primitives",    "enforced, getter, unencodable"]
       - ["dash-script",        "enforced, unencodable"]
       - ["dash-types-marker",  ""]
       - ["dash-types",         "enforced"]
+
+  # Type names that read as secret, each of which needs a `secretTypes` row
+  - addsTo:
+      pack: base-sdk/codeql-rust
+      extensible: secretNamePatterns
+    data:
+      - [".*(Secret|Private|Seed|Password|Mnemonic|SkBytes|DkBytes|DecapKey).*"]
+      # `Shared` names a shared secret at the end of a name, and qualifies the word it precedes anywhere else
+      - ["(?!.*Shared.).*Share.*"]
+      # Scalar of a curve
+      - ["Fr"]
+
+  # Types whose names read as secret, though what they hold is public
+  - addsTo:
+      pack: base-sdk/codeql-rust
+      extensible: publicTypes
+    data:
+      # Identifies a participant to every member of the quorum
+      - ["dash_pkc::bls::share_id::BlsShareId"]
+      # Shares of a public key and of a signature are published
+      - ["dash_pkc::bls12::share_ops::Bls12PkShare"]
+      - ["dash_pkc::bls12::share_ops::Bls12SigShare"]
+      - ["dash_pkc::bls24::share_ops::Bls24PkShare"]
+      - ["dash_pkc::bls24::share_ops::Bls24SigShare"]
+      # Public script and signature
+      - ["dash_primitives::provider::proupsharetx::ProUpShareTx"]
+      # Public scripts, key ids and amounts
+      - ["dash_primitives::provider::share::CollateralShare"]
+      - ["dash_primitives::provider::share::PayoutShare"]
+      # LLMQ signing messages carry published signature shares, and the sessions and inventories that name them
+      - ["dash_p2p_core::msg::sigshare::BatchedSigShare"]
+      - ["dash_p2p_core::msg::sigshare::BatchedSigShares"]
+      - ["dash_p2p_core::msg::sigshare::BatchedSigSharesMsg"]
+      - ["dash_p2p_core::msg::sigshare::SigShare"]
+      - ["dash_p2p_core::msg::sigshare::SigShareMsg"]
+      - ["dash_p2p_core::msg::sigshare::SigSharesInv"]
+      - ["dash_p2p_core::msg::sigshare::SigSharesInvMsg"]
+      # A DKG justification reveals a key share to the whole quorum: once sent it is public
+      - ["dash_p2p_core::msg::dkg::DkgRevealedShare"]
 
   # Re-exports of a foreign crate each crate is allowed to make
   - addsTo:
@@ -35,19 +79,26 @@ extensions:
     data:
       # | name             | export mod | foreign crate      | foreign type          |
       # | ---------------- | ---------- | ------------------ | --------------------- |
-      # Crate-level re-exports a macro expands into, kept out of the public API
+      # Crate-level re-exports that macros and fuzz harnesses reach, kept out of the public API
       - ["",                 "__private", "",                  ""]
+      # Emits types relying on traits defined by a dependency, part of public API
+      - ["bells",            "__deps",    "group",             ""]
       # Emits types relying on traits defined by a dependency, part of public API
       - ["dash-num",         "__deps",    "dash_types",        ""]
       # Emits types relying on types or traits defined by a dependency, part of public API
+      - ["dash-pkc",         "__deps",    "bells",             ""]
       - ["dash-pkc",         "__deps",    "blst",              ""]
       - ["dash-pkc",         "__deps",    "dash_num",          ""]
       - ["dash-pkc",         "__deps",    "dash_types",        ""]
       - ["dash-pkc",         "__deps",    "ed25519_dalek",     ""]
       - ["dash-pkc",         "__deps",    "ff",                ""]
       - ["dash-pkc",         "__deps",    "group",             ""]
+      - ["dash-pkc",         "__deps",    "hybrid_array",      ""]
+      - ["dash-pkc",         "__deps",    "ml_dsa",            ""]
+      - ["dash-pkc",         "__deps",    "ml_kem",            ""]
       - ["dash-pkc",         "__deps",    "rand_core",         ""]
       - ["dash-pkc",         "__deps",    "secp256k1",         ""]
+      - ["dash-pkc",         "__deps",    "slh_dsa",           ""]
       - ["dash-pkc",         "__deps",    "subtle",            ""]
       - ["dash-pkc",         "__deps",    "zeroize",           ""]
       # Emits types relying on traits defined by a dependency, part of public API

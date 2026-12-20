@@ -54,16 +54,12 @@ impl From<bool> for Compression {
 
 cfg_if::cfg_if! {
   if #[cfg(feature = "ecdsa")] {
-    #[allow(dead_code, reason = "curve constants")]
-    mod curve_consts;
     mod public_ops;
     mod secret_ops;
     mod sig_ops;
     mod sig_rec_ops;
-    #[cfg(test)]
-    #[expect(clippy::unwrap_used, reason = "test code")]
-    #[allow(dead_code, reason = "usage dependent on build flags")]
-    pub(crate) mod tests;
+    #[allow(dead_code, reason = "curve constants")]
+    pub(crate) mod curve_consts;
 
     pub use public_ops::EcdsaPublicKey;
     pub use secret_ops::EcdsaSecretKey;

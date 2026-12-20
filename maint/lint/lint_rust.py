@@ -11,7 +11,6 @@
 
 from __future__ import annotations
 
-import subprocess
 import sys
 from pathlib import Path
 
@@ -21,6 +20,7 @@ from common import (
   RETCODE_PASS,
   require_bin,
   root_dir,
+  run_captured,
 )
 
 
@@ -36,13 +36,7 @@ def main() -> int:
     print(f"checking formatting: {manifest}")
     cmd = [cargo_bin, "fmt", "--check", "--all"]
     cmd += ["--manifest-path", str(manifest_path)]
-    result = subprocess.run(  # noqa: S603
-      cmd,
-      capture_output=True,
-      check=False,
-      cwd=str(repo_root),
-      text=True,
-    )
+    result = run_captured(cmd, repo_root)
     if result.stdout:
       sys.stdout.write(result.stdout)
     if result.stderr:

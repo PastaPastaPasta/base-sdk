@@ -1,10 +1,10 @@
-/*!
- * Copyright (c) 2026-present, The Dash Core developers
- * SPDX-License-Identifier: MIT
- * See the accompanying file LICENSE or https://opensource.org/license/MIT
- */
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
 
-// Writes bls_read.json5, how the release's BLS library reads public keys and
+// Writes bls12_read.json5, how the release's BLS library reads public keys and
 // signatures from bytes under each scheme.
 //
 // The inputs come from seeded classes of encodings. What a class holds, such
@@ -113,7 +113,12 @@ const Bounds& GetBounds()
   return bounds;
 }
 
-/** @return @p raw with the top three bits of its first byte replaced. */
+/**
+ * @param[in] raw    Bytes to flag.
+ * @param[in] flags  Byte whose top three bits replace those of @p raw.
+ *
+ * @return @p raw with the top three bits of its first byte replaced.
+ */
 Bytes WithFlags(Bytes raw, uint8_t flags)
 {
   raw.at(0) = (raw.at(0) & 0x1f) | flags;
@@ -127,13 +132,22 @@ Bytes Cat(const Bytes& a, const Bytes& b)
   return out;
 }
 
-/** @return 381 random bits, as a big-endian 48-byte value. */
+/**
+ * @param[in,out] rng  Source of random bytes.
+ *
+ * @return 381 random bits, as a big-endian 48-byte value.
+ */
 Bytes Bits381(Stream& rng)
 {
   return WithFlags(rng.Take(48), 0);
 }
 
-/** @return A value below p, or at or above p when @p high is set. */
+/**
+ * @param[in,out] rng   Source of random bytes.
+ * @param[in]     high  Whether to draw a value at or above p.
+ *
+ * @return A value below p, or at or above p when @p high is set.
+ */
 Bytes FieldValue(Stream& rng, bool high = false)
 {
   for (;;) {
@@ -144,7 +158,11 @@ Bytes FieldValue(Stream& rng, bool high = false)
   }
 }
 
-/** @return A nonzero scalar below the group order. */
+/**
+ * @param[in,out] rng  Source of random bytes.
+ *
+ * @return A nonzero scalar below the group order.
+ */
 Bytes Scalar(Stream& rng)
 {
   for (;;) {
@@ -155,7 +173,12 @@ Bytes Scalar(Stream& rng)
   }
 }
 
-/** Stops the program when the library does not bear out @p claim. */
+/**
+ * Stops the program when @p held is false, naming @p claim.
+ *
+ * @param[in] held   Whether the library bears out @p claim.
+ * @param[in] claim  Claim to report on failure.
+ */
 void Expect(bool held, const char* claim)
 {
   if (!held) {
@@ -164,6 +187,8 @@ void Expect(bool held, const char* claim)
 }
 
 /**
+ * @param[in] basic  Encoding in the basic layout.
+ *
  * @return Whether the library's basic read finds a point at the x that
  * @p basic encodes, from the read that checks the curve but not the group.
  */
@@ -178,7 +203,11 @@ bool HasPoint(const Bytes& basic)
   }
 }
 
-/** @return Whether the library's checked basic read takes @p basic. */
+/**
+ * @param[in] basic  Encoding in the basic layout.
+ *
+ * @return Whether the library's checked basic read takes @p basic.
+ */
 template <typename E>
 bool InGroup(const Bytes& basic)
 {
@@ -190,7 +219,11 @@ bool InGroup(const Bytes& basic)
   }
 }
 
-/** @return The basic layout of a G1 x, 0x80 and the sign clear. */
+/**
+ * @param[in] x  Coordinate to encode.
+ *
+ * @return The basic layout of a G1 x, 0x80 and the sign clear.
+ */
 Bytes G1Basic(const Bytes& x)
 {
   return WithFlags(x, 0x80);
@@ -201,19 +234,32 @@ struct Fp2Bytes {
   Bytes c1;
 };
 
-/** @return The legacy layout, c0 then c1, with the sign in bit 0x80. */
+/**
+ * @param[in] x     Coordinate to encode.
+ * @param[in] sign  Whether to set the sign bit.
+ *
+ * @return The legacy layout, c0 then c1, with the sign in bit 0x80.
+ */
 Bytes G2Legacy(const Fp2Bytes& x, bool sign)
 {
   return WithFlags(Cat(x.c0, x.c1), sign ? 0x80 : 0);
 }
 
-/** @return The basic layout, c1 then c0, 0x80 and the sign in 0x20. */
+/**
+ * @param[in] x     Coordinate to encode.
+ * @param[in] sign  Whether to set the sign bit.
+ *
+ * @return The basic layout, c1 then c0, 0x80 and the sign in 0x20.
+ */
 Bytes G2Basic(const Fp2Bytes& x, bool sign)
 {
   return WithFlags(Cat(x.c1, x.c0), 0x80 | (sign ? 0x20 : 0));
 }
 
 /**
+ * @param[in,out] rng       Source of random bytes.
+ * @param[in]     on_curve  Whether to draw an x with a point on the curve.
+ *
  * @return A nonzero x below p with a point on the curve, or with none, as
  * the library's basic read finds.
  */
@@ -227,7 +273,12 @@ Bytes G1X(Stream& rng, bool on_curve)
   }
 }
 
-/** @return An x below p with a point on the curve, or with none. */
+/**
+ * @param[in,out] rng       Source of random bytes.
+ * @param[in]     on_curve  Whether to draw an x with a point on the curve.
+ *
+ * @return An x below p with a point on the curve, or with none.
+ */
 Fp2Bytes G2X(Stream& rng, bool on_curve)
 {
   for (;;) {
@@ -238,19 +289,31 @@ Fp2Bytes G2X(Stream& rng, bool on_curve)
   }
 }
 
-/** @return The library's key for a random scalar. */
+/**
+ * @param[in,out] rng  Source of random bytes.
+ *
+ * @return The library's key for a random scalar.
+ */
 bls::PrivateKey Key(Stream& rng)
 {
   return bls::PrivateKey::FromBytes(bls::Bytes(Scalar(rng)));
 }
 
-/** @return The x of the point the library makes from a random key. */
+/**
+ * @param[in,out] rng  Source of random bytes.
+ *
+ * @return The x of the point the library makes from a random key.
+ */
 Bytes G1Sub(Stream& rng)
 {
   return WithFlags(Key(rng).GetG1Element().Serialize(/*fLegacy=*/false), 0);
 }
 
-/** @return The x of the point the library makes from a random key. */
+/**
+ * @param[in,out] rng  Source of random bytes.
+ *
+ * @return The x of the point the library makes from a random key.
+ */
 Fp2Bytes G2Sub(Stream& rng)
 {
   const Bytes raw = Key(rng).GetG2Element().Serialize(/*fLegacy=*/false);
@@ -258,6 +321,8 @@ Fp2Bytes G2Sub(Stream& rng)
 }
 
 /**
+ * @param[in,out] rng  Source of random bytes.
+ *
  * @return A G1 x with a point on the curve outside the group, which the
  * library's checked read refuses.
  */
@@ -268,7 +333,11 @@ Bytes G1NonSub(Stream& rng)
   return x;
 }
 
-/** @return A G2 x with a point on the curve outside the group. */
+/**
+ * @param[in,out] rng  Source of random bytes.
+ *
+ * @return A G2 x with a point on the curve outside the group.
+ */
 Fp2Bytes G2NonSub(Stream& rng)
 {
   Fp2Bytes x = G2X(rng, /*on_curve=*/true);
@@ -277,6 +346,8 @@ Fp2Bytes G2NonSub(Stream& rng)
 }
 
 /**
+ * @param[in] x  Coordinate to read a point at.
+ *
  * @return Whether the library reads a point at @p x whose y has no u term.
  * The library writes the sign of that term alone, so the point and its
  * negation encode alike exactly when the term is zero.
@@ -294,6 +365,8 @@ bool RealY(const Fp2Bytes& x)
 }
 
 /**
+ * @param[in,out] rng  Source of random bytes.
+ *
  * @return An x = a + b u whose points have y in Fp. Relic's field operations
  * solve 3 a^2 b - b^3 = -4 for a to draw a candidate, and the program takes it
  * only when the library reads a point there whose y has no u term.
@@ -532,6 +605,9 @@ std::vector<Class> G2Classes()
 }
 
 /**
+ * @param[in] in      Encoding to read.
+ * @param[in] legacy  Whether to read the legacy layout.
+ *
  * @return The library's read of a key or signature. All zero is null, as the
  * release's key and signature types mark it. An element other than the
  * identity that encodes back to the input is valid, anything else invalid.
@@ -554,6 +630,8 @@ const char* Read(const Bytes& in, bool legacy)
 }
 
 /**
+ * @param[in] raw  Encoding in the legacy layout.
+ *
  * @return Whether the point the legacy scheme reads from @p raw lies on the
  * curve, by the curve check relic's read runs and the legacy read does not
  * act on. The library's basic read of the point must agree, unless its x is
@@ -621,7 +699,11 @@ Section(const char* kind, const std::vector<Class>& classes, Stream& rng, const 
   return out + "  ]";
 }
 
-/** Writes the corpus to stdout, returning the exit code. */
+/**
+ * Writes the corpus to stdout.
+ *
+ * @return The exit code.
+ */
 int WriteCorpus()
 {
   bls::BLS::Init();

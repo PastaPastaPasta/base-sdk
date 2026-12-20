@@ -41,16 +41,16 @@ mod ies;
 mod threshold;
 mod worker;
 
-use super::blst_ffi::hash_to_g2;
-use super::chia_h2c;
-use super::group::{G1, G2};
 use super::native::{native_verify, G1Operand, G2Operand, Operand};
-use super::scalar::Fr;
 use super::scheme_ietf::DST_BASIC;
 use super::scheme_ops::secure_weights;
 #[cfg(feature = "codec")]
 use super::wrap_codec::BlsWire;
 use super::{BlsSchemeKind, BlsValue, BLS_PK_LEN, BLS_SIG_LEN, BLS_SK_LEN};
+use crate::bls12::blst_ffi::hash_to_g2;
+use crate::bls12::chia_h2c;
+use crate::bls12::group::{G1, G2};
+use crate::bls12::scalar::Fr;
 use crate::prelude::*;
 
 #[cfg(feature = "codec")]

@@ -1,6 +1,11 @@
 [package]
 name = "dash-primitives"
 version = "0.0.0"
+exclude = [
+  "*.bazel",
+  "*.just",
+  "contrib",
+]
 readme = "README.md"
 authors.workspace = true
 edition.workspace = true
@@ -43,13 +48,13 @@ bitcoin-consensus-encoding = { workspace = true, features = ["alloc"] }
 bitcoin-primitives = { workspace = true, features = ["alloc"] }
 bitcoin_hashes = { workspace = true, features = ["alloc"] }
 bitcoin-units = { workspace = true, features = ["alloc"] }
-dash-num = { version = "0.3.0-beta", path = "../num", default-features = false, features = [
+dash-num = { version = "0.3.1-beta", path = "../num", default-features = false, features = [
   "codec",
 ] }
-dash-params = { version = "0.1.0-beta", path = "../params", default-features = false, features = [
+dash-params = { version = "0.1.1-beta", path = "../params", default-features = false, features = [
   "codec",
 ] }
-dash-pkc = { version = "0.3.0-beta", path = "../pkc", default-features = false, features = [
+dash-pkc = { version = "0.4.0-beta", path = "../pkc", default-features = false, features = [
   "bls",
   "codec",
   "ecdsa",
@@ -76,7 +81,7 @@ thiserror = { workspace = true }
 
 [dev-dependencies]
 dash-dev = { version = "0.0.0", path = "../../meta/dev", features = ["full"] }
-dash-pkc = { version = "0.3.0-beta", path = "../pkc", features = [
+dash-pkc = { version = "0.4.0-beta", path = "../pkc", features = [
   "bls",
   "ecdsa",
 ] }

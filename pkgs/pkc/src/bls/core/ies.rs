@@ -15,10 +15,10 @@
 #[cfg(feature = "codec")]
 use super::super::BLS_PK_LEN;
 use super::{ies_key, make_new_key, public_key, BlsPkValue, BlsSkValue};
-use crate::aes_cbc;
-use crate::bls::ies_bytes::IV_SEED_LEN;
-use crate::bls::ies_ops::{iv_chain, iv_of};
+use crate::aes;
 use crate::bls::{BlsEager, BlsSchemeKind, BlsSchemeSource, BLS_SK_LEN};
+use crate::dh::BLS12_IV_SEED_LEN as IV_SEED_LEN;
+use crate::dh::{iv_chain, iv_of};
 use crate::prelude::*;
 
 #[cfg(feature = "codec")]
@@ -66,7 +66,7 @@ fn decrypt_blob(
   data: &[u8],
 ) -> Option<Zeroizing<Vec<u8>>> {
   let key = ies_key(sk, ephemeral)?;
-  aes_cbc::decrypt(&key, &iv_of(&iv_chain(iv_seed, idx)), data)
+  aes::decrypt_cbc(&key, &iv_of(&iv_chain(iv_seed, idx)), data)
 }
 
 /// `CBLSIESEncryptedObject<CBLSSecretKey>::Decrypt`'s parse: the first 32
@@ -103,7 +103,7 @@ impl BlsIesMultiBlobs {
       let Some(key) = ies_key(ephemeral_sk, pk) else {
         return (out, false);
       };
-      if let Some(ciphertext) = aes_cbc::encrypt(&key, &iv_of(&chain), plaintext) {
+      if let Some(ciphertext) = aes::encrypt_cbc(&key, &iv_of(&chain), plaintext) {
         *blob = ciphertext;
       } else {
         *blob = vec![0; plaintext.len()];
@@ -279,8 +279,13 @@ mod tests {
     let pks: Vec<BlsPublicKey<S>> = recipients.iter().map(BlsSecretKey::public_key).collect();
     let seed = [7u8; IV_SEED_LEN];
     let plain: [&[u8]; 3] = [&[1; 32], &[2; 16], &[3; 48]];
-    let typed =
-      BlsPublicKey::ies_encrypt_multi_with::<BlsScIetf>(&eph, &seed, &pks.iter().collect::<Vec<_>>(), &plain).unwrap();
+    let typed = BlsPublicKey::encrypt_multi_es_aes256cbc_unauth_rawdh_with::<BlsScIetf>(
+      &eph,
+      &seed,
+      &pks.iter().collect::<Vec<_>>(),
+      &plain,
+    )
+    .unwrap();
 
     let eph_value = BlsSkValue::from_canonical(&eph.to_bytes(), kind).unwrap();
     let pk_values: Vec<BlsPkValue> = pks
@@ -290,7 +295,7 @@ mod tests {
     let list: Vec<(&BlsPkValue, &[u8])> = pk_values.iter().zip(plain).collect();
     let (multi, ok) = BlsIesMultiBlobs::encrypt_with(&eph_value, &seed, &list);
     assert!(ok);
-    assert_eq!(multi.blobs, typed.blobs());
+    assert_eq!(multi.blobs, typed.ciphertexts());
     assert_eq!(multi.ephemeral.to_bytes(kind), eph.public_key().to_bytes().as_slice());
     for (i, recipient) in recipients.iter().enumerate() {
       let sk_value = BlsSkValue::from_canonical(&recipient.to_bytes(), kind).unwrap();

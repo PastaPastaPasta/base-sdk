@@ -1,4 +1,4 @@
-set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]
+set windows-shell := ["pwsh", "-NoLogo", "-Command"]
 
 python := if os() == "windows" { "python" } else { "python3" }
 
@@ -6,8 +6,11 @@ python := if os() == "windows" { "python" } else { "python3" }
 # (see https://packages.debian.org/trixie/just)
 export RUSTDOCFLAGS := "-D warnings"
 
-mod fuzz "fuzz/mod.just"
+# Stops MSYS from rewriting Bazel labels into paths under Git's sh on Windows
+export MSYS_NO_PATHCONV := "1"
+
 mod gha ".github/mod.just"
+mod bells "pkgs/bells/mod.just"
 mod num "pkgs/num/mod.just"
 mod p2p_core "pkgs/p2p_core/mod.just"
 mod params "pkgs/params/mod.just"
@@ -17,10 +20,9 @@ mod primitives "pkgs/primitives/mod.just"
 mod script "pkgs/script/mod.just"
 mod types "pkgs/types/mod.just"
 
-import "bazel/mod.just"
+import "pkgs/cargo.just"
 
-each := "cargo hack --workspace --exclude-features default --each-feature"
-powerset := "cargo hack --workspace --exclude-features default --feature-powerset"
+crates := "--workspace"
 
 [private]
 default:
@@ -30,10 +32,10 @@ bench:
     cargo bench --workspace --features full
 
 build:
-    {{ each }} build
+    cargo hack {{ crates }} {{ each }} build
 
 comb:
-    {{ python }} contrib/git_filter.py --fast-fail --env NEXTEST_PROFILE=fail-fast develop HEAD -- just test lint fuzz::test
+    {{ python }} contrib/git_filter.py --fast-fail --env NEXTEST_PROFILE=fail-fast develop HEAD -- just lint test bells::fuzz::test pow::fuzz::test
 
 lint:
     {{ python }} maint/lint_all.py --exclude lint_codeql
@@ -47,6 +49,8 @@ lock:
     cargo update --workspace
     cargo update --workspace --manifest-path docs/samples/Cargo.toml
     cargo update --workspace --manifest-path fuzz/Cargo.toml
+    git submodule update --init --checkout --depth 1 -- third_party/efficient-rust-pairings
+    cargo update --workspace --manifest-path pkgs/bells/contrib/kamel/Cargo.toml
     bazel mod deps --lockfile_mode=update
 
 [positional-arguments]
@@ -54,22 +58,58 @@ lock:
 mutants *args:
     cargo mutants "$@"
 
+[extension(".ps1")]
+[positional-arguments]
+[script("pwsh", "-NoLogo", "-ExecutionPolicy", "Bypass", "-File")]
 [windows]
 mutants *args:
-    cargo mutants {{ args }}
+    $ErrorActionPreference = 'Stop'
+    # Takes the arguments from the raw command line, since `-File` splits any
+    # argument shaped like a PowerShell parameter at its colon.
+    $argv = [Environment]::GetCommandLineArgs()
+    $rest = @($argv | Select-Object -Skip ([Array]::IndexOf($argv, '-File') + 2))
+    cargo mutants @rest
+    exit $LASTEXITCODE
 
-sh:
-    nix develop ./contrib/nix#dev
+env:
+    nix develop ./contrib/nix#devenv
+
+menv:
+    nix develop ./contrib/nix#mntenv
 
 preview:
     {{ python }} docs/build_docs.py preview
 
 test:
-    {{ powerset }} clippy --all-targets -- -D warnings
-    {{ each }} nextest run --config-file .cargo/nextest.toml --no-tests=warn
-    {{ each }} test --doc
-    cargo doc --workspace --no-deps --features full
-    {{ each }} test --benches
+    cargo clippy {{ crates }} --all-targets -- -D warnings
+    cargo clippy {{ crates }} --all-targets --all-features -- -D warnings
+    cargo clippy {{ crates }} --all-targets --no-default-features -- -D warnings
+    cargo nextest run {{ crates }} --config-file .cargo/nextest.toml --no-tests=warn
+    cargo nextest run {{ crates }} --all-features --config-file .cargo/nextest.toml --no-tests=warn
+    cargo nextest run {{ crates }} --no-default-features --config-file .cargo/nextest.toml --no-tests=warn
+    cargo test {{ crates }} --doc
+    cargo test {{ crates }} --doc --all-features
+    cargo test {{ crates }} --doc --no-default-features
+    cargo doc {{ crates }} --no-deps --features full
+    cargo test {{ crates }} --benches
+    cargo test {{ crates }} --benches --all-features
+    cargo test {{ crates }} --benches --no-default-features
+    {{ just_executable() }} --justfile {{ justfile() }} pkc::ffi::go::test
 
-zbuild *flags:
-    bazel build {{ flags }} //...
+[positional-arguments]
+[unix]
+zbuild *args:
+    bazel build "$@" //...
+
+[extension(".ps1")]
+[positional-arguments]
+[script("pwsh", "-NoLogo", "-ExecutionPolicy", "Bypass", "-File")]
+[windows]
+zbuild *args:
+    $ErrorActionPreference = 'Stop'
+    # Takes the arguments from the raw command line, since `-File` splits any
+    # argument shaped like a PowerShell parameter at its colon.
+    $argv = [Environment]::GetCommandLineArgs()
+    $rest = @($argv | Select-Object -Skip ([Array]::IndexOf($argv, '-File') + 2))
+    bazel build @rest //...
+    exit $LASTEXITCODE

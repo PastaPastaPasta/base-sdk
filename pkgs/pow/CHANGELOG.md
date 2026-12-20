@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.1.1-beta] - 2026-11-07
 
+### Changed
+
+- Improved hashing performance for software AES and `portable` builds.
+
 ## [0.1.0-beta] - 2026-10-20
 
 - Initial release.

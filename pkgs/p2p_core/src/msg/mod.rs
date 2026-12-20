@@ -18,6 +18,7 @@ mod dkg;
 mod gov;
 mod headers;
 mod headers2;
+mod instantsend;
 mod inv;
 mod llmq;
 mod masternode;
@@ -25,6 +26,7 @@ mod mn_list;
 mod ping;
 mod rotation;
 mod sigshare;
+mod spork;
 mod version;
 
 use crate::command::CommandString;
@@ -37,14 +39,14 @@ use dash_types::type_id::Unencodable;
 
 pub use addr::{Addr, AddrV2Entry, AddrV2Msg, TimestampedAddr};
 pub use blocks::{GetBlocks, SendCmpct};
-pub use bloom::{FilterAdd, FilterLoad, MerkleBlock, PartialMerkleTree};
-pub use cfilter::{CFCheckpt, CFHeaders, CFilter, GetCFCheckpt, GetCFHeaders, GetCFilters};
-pub use chainlock::{ClSig, IsdLock};
+pub use bloom::{BloomFlags, FilterAdd, FilterLoad, MerkleBlock, PartialMerkleTree};
+pub use cfilter::{CFCheckpt, CFHeaders, CFilter, FilterHash, FilterHeader, GetCFCheckpt, GetCFHeaders, GetCFilters};
+pub use chainlock::ClSig;
 pub use coinjoin::{
   max_pool_entries, DsAccept, DsComplete, DsEntry, DsFinalTx, DsQueue, DsSignedInputs, DsStatusUpdate, DsTx,
   COINJOIN_ENTRY_MAX_SIZE,
 };
-pub use compact::{short_id_with_keys, BlockTxn, CmpctBlock, GetBlockTxn, PrefilledTx, ShortTxId};
+pub use compact::{BlockTxn, CmpctBlock, GetBlockTxn, PrefilledTransaction, ShortTxId};
 pub use control::{QSendRecSigs, SendDsq, SendTxRcncl, Ssc};
 pub use dkg::{
   dkg_inventory_hash, dkg_quorum, DkgComplaint, DkgContribution, DkgJustification, DkgMessage, DkgPrematureCommitment,
@@ -53,12 +55,13 @@ pub use dkg::{
 pub use gov::{GovSync, VOTE_BLS_SIG_LEN, VOTE_ECDSA_SIG_LEN};
 pub use headers::{GetHeaders, Headers};
 pub use headers2::{CompressedHeader, GetHeaders2, Headers2};
+pub use instantsend::IsdLock;
 pub use inv::{GetData, Inv, InvType, Inventory, NotFound};
 pub use llmq::{
   QData, QuorumData, QuorumDataError, QuorumDataRequest, RecoveredSig, VerificationVector, QUORUM_DATA_CONTRIBUTIONS,
   QUORUM_DATA_VVEC,
 };
-pub use masternode::{MnAuth, PlatformBan, Spork, MAX_SPORK_SIG_LEN};
+pub use masternode::{MnAuth, PlatformBan};
 pub use mn_list::{DeletedQuorum, GetMnListDiff, MnListDiff, MnListFormat, QuorumClSig, SimplifiedMnListEntry};
 pub use ping::{Ping, Pong};
 pub use rotation::{CycleInfo, GetQrInfo, QrInfo, QuorumSnapshot, SnapshotSkipMode, MAX_QRINFO_BASE_HASHES};
@@ -66,6 +69,7 @@ pub use sigshare::{
   BatchedSigShare, BatchedSigShares, BatchedSigSharesMsg, SigSesAnn, SigSesAnnMsg, SigShare, SigShareMsg, SigSharesInv,
   SigSharesInvMsg, MAX_BATCHED_SIGS, MAX_SIG_SES_ANNS, MAX_SIG_SHARES, MAX_SIG_SHARES_INVS,
 };
+pub use spork::Spork;
 pub use version::{ServiceFlags, UserAgent, UserAgentTooLong, Version, VersionAddr};
 
 define_p2p! {
@@ -88,15 +92,22 @@ define_p2p! {
     NotFound(NotFound) => NOTFOUND "notfound" @ 17,
     /// Request block headers.
     GetHeaders(GetHeaders) => GETHEADERS "getheaders" @ 12,
+    /// Request block hashes.
+    GetBlocks(GetBlocks) => GETBLOCKS "getblocks" @ 9,
+    /// Block data.
+    Block(Block) => BLOCK "block" @ 2,
+    /// Transaction.
+    Tx(Transaction) => TX "tx" @ 21,
     /// Block headers.
     Headers(Headers) => HEADERS "headers" @ 13,
     /// Request compressed block headers.
     GetHeaders2(GetHeaders2) => GETHEADERS2 "getheaders2" @ 163,
     /// Compressed block headers.
     Headers2(Headers2) => HEADERS2 "headers2" @ 165,
-    /// Governance sync request. Core ignores it before governance is synced,
-    /// unread; the node checks that first.
+    /// Governance sync request.
     GovSync(GovSync) => GOVSYNC "govsync" @ 140,
+    /// Sync status count.
+    Ssc(Ssc) => SSC "ssc" @ 139,
     /// Governance object.
     GovObj(GovObject) => GOVOBJ "govobj" @ 141,
     /// Governance vote.
@@ -109,16 +120,6 @@ define_p2p! {
     SendDsq(SendDsq) => SENDDSQ "senddsq" @ 130,
     /// LLMQ: send recovered signatures.
     QSendRecSigs(QSendRecSigs) => QSENDRECSIGS "qsendrecsigs" @ 145,
-    /// Block data.
-    Block(Block) => BLOCK "block" @ 2,
-    /// Transaction.
-    Tx(Transaction) => TX "tx" @ 21,
-    /// Request block hashes.
-    GetBlocks(GetBlocks) => GETBLOCKS "getblocks" @ 9,
-    /// BIP37: load bloom filter.
-    FilterLoad(FilterLoad) => FILTERLOAD "filterload" @ 8,
-    /// BIP37: add data to bloom filter.
-    FilterAdd(FilterAdd) => FILTERADD "filteradd" @ 6,
     /// BIP152: signal compact block support.
     SendCmpct(SendCmpct) => SENDCMPCT "sendcmpct" @ 20,
     /// BIP152: compact block.
@@ -127,27 +128,26 @@ define_p2p! {
     GetBlockTxn(GetBlockTxn) => GETBLOCKTXN "getblocktxn" @ 10,
     /// BIP152: compact block transactions.
     BlockTxn(BlockTxn) => BLOCKTXN "blocktxn" @ 3,
-    /// BIP157: request compact filters.
-    GetCFilters(GetCFilters) => GETCFILTERS "getcfilters" @ 22,
-    /// BIP157: request compact filter headers.
-    GetCFHeaders(GetCFHeaders) => GETCFHEADERS "getcfheaders" @ 24,
-    /// BIP157: request compact filter checkpoints.
-    GetCFCheckpt(GetCFCheckpt) => GETCFCHECKPT "getcfcheckpt" @ 26,
-    /// BIP37: filtered block. Core has no handler for it and ignores it.
-    MerkleBlock(MerkleBlock) => MERKLEBLOCK "merkleblock" @ 16,
-    /// BIP157: compact block filter. Core has no handler for it and ignores it.
-    CFilter(CFilter) => CFILTER "cfilter" @ 23,
-    /// BIP157: compact filter headers. Core has no handler for it and ignores it.
-    CFHeaders(CFHeaders) => CFHEADERS "cfheaders" @ 25,
-    /// BIP157: compact filter checkpoints. Core has no handler for it and
-    /// ignores it.
-    CFCheckpt(CFCheckpt) => CFCHECKPT "cfcheckpt" @ 27,
     /// BIP330: transaction reconciliation.
     SendTxRcncl(SendTxRcncl) => SENDTXRCNCL "sendtxrcncl",
-    /// Masternode sync status count.
-    Ssc(Ssc) => SSC "ssc" @ 139,
-    /// Spork broadcast.
-    Spork(Spork) => SPORK "spork" @ 128,
+    /// BIP37: load bloom filter.
+    FilterLoad(FilterLoad) => FILTERLOAD "filterload" @ 8,
+    /// BIP37: add data to bloom filter.
+    FilterAdd(FilterAdd) => FILTERADD "filteradd" @ 6,
+    /// BIP37: filtered block.
+    MerkleBlock(MerkleBlock) => MERKLEBLOCK "merkleblock" @ 16,
+    /// BIP157: request compact filters.
+    GetCFilters(GetCFilters) => GETCFILTERS "getcfilters" @ 22,
+    /// BIP157: compact block filter.
+    CFilter(CFilter) => CFILTER "cfilter" @ 23,
+    /// BIP157: request compact filter headers.
+    GetCFHeaders(GetCFHeaders) => GETCFHEADERS "getcfheaders" @ 24,
+    /// BIP157: compact filter headers.
+    CFHeaders(CFHeaders) => CFHEADERS "cfheaders" @ 25,
+    /// BIP157: request compact filter checkpoints.
+    GetCFCheckpt(GetCFCheckpt) => GETCFCHECKPT "getcfcheckpt" @ 26,
+    /// BIP157: compact filter checkpoints.
+    CFCheckpt(CFCheckpt) => CFCHECKPT "cfcheckpt" @ 27,
     /// LLMQ: final commitment.
     QfCommit(Box<Commitment>) => QFCOMMIT "qfcommit" @ 146,
     /// LLMQ: recovered signature.
@@ -160,6 +160,8 @@ define_p2p! {
     ClSig(ClSig) => CLSIG "clsig" @ 160,
     /// InstantSend deterministic lock.
     IsdLock(IsdLock) => ISDLOCK "isdlock" @ 161,
+    /// Spork value.
+    Spork(Spork) => SPORK "spork" @ 128,
     /// Masternode authentication.
     MnAuth(MnAuth) => MNAUTH "mnauth" @ 162,
     /// Request quorum rotation info.
@@ -279,6 +281,15 @@ mod tests {
   /// An entry of an `addrv2`, an IPv4 address.
   const ADDRV2: [u8; 13] = [0, 0, 0, 0, 0, 1, 4, 1, 2, 3, 4, 0x27, 0x0f];
 
+  /// An input of an `isdlock`, an outpoint.
+  const OUTPOINT: [u8; 36] = [0; 36];
+
+  /// The txid, cycle hash and signature that follow the inputs of an `isdlock`.
+  const ISDLOCK_TAIL: [u8; 160] = [0; 160];
+
+  /// The id, value and signing time before the signature of a `spork`.
+  const SPORK_HEAD: [u8; 20] = [0; 20];
+
   /// `prefix`, a count of `count`, that many `entry` and then `suffix`.
   fn payload(prefix: &[u8], count: usize, entry: &[u8], suffix: &[u8]) -> Vec<u8> {
     let mut size = Vec::new();
@@ -317,6 +328,8 @@ mod tests {
   #[case::getheaders2(|| check_count::<GetHeaders2>(&VERSION, &HASH, &HASH, 101))]
   #[case::addr(|| check_count::<Addr>(&[], &ADDR, &[], 1_000))]
   #[case::addrv2(|| check_count::<AddrV2Msg>(&[], &ADDRV2, &[], 1_000))]
+  #[case::isdlock(|| check_count::<IsdLock>(&[1], &OUTPOINT, &ISDLOCK_TAIL, 48_780))]
+  #[case::spork(|| check_count::<Spork>(&SPORK_HEAD, &[0], &[], 65))]
   fn counts_stop_at_the_limit(#[case] check: fn()) {
     check();
   }
@@ -330,6 +343,8 @@ mod tests {
   #[case::getheaders2(CommandString::GETHEADERS2, &VERSION, 101)]
   #[case::addr(CommandString::ADDR, &[], 1_000)]
   #[case::addrv2(CommandString::ADDRV2, &[], 1_000)]
+  #[case::isdlock(CommandString::ISDLOCK, &[1], 48_780)]
+  #[case::spork(CommandString::SPORK, &SPORK_HEAD, 65)]
   fn dispatch_keeps_the_limit(#[case] cmd: CommandString, #[case] prefix: &[u8], #[case] limit: usize) {
     let bare = payload(prefix, limit + 1, &[], &[]);
     assert_eq!(

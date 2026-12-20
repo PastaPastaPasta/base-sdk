@@ -1,10 +1,10 @@
-/*!
- * Copyright (c) 2026-present, The Dash Core developers
- * SPDX-License-Identifier: MIT
- * See the accompanying file LICENSE or https://opensource.org/license/MIT
- */
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
 
-// Writes bls_sign.json5, signatures over digests and messages.
+// Writes bls12_sign.json5, signatures over digests and messages.
 
 #include "util/common.hpp"
 
@@ -66,7 +66,11 @@ void Row(
   row.Set("sig", Json::Str(SigHex(sig, legacy)));
 }
 
-/** Writes the corpus to stdout, returning the exit code. */
+/**
+ * Writes the corpus to stdout.
+ *
+ * @return The exit code.
+ */
 int WriteCorpus()
 {
   Json root = Json::Object();

@@ -1,6 +1,11 @@
 [package]
 name = "dash-script"
 version = "0.0.0"
+exclude = [
+  "*.bazel",
+  "*.just",
+  "contrib",
+]
 readme = "README.md"
 authors.workspace = true
 edition.workspace = true
@@ -51,9 +56,9 @@ base58ck = { workspace = true, optional = true, features = ["alloc"] }
 bitcoin-consensus-encoding = { workspace = true, optional = true, features = [
   "alloc",
 ] }
-dash-num = { version = "0.3.0-beta", path = "../num", optional = true, default-features = false }
-dash-params = { version = "0.1.0-beta", path = "../params", optional = true, default-features = false }
-dash-pkc = { version = "0.3.0-beta", path = "../pkc", optional = true, default-features = false }
+dash-num = { version = "0.3.1-beta", path = "../num", optional = true, default-features = false }
+dash-params = { version = "0.1.1-beta", path = "../params", optional = true, default-features = false }
+dash-pkc = { version = "0.4.0-beta", path = "../pkc", optional = true, default-features = false }
 dash-types = { version = "0.3.0-beta", path = "../types", default-features = false }
 serde = { workspace = true, features = [
   "derive",

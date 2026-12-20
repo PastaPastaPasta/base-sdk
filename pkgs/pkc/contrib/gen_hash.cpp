@@ -1,10 +1,10 @@
-/*!
- * Copyright (c) 2026-present, The Dash Core developers
- * SPDX-License-Identifier: MIT
- * See the accompanying file LICENSE or https://opensource.org/license/MIT
- */
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
 
-// Writes bls_hash.json5, the steps of the legacy hash to G2.
+// Writes bls12_hash.json5, the steps of the legacy hash to G2.
 
 #include "util/common.hpp"
 
@@ -36,6 +36,9 @@ constexpr std::array<Tag, 4> kTags = {{
  * Repeats the legacy map's hashing of one tag, which the library does not
  * expose; ExpectSteps checks it, but for which pair of tags comes first.
  *
+ * @param[in] msg  Message to hash.
+ * @param[in] tag  Tag to hash after @p msg.
+ *
  * @return SHA-256(msg || tag || 0) || SHA-256(msg || tag || 1).
  */
 Bytes TagHash(const Bytes& msg, std::string_view tag)
@@ -50,7 +53,11 @@ Bytes TagHash(const Bytes& msg, std::string_view tag)
   return out;
 }
 
-/** @return @p hash read as a big-endian integer, reduced to a field element. */
+/**
+ * @param[in] hash  Hash to reduce.
+ *
+ * @return @p hash read as a big-endian integer, reduced to a field element.
+ */
 Bytes ToField(const Bytes& hash)
 {
   bn_t big;
@@ -68,7 +75,11 @@ Bytes ToField(const Bytes& hash)
   return out;
 }
 
-/** @return The library's legacy map of @p msg, which anchors the steps. */
+/**
+ * @param[in] msg  Message to map.
+ *
+ * @return The library's legacy map of @p msg, which anchors the steps.
+ */
 bls::G2Element MapLegacy(const Bytes& msg)
 {
   g2_t point;
@@ -86,6 +97,9 @@ bls::G2Element MapLegacy(const Bytes& msg)
  * the message: the encodings of (t00, t01) and (t10, t11), their sum and its
  * cofactor multiple. The sum is the same whichever pair comes first, so that
  * order is not checked.
+ *
+ * @param[in] fps    Field elements of the tags, in order.
+ * @param[in] point  Library's map of the message.
  */
 void ExpectSteps(const std::array<Bytes, kTags.size()>& fps, const bls::G2Element& point)
 {
@@ -119,7 +133,11 @@ void ExpectSteps(const std::array<Bytes, kTags.size()>& fps, const bls::G2Elemen
   }
 }
 
-/** Writes the corpus to stdout, returning the exit code. */
+/**
+ * Writes the corpus to stdout.
+ *
+ * @return The exit code.
+ */
 int WriteCorpus()
 {
   bls::BLS::Init();

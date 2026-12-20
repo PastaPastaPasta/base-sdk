@@ -1,0 +1,30 @@
+[package]
+name = "dash-pow-ffi"
+version = "0.0.0"
+description = "C bindings to the Proof of Work hash primitive for the Dash Base SDK"
+publish = false
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "dashpow"
+bench = false
+crate-type = ["cdylib", "rlib", "staticlib"]
+doctest = false
+
+[features]
+default = []
+std = ["dash-ffi-meta/std", "dash-pow/std"]
+full = ["std"]
+portable = ["dash-pow/portable"]
+
+[dependencies]
+dash-ffi-meta = { version = "0.0.0", path = "../../../../meta/ffi", default-features = false }
+dash-pow = { version = "0.1.1-beta", path = "../..", default-features = false }
+
+[lints]
+workspace = true

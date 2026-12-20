@@ -1,5 +1,5 @@
 HeaderFilterRegex: '.*'
-ExcludeHeaderFilterRegex: '/fuzz/pow/sphlib/|/target/bls-corpus/'
+ExcludeHeaderFilterRegex: '/target/bls-corpus/|/third_party/|/_private/tl/|/external/'
 WarningsAsErrors: '*'
 ExtraArgs: ['-Wdocumentation']
 Checks: '
@@ -49,3 +49,6 @@ readability-duplicate-include,
 readability-redundant-declaration,
 readability-redundant-string-init,
 '
+CheckOptions:
+  # A C interface declares its types with `typedef` in an `extern "C"` block, as C requires.
+  modernize-use-using.IgnoreExternC: true

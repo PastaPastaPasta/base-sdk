@@ -27,7 +27,8 @@ The full guide is at [`docs/dev/guide_rust.md`](./docs/dev/guide_rust.md). Key p
   - No vague references (`the other`, `that thing`); name the item.
   - No exposition, history, or conversational tone.
   - C/C++ doc comments are Javadoc-style `/** */` blocks with `@` commands (`@param[in]`, `@return`). `//!` (and
-    `//!<`) suits variables and members, `/*!` suits copyright headers. Never `///`.
+    `//!<`) suits variables and members. Never `///`.
+  - C, C++ and Go files open with the copyright block of the Rust layout below.
 - **Code segmentation**: organise code through modules (in-file or separate files) and naming prefixes. Never use
   decorative separator comments (`// ----`, `// ====`, `// -- Section --`). Latin-1/ISO 8859-1 characters in source
   files only; no Unicode dashes, arrows, box drawing, or other decoration in comments or identifiers.
@@ -108,6 +109,13 @@ pkgs/<name>/
   Cargo.toml
 ```
 
+A crate with foreign bindings keeps them under `ffi/`, one directory per language. `ffi/rust` is the `dash-<name>-ffi`
+crate, built as static and shared libraries. `ffi/c` holds its headers and tests, and every other language binds through
+the C header.
+
+The `BUILD.bazel` of each directory names its libraries, headers, tests and what it installs. `bazel/` holds the rules
+they share, which name no package.
+
 `Cargo.toml` must set:
 
 ```toml
@@ -117,6 +125,9 @@ name = "dash-<name>"
 [lints]
 workspace = true
 ```
+
+A standalone crate drops the `dash-` prefix, and only its dev-dependencies may be `dash-*` crates. Currently, this is only
+`bells`.
 
 ### Internal dependencies
 
@@ -133,3 +144,5 @@ All changes must pass before merge.
 ```sh
 just test lint
 ```
+
+`just lint` needs Bazel and CodeQL on the host. With Nix, `just menv` enters the shell that provides them.

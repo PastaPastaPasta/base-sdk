@@ -11,7 +11,7 @@ use crate::P2pDecodeError;
 
 use bitcoin_hashes::sha256d;
 use dash_num::Hash256;
-use dash_types::codec::{read_bytes, BaseCodec, DecodeError, EncodeBuf};
+use dash_types::codec::{BaseCodec, DecodeError, EncodeBuf};
 use dash_types::{CompactSize, Numeric};
 
 /// Largest P2P message payload, in bytes.
@@ -55,22 +55,6 @@ macro_rules! codec_p2p {
   };
 }
 pub(crate) use codec_p2p;
-
-/// `MAX_BLOOM_FILTER_SIZE`, the `filterload` data limit in bytes.
-pub(crate) const MAX_BLOOM_FILTER_SIZE: usize = 36_000;
-
-/// `MAX_HASH_FUNCS`; a `filterload` with more is penalised.
-pub(crate) const MAX_HASH_FUNCS: u32 = 50;
-
-/// `MAX_SCRIPT_ELEMENT_SIZE`, the `filteradd` data limit in bytes.
-pub(crate) const MAX_SCRIPT_ELEMENT_SIZE: usize = 520;
-
-/// Reads Core's `LIMITED_VECTOR(v, limit)` of bytes: a size above `limit`
-/// fails before any byte is read.
-pub(crate) fn read_limited_byte_vec(data: &mut &[u8], limit: usize) -> Result<Vec<u8>, DecodeError> {
-  let len = CompactSize::decode(data)?.into_len(limit)?;
-  Ok(read_bytes(data, len)?.to_vec())
-}
 
 /// Reads a count, rejecting one above `max` before any entry.
 ///

@@ -5,7 +5,10 @@ description = "Procedural macros for the Dash Base SDK"
 keywords = ["base-sdk", "dash", "dashcore", "dashpay"]
 categories = ["development-tools::procedural-macro-helpers"]
 exclude = [
+  "*.bazel",
+  "*.just",
   "bench",
+  "contrib",
   "corpus",
   "tests",
 ]

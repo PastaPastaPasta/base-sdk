@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: CC0-1.0
 
-#ifndef DASH_PROBES_GREETING_H
-#define DASH_PROBES_GREETING_H
+#pragma once
 
-#ifdef __cplusplus
+#if defined(__cplusplus)
 extern "C" {
-#endif
+#endif // defined(__cplusplus)
 
 /** @return The line each probe greets with. */
 const char* greeting(void);
 
-#ifdef __cplusplus
+#if defined(__cplusplus)
 }
-#endif
-
-#endif
+#endif // defined(__cplusplus)

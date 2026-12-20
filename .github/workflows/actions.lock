@@ -6,41 +6,61 @@ workflows:
     '.github/workflows/build_bazel.yml':
         - 'actions/cache@v6'
         - 'actions/checkout@v7'
+        - 'determinatesystems/nix-installer-action@v23'
         - 'dorny/paths-filter@v4'
-        - 'jlumbroso/free-disk-space@v2'
-        - 'taiki-e/install-action@v2'
+        - 'lumbroso-commons/free-disk-space@v2'
+        - 'mic92/niks3-action@v1'
     '.github/workflows/build_corpora.yml':
         - 'actions/cache@v6'
         - 'actions/checkout@v7'
         - 'determinatesystems/nix-installer-action@v23'
         - 'dorny/paths-filter@v4'
-        - 'jlumbroso/free-disk-space@v2'
+        - 'lumbroso-commons/free-disk-space@v2'
         - 'mic92/niks3-action@v1'
-        - 'runs-on/cache@v5.0.7'
     '.github/workflows/build_cross.yml':
         - 'actions/cache@v6'
         - 'actions/checkout@v7'
         - 'determinatesystems/nix-installer-action@v23'
-        - 'jlumbroso/free-disk-space@v2'
+        - 'lumbroso-commons/free-disk-space@v2'
         - 'mic92/niks3-action@v1'
-        - 'runs-on/cache@v5.0.7'
     '.github/workflows/build_msrv.yml':
         - 'actions/cache@v6'
         - 'actions/checkout@v7'
         - 'codecov/codecov-action@v7'
         - 'determinatesystems/nix-installer-action@v23'
         - 'dorny/paths-filter@v4'
-        - 'jlumbroso/free-disk-space@v2'
+        - 'lumbroso-commons/free-disk-space@v2'
         - 'mic92/niks3-action@v1'
-        - 'runs-on/cache@v5.0.7'
     '.github/workflows/build_stable.yml':
         - 'actions/cache@v6'
         - 'actions/checkout@v7'
         - 'determinatesystems/nix-installer-action@v23'
-        - 'dtolnay/rust-toolchain@stable'
-        - 'jlumbroso/free-disk-space@v2'
+        - 'lumbroso-commons/free-disk-space@v2'
         - 'mic92/niks3-action@v1'
-        - 'runs-on/cache@v5.0.7'
+        - 'taiki-e/install-action@v2'
+    '.github/workflows/ffi_c.yml':
+        - 'actions/cache@v6'
+        - 'actions/checkout@v7'
+        - 'determinatesystems/nix-installer-action@v23'
+        - 'dorny/paths-filter@v4'
+        - 'lumbroso-commons/free-disk-space@v2'
+        - 'mic92/niks3-action@v1'
+    '.github/workflows/ffi_cxx.yml':
+        - 'actions/cache@v6'
+        - 'actions/checkout@v7'
+        - 'determinatesystems/nix-installer-action@v23'
+        - 'dorny/paths-filter@v4'
+        - 'lumbroso-commons/free-disk-space@v2'
+        - 'mic92/niks3-action@v1'
+    '.github/workflows/ffi_go.yml':
+        - 'actions/cache@v6'
+        - 'actions/checkout@v7'
+        - 'actions/setup-go@v7'
+        - 'determinatesystems/nix-installer-action@v23'
+        - 'dorny/paths-filter@v4'
+        - 'lumbroso-commons/free-disk-space@v2'
+        - 'mic92/niks3-action@v1'
+        - 'msys2/setup-msys2@v2'
         - 'taiki-e/install-action@v2'
     '.github/workflows/pages.yml':
         - 'actions/cache@v6'
@@ -48,9 +68,9 @@ workflows:
         - 'actions/deploy-pages@v5'
         - 'actions/upload-pages-artifact@v5'
         - 'determinatesystems/nix-installer-action@v23'
-        - 'jlumbroso/free-disk-space@v2'
+        - 'lumbroso-commons/free-disk-space@v2'
         - 'mic92/niks3-action@v1'
-        - 'runs-on/cache@v5.0.7'
+    '.github/workflows/pkg_bells.yml': []
     '.github/workflows/pkg_num.yml': []
     '.github/workflows/pkg_p2p_core.yml': []
     '.github/workflows/pkg_params.yml': []
@@ -62,6 +82,7 @@ workflows:
     '.github/workflows/pr_comment.yml':
         - 'actions/checkout@v7'
         - 'actions/github-script@v9'
+    '.github/workflows/pr_event.yml': []
     '.github/workflows/pr_tag.yml':
         - 'actions/checkout@v7'
         - 'actions/github-script@v9'
@@ -91,6 +112,11 @@ dependencies:
         commit: 'sha1-3a2844b7e9c422d3c10d287c895573f7108da1b3'
         owner_id: 44036562
         repo_id: 205262760
+    'actions/setup-go@v7':
+        ref: 'v7'
+        commit: 'sha1-d8cbb8045d7f43706b9177cceb36c1f91a6644d5'
+        owner_id: 44036562
+        repo_id: 192624594
     'actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f':
         ref: 'v7.0.0'
         commit: 'sha1-bbbca2ddaa5d8feaa63e36b76fdaad77386f024f'
@@ -120,28 +146,23 @@ dependencies:
         commit: 'sha1-ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d'
         owner_id: 1588572
         repo_id: 265601040
-    'dtolnay/rust-toolchain@stable':
-        ref: 'stable'
-        commit: 'sha1-b725eda525362e7cf34af9a7243cac1e3f01a7ec'
-        owner_id: 1940490
-        repo_id: 260749683
-    'jlumbroso/free-disk-space@v2':
+    'lumbroso-commons/free-disk-space@v2':
         ref: 'v2'
         commit: 'sha1-ceedf095f4ec1a097402bc6bd80831f2e1a6fde6'
-        owner_id: 11770469
+        owner_id: 330458550
         repo_id: 506133999
     'mic92/niks3-action@v1':
         ref: 'v1'
-        commit: 'sha1-6d24bc1d87acdfac8e5dc3266f7b28ae99051adf'
+        commit: 'sha1-01820a2b97ac01531ad9fb859db94af63ffcbd83'
         owner_id: 96200
         repo_id: 1234569622
-    'runs-on/cache@v5.0.7':
-        ref: 'v5.0.7'
-        commit: 'sha1-88d90644011a3a9957fd141a106f5a94f9794203'
-        owner_id: 150241074
-        repo_id: 757037315
+    'msys2/setup-msys2@v2':
+        ref: 'v2'
+        commit: 'sha1-3c51bf698df1e37b2261f53cb67797b97761185c'
+        owner_id: 6759993
+        repo_id: 213203501
     'taiki-e/install-action@v2':
         ref: 'v2'
-        commit: 'sha1-68a389c788b2cd04016ce8c80ee23b80d2ab3d68'
+        commit: 'sha1-6b1983e84476c97f6b18dcdbcd440e2c7b9cb579'
         owner_id: 43724913
         repo_id: 442947557

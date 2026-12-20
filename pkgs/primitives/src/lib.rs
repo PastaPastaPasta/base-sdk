@@ -35,12 +35,12 @@ pub mod __private {
 pub mod serialize;
 
 pub use block::{
-  Block, BlockHash, BlockHeader, BlockInvalid, MerkleRoot, MAX_DIP0001_BLOCK_SIZE, MAX_LEGACY_BLOCK_SIZE,
+  Block, BlockHash, BlockHeader, BlockInvalid, MerkleRoot, TxMerkleNode, MAX_DIP0001_BLOCK_SIZE, MAX_LEGACY_BLOCK_SIZE,
 };
 pub use gov::*;
 pub use payload::*;
 pub use provider::*;
-pub use sign::MESSAGE_MAGIC;
+pub use sign::{llmq_sig_hash, MESSAGE_MAGIC};
 pub use sptx::*;
 pub use support::{DynBitset, DynBitsetError, DynBitsetIterator, RevocationReason};
 pub use transaction::{

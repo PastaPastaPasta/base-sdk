@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextlib
 import csv
 import datetime
+import json
 import re
 import shlex
 import shutil
@@ -38,12 +39,14 @@ from common import (
   cxx_environ,
   cxx_flags,
   declare_verbs,
+  format_sources,
   format_verbs,
   formatted,
+  optional_bin,
   repo_files,
   require_bin,
   root_dir,
-  touched,
+  tally,
   usable_mem,
   usable_threads,
 )
@@ -51,7 +54,8 @@ from common import (
 SCRIPT = Path(__file__).stem
 
 _SOURCE_KEYWORDS = (
-  "Serialize", "Deserialize", "Unencodable", "TypeId", "Zeroize", "#[cfg",
+  "Copy", "Serialize", "Deserialize", "Unencodable", "TypeId", "Zeroize",
+  "#[cfg",
 )
 
 # Findings a language drops, relative to its pack directory. Each
@@ -61,10 +65,18 @@ _SUPPRESSIONS = "suppressions.toml"
 # Directories of standalone programs. A database joins its units into one
 # program, so each unit directly in one of these is a program analysed in a
 # database of its own, with the units below it, which every program links.
-_PROGRAMS: tuple[str, ...] = ("pkgs/pkc/contrib",)
+_PROGRAMS: tuple[str, ...] = (
+  "contrib/probes",
+  "pkgs/bells/contrib/relic",
+  "pkgs/pkc/contrib",
+  "pkgs/pkc/ffi/c/tests",
+  "pkgs/pow/ffi/c/tests",
+)
 
-# QL a run writes into the tree, relative to a language's pack directory.
-_GENERATED_QL = ("lib", "source_lines.qll")
+# Model a run writes into the tree, relative to a language's pack directory.
+_GENERATED_MODEL = ("ext", "source_lines.model.yml")
+# The pack that declares `sourceLineContent`.
+_SOURCE_LINES_PACK = "dashpay/codeql-rust-common"
 
 
 class Language(NamedTuple):
@@ -81,6 +93,8 @@ class Language(NamedTuple):
   # Suites every analysis runs, each as (pack, suite), on top of any
   # `--with-suite`.
   standards: tuple[tuple[str, str], ...] = ()
+  # Model packs under its pack directory that extend those suites.
+  model_packs: tuple[str, ...] = ()
   # Units a traced build compiles, with `compiler`. Left empty, the
   # extractor reads the sources on disk without a build.
   units: tuple[str, ...] = ()
@@ -98,6 +112,11 @@ LANGUAGES: tuple[Language, ...] = (
     directory="rust",
     pack="codeql/rust-queries",
     requires=("rustc",),
+    standards=(
+      ("dashpay/codeql-rust-subtle", "subtle_default"),
+      ("dashpay/codeql-rust-zeroize", "zeroize_default"),
+    ),
+    model_packs=("base-sdk/codeql-rust-secrets",),
   ),
   # SEI CERT C 2016 and CERT C++ 2016, as github/codeql-coding-standards
   # enables them. Each standard reads only the units of its own language.
@@ -122,34 +141,16 @@ LANGUAGES: tuple[Language, ...] = (
 )
 
 
-def _discover_queries(query_dir: Path) -> list[Path]:
-  """Return all .ql files in *query_dir*, sorted by name."""
-  return sorted(query_dir.glob("*.ql"))
-
-
-def _ql_sources(repo_root: Path, only: list[str] | None) -> list[Path]:
-  """Return the QL to format: every file, or just *only* when given."""
-  if only is not None:
-    return [repo_root / name for name in only]
-  # Formatting is a property of the text, so it is not scoped to what an
-  # analysis would read. A run writes and formats its own generated QL,
-  # so reading it here would only race that write.
-  found = repo_files(repo_root, "maint/codeql/*.ql", "maint/codeql/*.qll")
-  return [p for p in found if p.parts[-2:] != _GENERATED_QL]
-
-
-def _format_ql(
-  codeql_bin: str,
-  repo_root: Path,
-  *,
-  fix: bool,
-  only: list[str] | None = None,
-) -> int:
+def _format_ql(codeql_bin: str, repo_root: Path, verb: str) -> int:
   """Check or rewrite the formatting of the QL under `maint/codeql`."""
+  fix = verb.startswith("apply")
+  sources, scoped = format_sources(
+    repo_root, verb, (".ql", ".qll"), "maint/codeql/*.ql", "maint/codeql/*.qll"
+  )
   return formatted(
     SCRIPT,
     "QL file",
-    _ql_sources(repo_root, only),
+    sources,
     lambda paths: [
       codeql_bin, "query", "format",
       *(["-i"] if fix else ["--check-only"]),
@@ -157,7 +158,7 @@ def _format_ql(
       *[str(p) for p in paths],
     ],
     fix=fix,
-    scoped=only is not None,
+    scoped=scoped,
   )
 
 
@@ -165,8 +166,8 @@ def _generate_source_lines(
   repo_root: Path,
   source_dirs: tuple[str, ...],
   query_dir: Path,
-) -> Path:
-  """Emit a raw source-line predicate for CodeQL queries.
+) -> None:
+  """Emit raw source lines as `sourceLineContent` rows for CodeQL queries.
 
   TODO(github/codeql#20771): the Rust extractor does not expand cfg_attr
   token-tree content. This function compensates by pre-scanning sources and
@@ -174,7 +175,6 @@ def _generate_source_lines(
 
   Remove once the extractor supports token-tree extraction.
   """
-  out = query_dir.joinpath(*_GENERATED_QL)
   rows: list[str] = []
   for source_dir in source_dirs:
     for rs_file in repo_files(repo_root, f"{source_dir}/*.rs"):
@@ -186,31 +186,22 @@ def _generate_source_lines(
       for lineno, line in enumerate(text.splitlines(), 1):
         if not any(kw in line for kw in _SOURCE_KEYWORDS):
           continue
-        escaped = line.strip().replace("\\", "\\\\").replace('"', '\\"')
-        rows.append(
-          f'  file = "{rel}" and line = {lineno} and content = "{escaped}"',
-        )
+        # YAML reads a JSON array as a flow sequence, JSON escapes included.
+        rows.append(f"      - {json.dumps([rel, lineno, line.strip()])}\n")
 
-  body = "\n  or\n".join(rows) if rows else "  none()"
   timestamp = datetime.datetime.now(datetime.UTC).strftime(
     "%Y-%m-%dT%H:%M:%SZ",
   )
-  content = (
-    f"/** Auto-generated by lint_codeql.py at {timestamp}."
-    f" Do not edit. */\n"
-    "\n"
-    "/**\n"
-    " * Holds if `line` in `file` contains look-out keywords.\n"
-    " * `content` is the trimmed source text.\n"
-    " * File paths are relative to the repository root.\n"
-    " */\n"
-    "predicate sourceLineContent"
-    "(string file, int line, string content) {\n"
-    f"{body}\n"
-    "}\n"
+  query_dir.joinpath(*_GENERATED_MODEL).write_text(
+    f"# Auto-generated by lint_codeql.py at {timestamp}. Do not edit.\n"
+    "extensions:\n"
+    "  - addsTo:\n"
+    f"      pack: {_SOURCE_LINES_PACK}\n"
+    "      extensible: sourceLineContent\n"
+    f"    data:{'' if rows else ' []'}\n"
+    + "".join(rows),
+    encoding="utf-8",
   )
-  out.write_text(content, encoding="latin-1")
-  return out
 
 
 def _load_suppressions(query_dir: Path) -> frozenset[tuple[str, str]]:
@@ -290,7 +281,9 @@ def _targets(repo_root: Path, language: Language) -> dict[str, list[Path]]:
     top = repo_root / directory
     linked = [u for u in units if u.parent != top]
     for program in (u for u in units if u.parent == top):
-      targets[program.stem] = [program, *linked]
+      # Programs in different directories share stems, so the path names them.
+      name = program.relative_to(repo_root).with_suffix("").as_posix()
+      targets[name.replace("/", "-")] = [program, *linked]
   return targets
 
 
@@ -361,7 +354,7 @@ def _workspace_dirs(
 FORMAT_VERBS = ("check", "apply", "apply-all")
 
 
-def _parse_args(argv: list[str]) -> argparse.Namespace:
+def _parse_args() -> argparse.Namespace:
   parser = declare_verbs(
     "Format the QL, and analyse the workspace with it.",
     format_verbs("QL file") | {
@@ -388,7 +381,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     metavar="NAME",
     help=("run a suite from the language's pack by name (default: none)"),
   )
-  args = parser.parse_args(argv)
+  args = parser.parse_args()
   # Silently ignoring an option hides the mistake that passed it, so each
   # one is refused by the verbs that read nothing from it.
   if args.verb in FORMAT_VERBS:
@@ -416,15 +409,11 @@ def _analyse(
   args: argparse.Namespace,
 ) -> int | None:
   """Analyse one language, or None when its tools are absent."""
-  for binary in language.requires:
-    try:
-      require_bin(binary)
-    except FileNotFoundError as e:
-      print(f"{e}, skipping {language.name}", file=sys.stderr)
-      return None
+  if any(optional_bin(b, language.name) is None for b in language.requires):
+    return None
 
   query_dir = repo_root / "maint" / "codeql" / language.directory
-  queries = _discover_queries(query_dir)
+  queries = sorted(query_dir.glob("*.ql"))
   if not queries and not language.standards:
     print(f"no queries for {language.name}, skipping", file=sys.stderr)
     return None
@@ -451,11 +440,7 @@ def _analyse(
 
   # Only Rust needs the pre-scanned source text; see the generator itself.
   if language.name == "rust":
-    generated = _generate_source_lines(repo_root, SOURCE_DIRS, query_dir)
-    subprocess.run(  # noqa: S603
-      [codeql_bin, "query", "format", "-i", str(generated)],
-      check=True,
-    )
+    _generate_source_lines(repo_root, SOURCE_DIRS, query_dir)
 
   # The lock file is only consulted to pin a suite, so a language that
   # requests none is not held to having one.
@@ -472,9 +457,9 @@ def _analyse(
     print(f"error: {e}", file=sys.stderr)
     return RETCODE_ERR
 
-  # Install CodeQL pack dependencies.
+  # Fails if the lock file no longer satisfies `qlpack.yml`.
   subprocess.run(  # noqa: S603
-    [codeql_bin, "pack", "install", "--no-strict-mode", str(query_dir)],
+    [codeql_bin, "pack", "ci", str(query_dir)],
     check=True,
   )
 
@@ -514,6 +499,8 @@ def _analyse(
             *build,
             f"--source-root={repo_root}",
             *config,
+            # The baseline walks every directory, the ignored ones included.
+            "--no-calculate-baseline",
             f"-j{usable_threads()}",
           ],
           cwd=str(repo_root),
@@ -538,8 +525,11 @@ def _analyse(
           str(active_db),
           *[str(q) for q in queries],
           *suites,
+          f"--additional-packs={query_dir}",
+          *(f"--model-packs={pack}" for pack in language.model_packs),
           "--format=csv",
           f"--output={results_path}",
+          "--rerun",
           f"--threads={usable_threads()}",
           f"--ram={usable_mem()}",
         ],
@@ -556,39 +546,23 @@ def _analyse(
   return RETCODE_ERR if total_findings > 0 else RETCODE_PASS
 
 
-def main(argv: list[str] | None = None) -> int:
-  args = _parse_args(argv if argv is not None else sys.argv[1:])
+def main() -> int:
+  args = _parse_args()
 
-  try:
-    codeql_bin = require_bin("codeql")
-  except FileNotFoundError as e:
-    print(f"{e}, skipping", file=sys.stderr)
+  codeql_bin = optional_bin("codeql")
+  if codeql_bin is None:
     return RETCODE_SKIP
 
   repo_root = root_dir()
 
   if args.verb in FORMAT_VERBS:
-    return _format_ql(
-      codeql_bin,
-      repo_root,
-      fix=args.verb.startswith("apply"),
-      only=(
-        touched(repo_root, (".ql", ".qll")) if args.verb == "apply" else None
-      ),
-    )
+    return _format_ql(codeql_bin, repo_root, args.verb)
 
-  chosen = [
-    language
+  return tally(
+    _analyse(codeql_bin, repo_root, language, args)
     for language in LANGUAGES
     if args.verb == "run-all" or language.name == args.lang
-  ]
-  verdicts = [
-    _analyse(codeql_bin, repo_root, language, args) for language in chosen
-  ]
-  ran = [verdict for verdict in verdicts if verdict is not None]
-  if not ran:
-    return RETCODE_SKIP
-  return RETCODE_ERR if any(v != RETCODE_PASS for v in ran) else RETCODE_PASS
+  )
 
 
 if __name__ == "__main__":

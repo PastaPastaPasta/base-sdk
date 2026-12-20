@@ -19,12 +19,12 @@
 //! (`relic_fp12_mul.c:320-420`); the shared line buffer never holds anything
 //! else.
 
-use super::super::scalar::{Fp, Fp12, Fp2};
 use super::ep::Ep;
 use super::ep2::Ep2;
 use super::field::TWIST_B;
 use super::recode::{self, Bn, X_ABS};
 use super::Coord;
+use crate::bls12::scalar::{Fp, Fp12, Fp2};
 use crate::prelude::*;
 
 /// `a` times an element of the base field, relic's pair of `fp_mul`s on the
@@ -158,8 +158,8 @@ pub(crate) fn map_sim(pairs: &[(Ep, Ep2)]) -> Fp12 {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::bls::blst_ffi::miller_product;
-  use crate::bls::group::{G1Affine, G2Affine, Point, G1, G2};
+  use crate::bls12::blst_ffi::miller_product;
+  use crate::bls12::group::{G1Affine, G2Affine, Point, G1, G2};
 
   use dash_dev::{arr_from_hex, Corpus};
   use serde::Deserialize;

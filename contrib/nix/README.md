@@ -34,15 +34,25 @@ features need to be enabled (guidance for enablement should be taken from your d
 To enter an interactive shell, from the repository root, use
 
 ```bash
-nix develop ./contrib/nix#dev
+nix develop ./contrib/nix#devenv
 ```
+
+### Choosing a shell
+
+* `lite` builds for the host and WebAssembly, which covers most checks and the documentation
+* `devenv` adds interactive tools, and is the shell of `just env`
+* `runner` adds Bazel, CodeQL and cross-compilation, and serves continuous integration
+* `full` adds the C++ libraries and Python packages that write the test corpora
+* `mntenv` adds interactive tools, and is the shell of `just menv`
+
+`just lint` needs Bazel and CodeQL. In Nix, run it from `just menv`.
 
 ### One-shot commands
 
 To execute a command _without_ switching to a shell; or for scripting, use
 
 ```bash
-nix develop ./contrib/nix#dev --command cargo test --workspace --features full
+nix develop ./contrib/nix#devenv --command cargo test --workspace --features full
 ```
 
 <!-- [end:body] -->

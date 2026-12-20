@@ -8,12 +8,12 @@
 //! class (BS11a-4 D1): blst pairs a chunk whose every point is in the
 //! subgroup, and the relic engine any other chunk, whole.
 
-use super::blst_ffi::miller_product;
-use super::group::{G1Affine, G2Affine};
 use super::relic::ep::Ep;
 use super::relic::ep2::Ep2;
 use super::relic::{pp, Coord};
-use super::scalar::Fp12;
+use crate::bls12::blst_ffi::miller_product;
+use crate::bls12::group::{G1Affine, G2Affine};
+use crate::bls12::scalar::Fp12;
 use crate::prelude::*;
 
 #[cfg(feature = "codec")]
@@ -113,8 +113,8 @@ pub(crate) fn native_verify(pairs: &[(G1Operand, G2Operand)]) -> bool {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::bls::group::{Point, G1, G2};
-  use crate::bls::scalar::{Fp, Fp2};
+  use crate::bls12::group::{Point, G1, G2};
+  use crate::bls12::scalar::{Fp, Fp2};
 
   fn g1(v: u64) -> G1Affine {
     G1::generator().mul_scalar(&v.to_le_bytes(), 64).to_affine()

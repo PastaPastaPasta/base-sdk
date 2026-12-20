@@ -50,6 +50,7 @@ nouns = [
   "test",
 ]
 
+[namespace.bells]
 [namespace.num]
 [namespace.p2p_core]
 [namespace.params]

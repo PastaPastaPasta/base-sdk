@@ -14,10 +14,10 @@
 //! result on any input, on the curve or not. Field operations are exact, so
 //! only the polynomials and the branches are ported, not the operation order.
 
-use super::super::scalar::Fp;
 use super::field::{self, B3, BETA, ONE};
 use super::recode::{self, Bn};
 use super::Coord;
+use crate::bls12::scalar::Fp;
 #[cfg(test)]
 use crate::prelude::*;
 
@@ -358,9 +358,9 @@ fn u256(k: u64) -> [u8; 32] {
 
 #[cfg(test)]
 mod tests {
-  use super::super::super::group::Point as _;
-  use super::super::super::group::{G1Affine, G1};
   use super::*;
+  use crate::bls12::group::Point as _;
+  use crate::bls12::group::{G1Affine, G1};
 
   /// The coordinates and tag, which tests compare as Ep has no `==`.
   fn parts(p: &Ep) -> (Fp, Fp, Fp, Coord) {

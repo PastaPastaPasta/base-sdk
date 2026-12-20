@@ -6,13 +6,13 @@
 
 //! MnHardFork hard-fork signal (type 7).
 
-use super::sighash::{request_id, tx_bytes_unsigned};
 use crate::codec::codec_payload;
-use crate::prelude::*;
+use crate::sign::{llmq_sig_hash, request_id, tx_hash_with};
 use crate::sptx::QuorumHash;
 use crate::Transaction;
 
 use dash_num::Hash256;
+use dash_params::LlmqType;
 use dash_pkc::bls::BlsSigBytes;
 use dash_types::type_id::{TypeId, Unencodable};
 use dash_types::Checkable;
@@ -23,8 +23,8 @@ use core::fmt;
 /// Number of version bits available for signalling.
 pub const VERSIONBITS_NUM_BITS: u8 = 29;
 
-/// Prefix of an MnHF signal's request id, Core's `MNEHF_REQUESTID_PREFIX`.
-const MNHF_REQUESTID_PREFIX: &str = "mnhf";
+/// Prefix of the request id of a signal.
+const REQUEST_ID_PREFIX: &str = "mnhf";
 
 codec_payload! {
 /// MnHardFork -- hard-fork signal (type 7).
@@ -75,19 +75,24 @@ impl Checkable for MnHardFork {
 }
 
 impl MnHardFork {
-  /// The bytes whose SHA256d is the message hash the quorum signs: `tx`,
-  /// the transaction that carries this payload, serialized with the
-  /// payload's signature zeroed, as Core's `CheckMNHFTx` hashes it.
-  ///
-  /// The quorum signs `SignHash(llmqTypeMnhf, quorum_hash, request_id,
-  /// message hash)`.
-  pub fn sig_hash_bytes(&self, tx: &Transaction) -> Vec<u8> {
-    tx_bytes_unsigned(tx, self)
+  /// The id of the signing request, from the version bit.
+  pub fn request_id(&self) -> Hash256 {
+    request_id(REQUEST_ID_PREFIX, &i64::from(self.version_bit))
   }
 
-  /// The request id of the signal, Core's `GetRequestId`.
-  pub fn request_id(&self) -> Hash256 {
-    request_id(MNHF_REQUESTID_PREFIX, &i64::from(self.version_bit))
+  /// The message hash the quorum signs for this payload carried by `tx`.
+  pub fn msg_hash(&self, tx: &Transaction) -> Hash256 {
+    let unsigned = Self {
+      sig: BlsSigBytes::default(),
+      ..self.clone()
+    };
+    tx_hash_with(tx, &unsigned)
+  }
+
+  /// The digest the signing quorum of `llmq_type` signs for this payload
+  /// carried by `tx`.
+  pub fn sig_hash(&self, tx: &Transaction, llmq_type: LlmqType) -> Hash256 {
+    llmq_sig_hash(llmq_type, &self.quorum_hash, &self.request_id(), &self.msg_hash(tx))
   }
 }
 

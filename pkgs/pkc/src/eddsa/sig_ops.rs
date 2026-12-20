@@ -67,9 +67,9 @@ type_cvrt!(From<Signature> for EddsaSignature, |inner| {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::eddsa::tests::*;
   use crate::eddsa::{EddsaPublicKey, EddsaSecretKey};
   use crate::prelude::*;
+  use crate::tests::eddsa::*;
 
   #[cfg(feature = "serde")]
   use dash_dev::assert_json_rt;

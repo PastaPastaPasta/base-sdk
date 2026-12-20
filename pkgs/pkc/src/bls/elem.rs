@@ -14,17 +14,17 @@
 //! rebuilt into the engine, and the result keeps the engine's coordinates
 //! even when it lands in the subgroup.
 
-use super::blst_ffi;
-use super::group::{G1Affine, G2Affine, Point, G1, G2};
 use super::native::Operand;
 use super::relic::ep::Ep;
 use super::relic::ep2::Ep2;
 use super::relic::{Bn, Coord};
-use super::scalar::{Fp, Fp2, FR_BITS};
 use super::scheme_ctx::BlsSchemeKind;
 use super::wrap_codec::{BlsPoint, BlsRepr, BlsWire, BlsWirePoint, COORD_MASK, FLAG_HIGH, FLAG_SIGN};
 use super::wrap_value::BlsValue;
 use super::{BLS_PK_LEN, BLS_SIG_LEN};
+use crate::bls12::blst_ffi;
+use crate::bls12::group::{G1Affine, G2Affine, Point, G1, G2};
+use crate::bls12::scalar::{Fp, Fp2, FR_BITS};
 use crate::prelude::*;
 
 #[cfg(feature = "codec")]
@@ -590,8 +590,8 @@ impl_elem!(
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
-  use super::super::tests::{G1_OFF_SUBGROUP_CHIA, G2_OFF_SUBGROUP_CHIA, GROUP_ORDER};
   use super::*;
+  use crate::tests::bls12::{G1_OFF_SUBGROUP_CHIA, G2_OFF_SUBGROUP_CHIA, GROUP_ORDER};
 
   use hex_conservative::hex;
 

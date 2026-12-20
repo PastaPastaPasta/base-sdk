@@ -12,12 +12,19 @@ let
   # Target platform for web demos bundled with documentation.
   commonTargets = [ "wasm32-unknown-unknown" ];
 
-  cxx = import ../mods/cxx.nix {
-    inherit pkgs lib llvm;
-    xcodeSdk = import ../mods/xcode_sdk.nix { inherit pkgs; };
-  };
+  cxx = import ../mods/llvm.nix { inherit pkgs lib llvm; };
 
   fhs = import ../mods/fhs.nix { inherit pkgs lib; };
+
+  pythonWith =
+    extras:
+    import ../mods/python.nix {
+      inherit pkgs lib extras;
+      inherit (inputs) uv2nix pyproject-nix pyproject-build-systems;
+      workspaceRoot = root;
+      # Must match `project.requires-python` in pyproject.toml, effective floor.
+      python = pkgs.python311;
+    };
 
   rsComponents = (lib.importTOML (root + "/rust-toolchain.toml")).toolchain.components;
 
@@ -25,12 +32,11 @@ let
   sameOs = t: lib.hasInfix (if pkgs.stdenv.hostPlatform.isDarwin then "apple-darwin" else "linux") t;
   crossTargets = lib.filter (t: t != hostTriple && sameOs t) cxx.knownTargets;
 
-  # Everything else the table knows, which needs a sysroot of its own and so
-  # only the dev shell carries.
+  # Everything else the table knows, which needs a sysroot of its own.
   foreignTargets = lib.filter (t: t != hostTriple && !sameOs t) cxx.knownTargets;
 
   # rust-overlay propagates a C compiler wrapper with every toolchain, which
-  # would take precedence over `cxx.nix`'s definitions. We strip it here so that
+  # would take precedence over `llvm.nix`'s definitions. We strip it here so that
   # every shell reaching for a toolchain respects our definitions.
   bare =
     toolchain:
@@ -40,13 +46,24 @@ let
       depsTargetTargetPropagated = [ ];
     });
 
-  nightlyWith =
-    extra:
-    bare (
-      (pkgs.rust-bin.fromRustupToolchainFile (root + "/rust-toolchain.toml")).override {
-        targets = commonTargets ++ extra;
-      }
-    );
+  rustWith =
+    targets:
+    import ../mods/rust.nix {
+      inherit lib;
+      default = "stable";
+      # `rustfmt.toml` sets options only a nightly rustfmt reads, so this one
+      # formats while the stable toolchain builds.
+      rustfmt = pkgs.rust-bin.nightly."2026-02-24".rustfmt;
+      toolchains = {
+        stable = bare (
+          (pkgs.rust-bin.fromRustupToolchainFile (root + "/rust-toolchain.toml")).override {
+            inherit targets;
+          }
+        );
+        # Must match `workspace.package.rust-version` in root Cargo.toml.
+        msrv = bare (pkgs.rust-bin.stable."1.89.0".minimal.override { extensions = rsComponents; });
+      };
+    };
 
   # Folds modules into mkShell arguments. Conflicting variables or stdenvs
   # will throw instead of allowing order-sensitive assignment.
@@ -78,16 +95,11 @@ let
       );
 in
 {
-  inherit
-    pkgs
-    lib
-    commonTargets
-    compose
-    crossTargets
-    cxx
-    foreignTargets
-    nightlyWith
-    ;
+  inherit compose;
+
+  # The modules of *shell* other than those named in *names*, which a shell
+  # replaces with modules of its own.
+  without = names: shell: lib.filter (m: !(lib.elem m._name names)) shell;
 
   mods = lib.mapAttrs (name: m: m // { _name = name; }) {
     bazel = import ../mods/bazel.nix { inherit pkgs; };
@@ -95,22 +107,17 @@ in
     corpora = import ../mods/corpora.nix { inherit pkgs; };
     cxx = cxx.compiler;
     inherit fhs;
+    interactive = import ../mods/interactive.nix { inherit pkgs lib; };
+    # Bazel builds for the host with a driver of its own in every shell.
+    llvm = cxx.forTargets ([ hostTriple ] ++ commonTargets);
+    llvmCross = cxx.forTargets ([ hostTriple ] ++ commonTargets ++ crossTargets ++ foreignTargets);
     nixpkgs = import ../mods/nixpkgs.nix { inherit pkgs llvm; };
-    python = import ../mods/python.nix {
-      inherit pkgs lib;
-      inherit (inputs) uv2nix pyproject-nix pyproject-build-systems;
-      workspaceRoot = root;
-      # Must match `project.requires-python` in pyproject.toml, effective floor.
-      python = pkgs.python311;
-    };
-    rust = import ../mods/rust.nix {
-      inherit lib;
-      default = "nightly";
-      toolchains = {
-        nightly = nightlyWith crossTargets;
-        # Must match `workspace.package.rust-version` in root Cargo.toml.
-        msrv = bare (pkgs.rust-bin.stable."1.89.0".minimal.override { extensions = rsComponents; });
-      };
-    };
+    python = pythonWith [ "lib" ];
+    pythonCorpora = pythonWith [
+      "corpora"
+      "lib"
+    ];
+    rust = rustWith commonTargets;
+    rustCross = rustWith (commonTargets ++ crossTargets ++ foreignTargets);
   };
 }

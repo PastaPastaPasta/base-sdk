@@ -91,7 +91,7 @@ impl Bn {
   /// The 32-byte little-endian magnitude, which blst's `mult` reads.
   pub(crate) fn to_lendian(self) -> [u8; 32] {
     let mut out = [0u8; 32];
-    for (chunk, limb) in out.chunks_exact_mut(8).zip(self.mag) {
+    for (chunk, limb) in out.as_chunks_mut::<8>().0.iter_mut().zip(self.mag) {
       chunk.copy_from_slice(&limb.to_le_bytes());
     }
     out

@@ -58,7 +58,9 @@ def _afl_bin(given: Path | None) -> Path:
   for candidate in candidates:
     if (candidate / "afl-cmin.bash").is_file():
       return candidate
-  raise FileNotFoundError("no AFL++ build found, run `just fuzz::setup` first")
+  raise FileNotFoundError(
+    "no AFL++ build found, run `just <crate>::fuzz::setup` first"
+  )
 
 
 def _run(afl_bin: Path, *args: str | Path) -> None:

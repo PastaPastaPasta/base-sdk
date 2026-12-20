@@ -17,6 +17,9 @@ recommended to create a fresh virtual environment.
 # Create .venv and install the versions uv.lock pins
 uv sync --locked --extra dev
 
+# Add the packages the corpus generators need, if regenerating corpora
+uv sync --locked --extra dev --extra corpora
+
 # Enter venv
 source .venv/bin/activate
 ```

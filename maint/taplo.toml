@@ -2,6 +2,7 @@ exclude = [
   "**/.venv/**",
   "**/node_modules/**",
   "**/target/**",
+  "third_party/**",
 ]
 
 [formatting]

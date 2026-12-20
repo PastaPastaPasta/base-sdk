@@ -1,10 +1,10 @@
-/*!
- * Copyright (c) 2026-present, The Dash Core developers
- * SPDX-License-Identifier: MIT
- * See the accompanying file LICENSE or https://opensource.org/license/MIT
- */
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
 
-// Writes bls_secure_aggregate.json5, secure aggregates of signatures.
+// Writes bls12_secure_aggregate.json5, secure aggregates of signatures.
 
 #include "util/common.hpp"
 
@@ -53,7 +53,11 @@ void Row(
   row.Set("agg_sig_secure", Json::Str(SigHex(agg, legacy)));
 }
 
-/** Writes the corpus to stdout, returning the exit code. */
+/**
+ * Writes the corpus to stdout.
+ *
+ * @return The exit code.
+ */
 int WriteCorpus()
 {
   Json root = Json::Object();

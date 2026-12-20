@@ -21,7 +21,7 @@ pub(super) const OID_PRIME_FIELD: &[u8] = &hex!("2a8648ce3d0101");
 pub(super) const PRIME: &[u8; ECDSA_SK_LEN] = &hex!("fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f");
 
 /// The group order.
-pub(super) const ORDER: &[u8; ECDSA_SK_LEN] = &hex!("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141");
+pub(crate) const ORDER: &[u8; ECDSA_SK_LEN] = &hex!("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141");
 
 /// The generator point in SEC1 uncompressed form.
 pub(super) const GENERATOR: &[u8; 65] = &hex!(

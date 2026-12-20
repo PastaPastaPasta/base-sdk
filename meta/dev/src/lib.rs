@@ -18,6 +18,8 @@ mod lambda;
 #[allow(unused_imports, reason = "ergonomic shim, exports may be unused")]
 mod prelude;
 
+pub mod rng;
+
 pub use encode::{arr_from_hex, vec_from_hex};
 pub use lambda::{check_sptx, check_sptx_except, check_sptx_raw, check_tx, check_wire, decode_sptx};
 
@@ -31,7 +33,7 @@ cfg_if::cfg_if! {
     mod json;
 
     pub use __private::Value;
-    pub use corpus::{assert_serde_rt, Corpus};
+    pub use corpus::{assert_serde_rt, Corpus, WycheExpected};
     pub use encode::assert_cbor_raw;
     pub use json::{assert_json_rt, from_json, from_json_slice, json_rejects, to_json};
   }

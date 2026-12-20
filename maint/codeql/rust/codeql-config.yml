@@ -1,8 +1,10 @@
 disable-default-queries: true
 paths-ignore:
-  - .cache
-  - pkgs/pkc/contrib/dash
+  - "**/.cache"
+  - "bazel-*"
+  - .directory
   - public
   - target
+  - third_party
 queries:
   - uses: ./maint/codeql/rust

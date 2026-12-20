@@ -1,0 +1,11 @@
+load("//bazel/rust:targets.bzl", "target_library_rust")
+
+target_library_rust(
+    name = "bells",
+    crate_features = [
+        "__k24",
+        "full",
+        "p509",
+        "std",
+    ],
+)

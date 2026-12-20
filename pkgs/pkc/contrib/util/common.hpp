@@ -1,13 +1,14 @@
-/*!
- * Copyright (c) 2026-present, The Dash Core developers
- * SPDX-License-Identifier: MIT
- * See the accompanying file LICENSE or https://opensource.org/license/MIT
- */
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
 
-// Hex and corpus layout helpers shared by the corpus programs.
+// Corpus layout helpers shared by the corpus programs.
 
-#ifndef PKC_CONTRIB_COMMON_HPP
-#define PKC_CONTRIB_COMMON_HPP
+#pragma once
+
+#include "hex.hpp"
 
 #include <dashbls/bls.hpp>
 
@@ -17,56 +18,18 @@
 #include <exception>
 #include <iterator>
 #include <list>
-#include <stdexcept>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
 namespace corpus {
 
-using Bytes = std::vector<uint8_t>;
-
-inline std::string Hex(const uint8_t* data, size_t len)
-{
-  static constexpr std::string_view digits = "0123456789abcdef";
-  std::string out;
-  out.reserve(len * 2);
-  for (size_t i = 0; i < len; ++i) {
-    out.push_back(digits.at(data[i] >> 4));
-    out.push_back(digits.at(data[i] & 15));
-  }
-  return out;
-}
-
-template <typename T>
-std::string Hex(const T& bytes)
-{
-  return Hex(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size());
-}
-
-inline Bytes Unhex(std::string_view text)
-{
-  auto nibble = [](char c) -> uint8_t {
-    if (c >= '0' && c <= '9') {
-      return c - '0';
-    }
-    if (c >= 'a' && c <= 'f') {
-      return c - 'a' + 10;
-    }
-    throw std::invalid_argument("not lowercase hex");
-  };
-  if (text.size() % 2 != 0) {
-    throw std::invalid_argument("odd hex length");
-  }
-  Bytes out(text.size() / 2);
-  for (size_t i = 0; i < out.size(); ++i) {
-    out[i] = nibble(text.at(2 * i)) << 4 | nibble(text.at(2 * i + 1));
-  }
-  return out;
-}
-
-/** @return @p len copies of @p byte. */
+/**
+ * @param[in] byte  Value of every byte.
+ * @param[in] len   Number of bytes.
+ *
+ * @return @p len copies of @p byte.
+ */
 inline Bytes Fill(uint8_t byte, size_t len)
 {
   return Bytes(len, byte);
@@ -113,7 +76,11 @@ inline bls::PrivateKey Sk(const Bytes& bytes)
   return bls::PrivateKey::FromByteVector(bytes);
 }
 
-/** @return The secret key whose 32 bytes all equal @p k. */
+/**
+ * @param[in] k  Value of every key byte.
+ *
+ * @return The secret key whose 32 bytes all equal @p k.
+ */
 inline bls::PrivateKey SkOf(uint8_t k)
 {
   return Sk(Fill(k, 32));
@@ -141,7 +108,11 @@ inline std::string SigHex(const bls::G2Element& sig, bool legacy)
   return Hex(sig.Serialize(legacy));
 }
 
-/** @return The library's scheme object for the layout. */
+/**
+ * @param[in] legacy  Whether to select the legacy scheme.
+ *
+ * @return The library's scheme object for the layout.
+ */
 inline bls::CoreMPL& Mpl(bool legacy)
 {
   static bls::LegacySchemeMPL legacy_mpl;
@@ -152,7 +123,15 @@ inline bls::CoreMPL& Mpl(bool legacy)
   return basic_mpl;
 }
 
-/** Signs a 32-byte digest the way each scheme signs a hash. */
+/**
+ * Signs a 32-byte digest the way each scheme signs a hash.
+ *
+ * @param[in] sk      Key to sign with.
+ * @param[in] digest  Digest to sign.
+ * @param[in] legacy  Whether to sign under the legacy scheme.
+ *
+ * @return The signature.
+ */
 inline bls::G2Element SignDigest(const bls::PrivateKey& sk, const Bytes& digest, bool legacy)
 {
   return Mpl(legacy).Sign(sk, bls::Bytes(digest));
@@ -161,6 +140,12 @@ inline bls::G2Element SignDigest(const bls::PrivateKey& sk, const Bytes& digest,
 /**
  * Signs a message of any length. The legacy scheme signs its SHA-256 digest,
  * the basic scheme the message itself.
+ *
+ * @param[in] sk      Key to sign with.
+ * @param[in] msg     Message to sign.
+ * @param[in] legacy  Whether to sign under the legacy scheme.
+ *
+ * @return The signature.
  */
 inline bls::G2Element SignMessage(const bls::PrivateKey& sk, const Bytes& msg, bool legacy)
 {
@@ -184,10 +169,7 @@ struct Json {
   bool inline_list{false};
   bool trailing_comma{false};
 
-  static Json Object()
-  {
-    return Json{};
-  }
+  static Json Object() { return Json{}; }
   static Json List()
   {
     Json v;
@@ -225,24 +207,30 @@ struct Json {
     return v;
   }
 
-  /** @return The member added as @p key. */
+  /**
+   * @param[in] key    Name of the member.
+   * @param[in] value  Value of the member.
+   *
+   * @return The member added as @p key.
+   */
   Json& Set(std::string key, Json value)
   {
     members.emplace_back(std::move(key), std::move(value));
     return members.back().second;
   }
 
-  /** @return The item added. */
+  /**
+   * @param[in] value  Item to append.
+   *
+   * @return The item added.
+   */
   Json& Push(Json value)
   {
     items.push_back(std::move(value));
     return items.back();
   }
 
-  Json& Item(size_t i)
-  {
-    return *std::next(items.begin(), i);
-  }
+  Json& Item(size_t i) { return *std::next(items.begin(), i); }
 
   Json& Note(std::string line)
   {
@@ -250,11 +238,14 @@ struct Json {
     return *this;
   }
 
-  /** Adds the notes that cite @p source. */
-  Json& Cite(const Source& source)
-  {
-    return Note(source.text).Note(source.url);
-  }
+  /**
+   * Adds the notes that cite @p source.
+   *
+   * @param[in] source  Origin of the published vectors.
+   *
+   * @return The value that holds the notes.
+   */
+  Json& Cite(const Source& source) { return Note(source.text).Note(source.url); }
 };
 
 inline void Emit(const Json& v, int indent, std::string& out)
@@ -323,6 +314,8 @@ inline void Emit(const Json& v, int indent, std::string& out)
 /**
  * Writes the corpus text to stdout.
  *
+ * @param[in] root  Corpus to write.
+ *
  * @return The exit code, 1 when the write fails.
  */
 inline int Print(const Json& root)
@@ -336,6 +329,8 @@ inline int Print(const Json& root)
 
 /**
  * Runs @p write, the work of a program's main, and catches what it throws.
+ *
+ * @param[in] write  Function that writes the corpus.
  *
  * @return The exit code of @p write, or 1 after printing what it threw.
  */
@@ -352,5 +347,3 @@ inline int Run(int (*write)())
 }
 
 } // namespace corpus
-
-#endif // PKC_CONTRIB_COMMON_HPP

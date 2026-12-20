@@ -81,39 +81,95 @@ async function tag({ github, context }) {
   }
 }
 
+// The relay names its run `PR #<number> <action> <label>`.
+const RELAY_LABELED_RE = /^PR #(\d+) labeled (\S+)$/;
+
+// A run created later than this matches no plausible event, avoid event replay.
+const RELAY_WINDOW_MS = 5 * 60 * 1000;
+
 /**
- * Cancels the unfinished runs of a pull request's head commit once a
- * maintainer applies the halt label.
+ * Cancels the unfinished runs of the revision a maintainer applied the halt
+ * label to, as relayed by the `PR events` run.
  *
  * @param {{ github: any, context: import("@actions/github").context, core: any }} params
  */
 async function halt({ github, context, core }) {
   const { owner, repo } = context.repo;
-  const { pull_request: pr, sender } = context.payload;
+  const run = context.payload.workflow_run;
+  const match = RELAY_LABELED_RE.exec(run.display_title);
+  if (!match || match[2] !== Labels.HALT_CI) {
+    return;
+  }
+  const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: Number(match[1]) });
+  // A pull request can rewrite the relay and its run name. GitHub sets the
+  // head repository of the run, so a run cannot reach another fork's runs.
+  const headRepo = run.head_repository?.full_name;
+  if (!headRepo || pr.head.repo?.full_name !== headRepo) {
+    core.notice(`PR #${pr.number} has another head repository than the relay, so no runs are cancelled`);
+    return;
+  }
+  // Removing the label before its relay run is handled withdraws the request.
+  if (!pr.labels.some((l) => l.name === Labels.HALT_CI)) {
+    core.notice(`PR #${pr.number} no longer carries ${Labels.HALT_CI}, so it is ignored`);
+    return;
+  }
+  const relayedAt = new Date(run.created_at).getTime();
+  await haltPull({ github, owner, repo, pr, headRepo, headSha: run.head_sha, relayedAt, core });
+}
+
+/**
+ * Cancels the runs of *headSha* if a maintainer applied the halt label to
+ * *pr* just before *relayedAt*.
+ *
+ * @param {{ github: any, owner: string, repo: string, pr: any, headRepo: string, headSha: string, relayedAt: number, core: any }} params
+ */
+async function haltPull({ github, owner, repo, pr, headRepo, headSha, relayedAt, core }) {
+  // A `workflow_run` payload carries no label actor, so the issue events name
+  // who applied the label.
+  const timeline = await github.paginate(github.rest.issues.listEvents, {
+    owner,
+    repo,
+    issue_number: pr.number,
+    per_page: 100,
+  });
+  const labeled = timeline.filter((e) => e.event === "labeled" && e.label?.name === Labels.HALT_CI);
+  // The label event behind this relay run is the last one before the run.
+  const index = labeled.findLastIndex((e) => new Date(e.created_at).getTime() <= relayedAt);
+  const applied = labeled[index];
+  if (!applied || relayedAt - new Date(applied.created_at).getTime() > RELAY_WINDOW_MS) {
+    core.notice(`PR #${pr.number}: no ${Labels.HALT_CI} was applied just before the relay, so it is ignored`);
+    return;
+  }
 
   // Clearing the label lets a maintainer apply it again to halt later pushes.
-  await github.rest.issues
-    .removeLabel({ owner, repo, issue_number: pr.number, name: Labels.HALT_CI })
+  // A later application has its own relay run, which clears the label.
+  if (index === labeled.length - 1) {
+    await github.rest.issues
+      .removeLabel({ owner, repo, issue_number: pr.number, name: Labels.HALT_CI })
+      .catch((error) => {
+        if (error.status !== 404) {
+          throw error;
+        }
+      });
+  }
+
+  const login = applied?.actor?.login;
+  if (!login) {
+    core.notice(`PR #${pr.number}: no one applied ${Labels.HALT_CI}, so it is ignored`);
+    return;
+  }
+  // An account outside the repository has no permission level.
+  const role = await github.rest.repos
+    .getCollaboratorPermissionLevel({ owner, repo, username: login })
+    .then(({ data }) => data.role_name)
     .catch((error) => {
       if (error.status !== 404) {
         throw error;
       }
+      return null;
     });
-
-  const { data: level } = await github.rest.repos.getCollaboratorPermissionLevel({
-    owner,
-    repo,
-    username: sender.login,
-  });
-  if (!MAINTAINER_ROLES.includes(level.role_name)) {
-    core.notice(`${sender.login} is not a maintainer, so ${Labels.HALT_CI} is ignored`);
-    return;
-  }
-
-  // A deleted fork leaves no repository to match the runs against.
-  const headRepo = pr.head.repo?.full_name;
-  if (!headRepo) {
-    core.notice(`PR #${pr.number} has no head repository, so no runs are cancelled`);
+  if (!MAINTAINER_ROLES.includes(role)) {
+    core.notice(`${login} is not a maintainer, so ${Labels.HALT_CI} is ignored`);
     return;
   }
 
@@ -130,7 +186,7 @@ async function halt({ github, context, core }) {
     owner,
     repo,
     branch: pr.head.ref,
-    head_sha: pr.head.sha,
+    head_sha: headSha,
     per_page: 100,
   });
   for (const run of runs) {

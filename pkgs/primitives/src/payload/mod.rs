@@ -11,11 +11,9 @@ mod assetunlock;
 mod cbtx;
 mod mnhftx;
 mod quorum;
-pub(crate) mod sighash;
 
-pub use self::assetlock::{AssetLock, AssetLockInvalid};
-pub use self::assetunlock::{AssetUnlock, AssetUnlockInvalid};
-pub use self::cbtx::{CbCommitmentVersion, CbTxInvalid, CoinbaseCommitment};
-pub use self::mnhftx::{MnHardFork, MnHardForkInvalid, VERSIONBITS_NUM_BITS};
-pub use self::quorum::{Commitment, CommitmentInvalid, FinalCommitment, QuorumVvecHash};
-pub use self::sighash::llmq_sign_hash;
+pub use assetlock::{AssetLock, AssetLockInvalid};
+pub use assetunlock::{AssetUnlock, AssetUnlockInvalid};
+pub use cbtx::{CbCommitmentVersion, CbTxInvalid, CoinbaseCommitment};
+pub use mnhftx::{MnHardFork, MnHardForkInvalid, VERSIONBITS_NUM_BITS};
+pub use quorum::{Commitment, CommitmentInvalid, FinalCommitment, QuorumVvecHash};

@@ -1,11 +1,22 @@
 # Recipes for dash-params, run as `just params::<recipe>`
 
-import '../../bazel/mod.just'
+import '../cargo.just'
 
-# Build dash-params with cargo
-build *flags='--features full':
-    cargo build -p dash-params {{ flags }}
+crates := "-p dash-params"
 
-# Build dash-params with Bazel
-zbuild *flags:
-    bazel build {{ flags }} //pkgs/params/...
+# Build crate with cargo
+[positional-arguments]
+build *args='--features=full':
+    cargo build -p dash-params "$@"
+
+# Build crate with Bazel
+[positional-arguments]
+zbuild *args:
+    bazel build "$@" //pkgs/params/...
+
+# Test crate once per feature, with clippy over feature powerset
+test:
+    cargo hack {{ crates }} {{ powerset }} clippy --all-targets -- -D warnings
+    cargo hack {{ crates }} {{ each }} nextest run --config-file {{ quote(justfile_directory() / ".cargo/nextest.toml") }} --no-tests=warn
+    cargo hack {{ crates }} {{ each }} test --doc
+    cargo hack {{ crates }} {{ each }} test --benches

@@ -11,10 +11,10 @@
 //! As in [`super::ep`], each function keeps relic's branches on the tag and
 //! on zero, so it computes Core's result on and off the curve.
 
-use super::super::scalar::Fp2;
 use super::field::{self, EP2_FRB, ONE};
 use super::recode::{self, Bn};
 use super::Coord;
+use crate::bls12::scalar::Fp2;
 use crate::prelude::*;
 
 #[cfg(feature = "codec")]
@@ -303,9 +303,9 @@ impl Ep2 {
 
 #[cfg(test)]
 mod tests {
-  use super::super::super::group::Point as _;
-  use super::super::super::group::{G2Affine, G2};
   use super::*;
+  use crate::bls12::group::Point as _;
+  use crate::bls12::group::{G2Affine, G2};
 
   /// The coordinates and tag, which tests compare as Ep2 has no `==`.
   fn parts(p: &Ep2) -> (Fp2, Fp2, Fp2, Coord) {

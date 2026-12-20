@@ -11,7 +11,7 @@
 
 Usage:
 
-  nix develop ./contrib/nix#dev --command ./contrib/smoke_test.py
+  nix develop ./contrib/nix#runner --command ./contrib/smoke_test.py
   ./contrib/smoke_test.py --keep /tmp/smoke
 """
 
@@ -22,7 +22,6 @@ import contextlib
 import dataclasses
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -41,12 +40,9 @@ from common import (
 # What every host binary prints.
 GREETING = "Hello, world!"
 
-# Host systems whose sysroot Bazel pins; the probes build on these alone.
-_PINNED_SYSROOTS = ("Darwin", "Linux")
-
-# Where Bazel pins the macOS deployment target and the SDK it builds with.
-_MACOS_MIN_RE = re.compile(r"^build\s+--macos_minimum_os=(\S+)$", re.MULTILINE)
-_MACOS_SDK_RE = re.compile(r'^\s+sdk_version = "([^"]+)",$', re.MULTILINE)
+# Host systems whose devshell carries the compilers Bazel wraps. The probes
+# build on these alone.
+_DEVSHELL_HOSTS = ("Darwin", "Linux")
 
 # Lines of a failed Bazel build shown beneath the report.
 LOG_TAIL = 20
@@ -63,7 +59,7 @@ WASM_PREAMBLE = b"\0asm\x01\0\0\0"
 # Seconds a build or a probe may run before it counts as hung.
 TIMEOUT = 120
 
-# Seconds a Bazel build may run, long enough to fetch the toolchain cold.
+# Seconds a Bazel build may run, long enough to fetch every crate cold.
 BAZEL_TIMEOUT = 1800
 
 # Each target the devshell may carry drivers for, with the format and
@@ -82,8 +78,8 @@ TARGETS = [
 # their binaries. Each probe is held to them, since a cross build that quietly
 # produced the host's binary would still exit 0. Mach-O versions are Bazel's.
 PLATFORMS = [
-  ("linux_arm64", "ELF", "arm64", ""),
-  ("linux_x86_64", "ELF", "x86_64", ""),
+  ("linux_arm64_glibc", "ELF", "arm64", ""),
+  ("linux_x86_64_glibc", "ELF", "x86_64", ""),
   ("macos_arm64", "Mach-O", "arm64", ""),
   ("macos_x86_64", "Mach-O", "x86_64", ""),
   ("windows_x86_64", "PE", "x86_64", ".exe"),
@@ -284,14 +280,12 @@ def _run(
   argv: list[str],
   cwd: Path | None = None,
   timeout: int | None = TIMEOUT,
-  env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
   return subprocess.run(  # noqa: S603
     argv,
     capture_output=True,
     check=False,
     cwd=cwd,
-    env=env,
     text=True,
     timeout=timeout,
   )
@@ -321,15 +315,13 @@ def host_kind() -> Kind:
   return Kind(fmt, machine)
 
 
-def _bazel_build(report: Report, name: str, cache: Path, *args: str) -> bool:
+def _bazel_build(report: Report, name: str, root: Path, *args: str) -> bool:
   """Run `bazel build`, reporting a failure under `name`."""
   try:
     result = _run(
       ["bazel", "build", *args],
-      cwd=cache.parent,
+      cwd=root,
       timeout=BAZEL_TIMEOUT,
-      # Matches the bazelisk cache 'bazel/mod.just' exports.
-      env={**os.environ, "BAZELISK_HOME": str(cache / "bazelisk")},
     )
   except (OSError, subprocess.TimeoutExpired) as exc:
     report.add(name, "-", _unfinished(exc), ok=False)
@@ -347,51 +339,48 @@ def bazel(report: Report, root: Path) -> None:
   if shutil.which("bazel") is None:
     report.add("bazel host", "-", "skipped")
     return
-  if platform.system() not in _PINNED_SYSROOTS:
-    report.add("bazel host", "-", "skipped, no pinned sysroot")
+  if platform.system() not in _DEVSHELL_HOSTS:
+    report.add("bazel host", "-", "skipped, no devshell")
     return
 
   # The probes only count if this build made them.
-  cache = root / ".cache"
   probes = {
-    lang: cache / "bazel-bin" / "contrib" / "probes" / f"hello_{lang}"
+    lang: root / "bazel-bin" / "contrib" / "probes" / f"hello_{lang}"
     for lang in ("c", "cpp")
   }
   for stale in probes.values():
     stale.unlink(missing_ok=True)
-  if not _bazel_build(report, "bazel host", cache, "//contrib/probes/..."):
+  if not _bazel_build(report, "bazel host", root, "//contrib/probes/..."):
     return
 
   want = host_kind()
   if want.fmt == "Mach-O":
-    want = Kind(want.fmt, want.arch, *macos_pins(root))
+    want = Kind(want.fmt, want.arch, *macos_pins())
   for lang, probe in probes.items():
     report.greets("bazel host", lang, probe, want)
 
-  cross(report, cache, probes)
+  cross(report, root, probes)
 
 
-def macos_pins(root: Path) -> tuple[str, str]:
-  """Return the deployment target and SDK version Bazel pins for macOS."""
-  bazelrc = (root / ".bazelrc").read_text(encoding="utf-8")
-  darwin = (root / "bazel" / "darwin.MODULE.bazel").read_text(encoding="utf-8")
-  minos = _MACOS_MIN_RE.search(bazelrc)
-  sdk = _MACOS_SDK_RE.search(darwin)
+def macos_pins() -> tuple[str, str]:
+  """Return the deployment target and SDK version the devshell pins."""
   return (
-    minos.group(1) if minos else "unpinned",
-    sdk.group(1) if sdk else "unpinned",
+    _canonical(os.environ.get("MACOSX_DEPLOYMENT_TARGET")) or "unpinned",
+    _canonical(os.environ.get("MACOS_SDK_VERSION")) or "unpinned",
   )
 
 
 def host_platform() -> str:
   """Return the `//bazel` platform naming the host."""
   kind = host_kind()
-  return f"{'macos' if kind.fmt == 'Mach-O' else 'linux'}_{kind.arch}"
+  if kind.fmt == "Mach-O":
+    return f"macos_{kind.arch}"
+  return f"linux_{kind.arch}_glibc"
 
 
-def cross(report: Report, cache: Path, probes: dict[str, Path]) -> None:
+def cross(report: Report, root: Path, probes: dict[str, Path]) -> None:
   """Build every target for each other platform, holding the probes to it."""
-  pins = macos_pins(cache.parent)
+  pins = macos_pins()
   for platform_name, fmt, arch, suffix in PLATFORMS:
     if platform_name == host_platform():
       continue
@@ -403,7 +392,7 @@ def cross(report: Report, cache: Path, probes: dict[str, Path]) -> None:
     for probe in built.values():
       probe.unlink(missing_ok=True)
     if not _bazel_build(
-      report, name, cache, f"--platforms=//bazel:{platform_name}", "//..."
+      report, name, root, f"--platforms=//bazel:{platform_name}", "//..."
     ):
       continue
     for lang, probe in built.items():

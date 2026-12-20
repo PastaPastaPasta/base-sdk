@@ -120,10 +120,11 @@ fn lagrange_at_zero(ids: &[[u8; 32]]) -> Option<Vec<Fr>> {
 mod tests {
   use super::super::tests::{values, values_of};
   use super::*;
-  use crate::bls::tests::{make_id, G1_OFF_SUBGROUP_CHIA, G2_OFF_SUBGROUP_CHIA, GROUP_ORDER};
   use crate::bls::{
     BlsPublicKey, BlsScChia, BlsScIetf, BlsScheme, BlsSchemeKind, BlsSecretKey, BlsShareId, BlsSigShare, BlsSignature,
   };
+  use crate::tests::bls::make_id;
+  use crate::tests::bls12::{G1_OFF_SUBGROUP_CHIA, G2_OFF_SUBGROUP_CHIA, GROUP_ORDER};
 
   use dash_types::Numeric;
   use rstest::rstest;
@@ -254,7 +255,7 @@ mod tests {
     let k = [0x22u8; 32];
     let sks = [
       BlsSkValue::from_canonical(&k, kind).unwrap(),
-      BlsSkValue::from_canonical(&crate::bls::tests::negate_scalar(&k), kind).unwrap(),
+      BlsSkValue::from_canonical(&crate::tests::bls12::negate_scalar(&k), kind).unwrap(),
     ];
     let zero = sk_share(&sks, &id(1)).unwrap();
     assert!(zero.is_valid());

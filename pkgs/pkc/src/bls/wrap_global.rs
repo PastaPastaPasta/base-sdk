@@ -7,12 +7,12 @@
 //! BLS fields that take Dash Core's process-wide scheme, kept as wire bytes
 //! until the scheme is known.
 
-use super::group::{G1, G2};
 use super::scheme_ctx::{BlsCtx, BlsSchemeKind};
 use super::wrap_codec::{is_zero, BlsWirePoint};
 use super::wrap_eager::{BlsDecodeError, BlsEager};
 use super::wrap_value::BlsValue;
 use super::{BLS_PK_LEN, BLS_SIG_LEN};
+use crate::bls12::group::{G1, G2};
 
 #[cfg(feature = "codec")]
 use dash_types::type_id::Unencodable;

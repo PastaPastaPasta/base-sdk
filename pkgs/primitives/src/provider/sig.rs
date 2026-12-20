@@ -36,11 +36,6 @@ make_bytes! {
 
 hash_impl!(EcdsaRecSigArray);
 
-/// The compact signature `bytes` hold, `None` unless they are 65 bytes.
-fn compact_view(bytes: &[u8]) -> Option<&[u8; ECDSA_REC_SIG_LEN]> {
-  bytes.try_into().ok()
-}
-
 /// Hex form of a compact signature, empty when unsigned.
 #[cfg(feature = "serde")]
 pub(crate) mod compact_hex {
@@ -69,8 +64,6 @@ pub(crate) mod compact_hex {
 }
 
 /// Collateral owner signature, empty when the collateral is spent.
-///
-/// Held as the bytes read, of any length, as the reference decoder reads them.
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq, TypeId)]
 #[cfg_attr(
   feature = "serde",
@@ -104,7 +97,7 @@ impl CollateralSig {
 
   /// Borrows the signature, `None` when unsigned or not 65 bytes.
   pub fn as_bytes(&self) -> Option<&[u8; ECDSA_REC_SIG_LEN]> {
-    compact_view(&self.0)
+    self.0.as_slice().try_into().ok()
   }
 
   /// Borrows the bytes as read, empty when unsigned.
@@ -114,8 +107,6 @@ impl CollateralSig {
 }
 
 /// Owner signature.
-///
-/// Held as the bytes read, of any length, as the reference decoder reads them.
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq, TypeId)]
 #[cfg_attr(
   feature = "serde",
@@ -149,7 +140,7 @@ impl OwnerSig {
 
   /// Borrows the signature, `None` when unsigned or not 65 bytes.
   pub fn as_bytes(&self) -> Option<&[u8; ECDSA_REC_SIG_LEN]> {
-    compact_view(&self.0)
+    self.0.as_slice().try_into().ok()
   }
 
   /// Borrows the bytes as read, empty when unsigned.
@@ -323,8 +314,8 @@ mod tests {
     assert_eq!(buf, wire);
   }
 
-  /// A signature of any length decodes and encodes back unchanged, as the
-  /// reference decoder reads it; only 65 bytes give a compact signature.
+  /// A signature of any length decodes and encodes back unchanged, through
+  /// the codec and through JSON; only 65 bytes give a compact signature.
   #[rstest]
   #[case::empty(0)]
   #[case::one(1)]
@@ -348,6 +339,21 @@ mod tests {
     owner.encode(&mut buf);
     collateral.encode(&mut buf);
     assert_eq!(buf, [wire.clone(), wire].concat());
+    #[cfg(feature = "serde")]
+    {
+      dash_dev::assert_json_rt(&owner);
+      dash_dev::assert_json_rt(&collateral);
+    }
+  }
+
+  /// A signature hashes the bytes it holds without their size, as a
+  /// fixed-size compact signature of the same bytes hashes.
+  #[rstest]
+  fn hash_covers_the_bytes_held() {
+    let bytes = [9_u8; ECDSA_REC_SIG_LEN];
+    let fixed = EcdsaRecSigArray::from_bytes(bytes).hash();
+    assert_eq!(OwnerSig::new(bytes).hash(), fixed);
+    assert_eq!(CollateralSig::new(bytes).hash(), fixed);
   }
 
   #[rstest]

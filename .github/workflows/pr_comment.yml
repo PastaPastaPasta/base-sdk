@@ -1,8 +1,11 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+
 name: Comment on PRs
 
 on:
-  pull_request_target:
-    types: [synchronize, opened, reopened, closed]
+  workflow_run:
+    workflows: [PR events]
+    types: [completed]
   schedule:
     - cron: "0 6 * * 1"
 

@@ -2,11 +2,15 @@
 members = [
   "meta/bazel",
   "meta/dev",
+  "meta/ffi",
+  "pkgs/bells",
   "pkgs/num",
   "pkgs/params",
   "pkgs/p2p_core",
   "pkgs/pkc",
+  "pkgs/pkc/ffi/rust",
   "pkgs/pow",
+  "pkgs/pow/ffi/rust",
   "pkgs/primitives",
   "pkgs/script",
   "pkgs/types",
@@ -25,7 +29,9 @@ bitcoin-units = { version = "0.7.0", default-features = false }
 delegate = "0.13.5"
 digest = { version = "0.11.3", default-features = false }
 divan = "0.1"
+ff = { version = "0.14", default-features = false }
 getset = "0.1.7"
+group = { version = "0.14", default-features = false }
 hex-conservative = { version = "1.3", default-features = false }
 rand_core = { version = "0.10.1", default-features = false }
 rstest = "0.25"
@@ -89,3 +95,7 @@ opt-level = 0
 overflow-checks = true
 panic = "unwind"
 strip = "none"
+package.bells.opt-level = 3
+package.crypto-bigint.opt-level = 3
+package.dash-pkc.opt-level = 3
+package.sha2.opt-level = 3

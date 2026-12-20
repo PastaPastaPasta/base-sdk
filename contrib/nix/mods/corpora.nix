@@ -7,5 +7,6 @@
     pkgs.boost
     pkgs.cmake
     pkgs.gmp
+    pkgs.nlohmann_json
   ];
 }

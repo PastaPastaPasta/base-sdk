@@ -12,8 +12,8 @@
  * @precision high
  */
 
+import dashpay.rust.common.fmt
 import lib.filters
-import lib.fmt
 import lib.policy
 import lib.traits
 import rust
@@ -30,12 +30,6 @@ string missingTraits(TypeItem t) {
       trait, ", " order by trait
     ) and
   result != ""
-}
-
-/** Holds if `t` has TypeId coverage */
-predicate hasTypeId(TypeItem t) {
-  implementsTrait(t, "TypeId") or
-  hasDerive(t, "TypeId")
 }
 
 from TypeItem t, string message
@@ -81,7 +75,7 @@ where
         missing =
           concat(string trait |
             (trait = "Hashable" or trait = "TypeId") and
-            not (trait = "TypeId" and hasTypeId(t)) and
+            not (trait = "TypeId" and hasTrait(t, trait)) and
             not (trait = "Hashable" and implementsTrait(t, "Hashable"))
           |
             trait, ", " order by trait

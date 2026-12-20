@@ -218,10 +218,6 @@ def _messages_from_commit(ref: str) -> list[Commit]:
   return _messages("-1", ref)
 
 
-def _messages_from_range(git_range: str) -> list[Commit]:
-  return _messages(git_range)
-
-
 def main() -> int:
   parser = declare_verbs(
     "Lint commit messages against the unconventional commits format.\n"
@@ -275,11 +271,11 @@ def main() -> int:
   if args.m is not None:
     messages = [Commit(args.m)]
   elif args.r is not None:
-    messages = _messages_from_range(args.r)
+    messages = _messages(args.r)
   elif args.c is not None:
     messages = _messages_from_commit(args.c)
   else:
-    messages = _messages_from_range(_default_range())
+    messages = _messages(_default_range())
 
   title = args.m is not None
   results = [(m, _lint_message(m, config, title=title)) for m in messages]

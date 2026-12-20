@@ -18,37 +18,26 @@ from common import (
   RETCODE_ERR,
   RETCODE_SKIP,
   declare_verbs,
+  format_sources,
   format_verbs,
   formatted,
-  repo_files,
-  require_bin,
+  optional_bin,
   root_dir,
-  touched,
 )
 
 SCRIPT = Path(__file__).stem
 
 
-def _sources(repo_root: Path, only: list[str] | None) -> list[Path]:
-  """Return the Nix files to lint, or just *only* when given."""
-  if only is not None:
-    return [repo_root / name for name in only]
-  return repo_files(repo_root, "*.nix")
-
-
 def main() -> int:
   args = declare_verbs(__doc__ or "", format_verbs("Nix file")).parse_args()
 
-  try:
-    nixfmt_bin = require_bin("nixfmt")
-  except FileNotFoundError as e:
-    print(f"{e}, skipping", file=sys.stderr)
+  nixfmt_bin = optional_bin("nixfmt")
+  if nixfmt_bin is None:
     return RETCODE_SKIP
 
   repo_root = root_dir()
   fix = args.verb.startswith("apply")
-  only = touched(repo_root, (".nix",)) if args.verb == "apply" else None
-  sources = _sources(repo_root, only)
+  sources, scoped = format_sources(repo_root, args.verb, (".nix",))
 
   return formatted(
     SCRIPT,
@@ -60,7 +49,7 @@ def main() -> int:
       *[str(p) for p in paths],
     ],
     fix=fix,
-    scoped=only is not None,
+    scoped=scoped,
     cwd=repo_root,
   )
 

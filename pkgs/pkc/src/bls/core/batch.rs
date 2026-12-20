@@ -276,8 +276,8 @@ mod tests {
   use super::super::tests::TestRng;
   use super::super::{aggregate_signatures_insecure_pair, sub_signatures_insecure};
   use super::*;
-  use crate::bls::tests::G1_OFF_SUBGROUP_CHIA;
   use crate::bls::{BlsScChia, BlsScIetf, BlsScheme, BlsSecretKey};
+  use crate::tests::bls12::G1_OFF_SUBGROUP_CHIA;
 
   use rand_core::{Rng, TryCryptoRng, TryRng};
   use rstest::rstest;

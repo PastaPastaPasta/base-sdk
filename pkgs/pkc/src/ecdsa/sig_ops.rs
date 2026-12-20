@@ -170,8 +170,8 @@ type_cvrt!(From<Signature> for EcdsaSignature, |inner| {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
-  use crate::ecdsa::tests::*;
   use crate::ecdsa::{EcdsaPublicKey, EcdsaSigBytes, EcdsaSignature};
+  use crate::tests::ecdsa::*;
 
   #[cfg(feature = "serde")]
   use dash_dev::{assert_cbor_raw, assert_json_rt};

@@ -15,6 +15,7 @@ use super::secret_bytes::{EcdsaSkBytes, ECDSA_SK_LEN};
 use super::sig_ops::EcdsaSignature;
 use super::sig_rec_ops::EcdsaRecSignature;
 use super::Compression;
+use crate::dh::{EcdsaShared, ECDSA_SHARED_LEN};
 
 #[cfg(feature = "codec")]
 use bitcoin_hashes::sha256d;
@@ -28,6 +29,7 @@ use dash_types::{impl_stype, type_id::TypeId, ArrayBuf};
 #[cfg(feature = "codec")]
 use dash_types::{Hashable, Numeric};
 use rand_core::CryptoRng;
+use secp256k1::ecdh::shared_secret_point;
 use secp256k1::ecdsa::{sign_low_r, RecoverableSignature};
 use secp256k1::{Message, PublicKey, Scalar, SecretKey};
 use subtle::ConstantTimeEq;
@@ -294,6 +296,18 @@ impl EcdsaSecretKey {
     })
   }
 
+  /// Compute a Diffie-Hellman shared point, `self * peer_pk`.
+  ///
+  /// A parsed peer key lies on the curve and the scalar is below the prime
+  /// order, so the product is never the point at infinity.
+  pub fn dh_exchange(&self, peer_pk: &EcdsaPublicKey) -> EcdsaShared {
+    let xy = Zeroizing::new(shared_secret_point(peer_pk.as_inner(), &self.inner));
+    let mut out = Zeroizing::new([0u8; ECDSA_SHARED_LEN]);
+    out[0] = 0x02 | (xy[63] & 1);
+    out[1..].copy_from_slice(&xy[..32]);
+    EcdsaShared::from_bytes(*out)
+  }
+
   /// Derive the corresponding public key.
   pub fn public_key(&self) -> EcdsaPublicKey {
     EcdsaPublicKey::from_inner(self.public, Compression::from(self.compressed))
@@ -387,14 +401,29 @@ type_cvrt!(From<SecretKey> for EcdsaSecretKey, |inner| {
 #[expect(clippy::ptr_arg, clippy::unwrap_used, reason = "test code")]
 mod tests {
   use crate::ecdsa::curve_consts::{GENERATOR, GENERATOR_COMPRESSED, OID_PRIME_FIELD, ORDER};
-  use crate::ecdsa::tests::*;
   use crate::ecdsa::{Compression, EcdsaError, EcdsaPublicKey, EcdsaSecretKey, ECDSA_SK_LEN};
   use crate::prelude::*;
+  use crate::tests::ecdsa::*;
 
-  use dash_dev::{arr_from_hex, Corpus};
+  use dash_dev::{arr_from_hex, vec_from_hex, Corpus, WycheExpected};
   use dash_types::codec::BaseCodec;
   use rstest::*;
   use serde::Deserialize;
+
+  #[derive(Deserialize)]
+  struct EcdhGroup {
+    tests: Vec<EcdhCase>,
+  }
+
+  #[derive(Deserialize)]
+  struct EcdhCase {
+    #[serde(rename = "tcId")]
+    tc_id: u32,
+    public: String,
+    private: String,
+    shared: String,
+    result: WycheExpected,
+  }
 
   #[derive(Deserialize)]
   struct KeygenVector {
@@ -493,6 +522,56 @@ mod tests {
       let sk = EcdsaSecretKey::from_bytes(&arr_from_hex(&v.sk), Compression::Compressed).unwrap();
       assert_eq!(sk.public_key().to_compressed(), arr_from_hex::<33>(&v.pk_compressed));
     }
+  }
+
+  /// Wycheproof gives each peer key as DER SubjectPublicKeyInfo. A key that is
+  /// not strict DER naming secp256k1 tests ASN.1 parsing and must not be valid.
+  #[rstest]
+  fn wycheproof_ecdh() {
+    let corpus = Corpus::open(env!("CARGO_MANIFEST_DIR"), "ecdh_secp256k1");
+    let mut unwrapped = 0;
+    for case in corpus
+      .vectors::<EcdhGroup>("testGroups")
+      .into_iter()
+      .flat_map(|g| g.tests)
+    {
+      let public = vec_from_hex(&case.public);
+      let Some(point) = spki_to_sec1(&public) else {
+        assert_ne!(case.result, WycheExpected::Valid, "tcId {}", case.tc_id);
+        continue;
+      };
+      unwrapped += 1;
+
+      // An ASN.1 integer, so a leading zero byte may pad it past 32 bytes.
+      let private = vec_from_hex(&case.private);
+      let (pad, tail) = private.split_at(private.len().saturating_sub(32));
+      assert!(pad.iter().all(|&b| b == 0), "tcId {}", case.tc_id);
+      let mut sk_bytes = [0u8; 32];
+      sk_bytes[32 - tail.len()..].copy_from_slice(tail);
+      let sk = EcdsaSecretKey::from_bytes(&sk_bytes, Compression::Compressed).unwrap();
+
+      match EcdsaPublicKey::from_bytes(point) {
+        Ok(peer) => {
+          assert_ne!(case.result, WycheExpected::Invalid, "tcId {}", case.tc_id);
+          let shared = sk.dh_exchange(&peer);
+          assert_eq!(
+            shared.as_bytes()[1..],
+            vec_from_hex(&case.shared),
+            "tcId {}",
+            case.tc_id
+          );
+        }
+        Err(_) => assert_ne!(case.result, WycheExpected::Valid, "tcId {}", case.tc_id),
+      }
+    }
+    assert!(unwrapped > 0);
+  }
+
+  #[rstest]
+  fn dh_exchange_roundtrip(alice_sk: EcdsaSecretKey, bob_sk: EcdsaSecretKey) {
+    let shared_ab = alice_sk.dh_exchange(&bob_sk.public_key());
+    let shared_ba = bob_sk.dh_exchange(&alice_sk.public_key());
+    assert_eq!(shared_ab, shared_ba);
   }
 
   #[rstest]

@@ -13,7 +13,7 @@ issue_enrichment:
   planning:
     enabled: false
   labeling:
-    enabled: false
+    auto_apply_labels: false
 knowledge_base:
   code_guidelines:
     enabled: true

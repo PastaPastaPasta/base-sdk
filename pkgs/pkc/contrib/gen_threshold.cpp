@@ -1,10 +1,10 @@
-/*!
- * Copyright (c) 2026-present, The Dash Core developers
- * SPDX-License-Identifier: MIT
- * See the accompanying file LICENSE or https://opensource.org/license/MIT
- */
+//
+// Copyright (c) 2026-present, The Dash Core developers
+// SPDX-License-Identifier: MIT
+// See the accompanying file LICENSE or https://opensource.org/license/MIT
+//
 
-// Writes bls_threshold.json5, a 3-of-5 split and its recovery.
+// Writes bls12_threshold.json5, a 3-of-5 split and its recovery.
 
 #include "util/common.hpp"
 
@@ -31,7 +31,11 @@ struct Split {
 //! The splits whose secret key recovery the corpus records.
 constexpr std::array<Split, 3> kSplits = {{{2, 3, 0x10}, {3, 5, 0x20}, {5, 7, 0x30}}};
 
-/** @return The id of member @p k, its 32-byte big-endian value. */
+/**
+ * @param[in] k  Index of the member, counted from 1.
+ *
+ * @return The id of member @p k, its 32-byte big-endian value.
+ */
 Bytes Id(int k)
 {
   Bytes id(32, 0);
@@ -39,7 +43,12 @@ Bytes Id(int k)
   return id;
 }
 
-/** Writes the signature recovery of the 3-of-5 split under @p recover. */
+/**
+ * Writes the signature recovery of the 3-of-5 split under @p recover.
+ *
+ * @param[out] recover  Object to fill with the inputs and outputs.
+ * @param[in]  scheme   Scheme to sign under.
+ */
 void WriteRecoverSig(Json& recover, const Scheme& scheme)
 {
   const auto& msg = Digests()[0];
@@ -89,6 +98,9 @@ void WriteRecoverSig(Json& recover, const Scheme& scheme)
 /**
  * Writes the secret key recovery of @p split under @p recover, from the
  * first threshold-sized subset of its shares, the last, and all of them.
+ *
+ * @param[out] recover  Object to fill with the inputs and outputs.
+ * @param[in]  split    Split to recover from.
  */
 void WriteRecoverSk(Json& recover, const Split& split)
 {
@@ -140,7 +152,11 @@ void WriteRecoverSk(Json& recover, const Split& split)
   }
 }
 
-/** Writes the corpus to stdout, returning the exit code. */
+/**
+ * Writes the corpus to stdout.
+ *
+ * @return The exit code.
+ */
 int WriteCorpus()
 {
   Json root = Json::Object();

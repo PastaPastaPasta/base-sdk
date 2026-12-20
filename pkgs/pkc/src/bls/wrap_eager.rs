@@ -6,12 +6,12 @@
 
 //! Eagerly decoded BLS fields, Core's `CBLSWrapper::Unserialize`.
 
-use super::group::{G1, G2};
-use super::scalar::Fr;
 use super::scheme_ctx::{BlsSchemeKind, BlsSchemeSource};
 use super::wrap_codec::{is_zero, BlsWire};
 use super::wrap_value::BlsValue;
 use super::{BLS_PK_LEN, BLS_SIG_LEN, BLS_SK_LEN};
+use crate::bls12::group::{G1, G2};
+use crate::bls12::scalar::Fr;
 
 #[cfg(feature = "codec")]
 use dash_types::type_id::Unencodable;

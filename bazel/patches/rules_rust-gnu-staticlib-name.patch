@@ -1,0 +1,33 @@
+Name windows-gnu static libraries the way rustc writes them
+
+rustc names a windows-gnu staticlib `lib<name>.a`, as on Unix, while 0.73.0
+expects the MSVC name `<name>.lib`, so the action fails on a missing output.
+0.74.0 makes the same change.
+
+diff --git a/rust/private/utils.bzl b/rust/private/utils.bzl
+--- a/rust/private/utils.bzl
++++ b/rust/private/utils.bzl
+@@ -849,7 +849,10 @@ def determine_lib_name(name, crate_type, toolchain, lib_hash = None):
+     if crate_type in ("dylib", "cdylib", "proc-macro"):
+         extension = toolchain.dylib_ext
+     elif crate_type == "staticlib":
+-        extension = toolchain.staticlib_ext
++        if toolchain.target_os == "windows" and toolchain.target_abi in ("gnu", "gnullvm"):
++            extension = ".a"
++        else:
++            extension = toolchain.staticlib_ext
+     elif crate_type in ("lib", "rlib"):
+         # All platforms produce 'rlib' here
+         extension = ".rlib"
+@@ -863,7 +866,10 @@ def determine_lib_name(name, crate_type, toolchain, lib_hash = None):
+               "please file an issue!").format(crate_type))
+ 
+     prefix = "lib"
+-    if toolchain.target_triple and toolchain.target_os == "windows" and crate_type not in ("lib", "rlib"):
++    if (toolchain.target_triple and
++        toolchain.target_os == "windows" and
++        crate_type not in ("lib", "rlib") and
++        (crate_type != "staticlib" or toolchain.target_abi not in ("gnu", "gnullvm"))):
+         prefix = ""
+     if toolchain.target_arch in ("wasm32", "wasm64") and crate_type == "cdylib":
+         prefix = ""

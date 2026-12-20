@@ -10,7 +10,7 @@ This crate supplies the network parameters for `mainnet`, `testnet3` and `regtes
 To import `dash-params` to your project, add the following to the `[dependencies]` section in `Cargo.toml`
 
 ```toml
-dash-params = "0.1.0-beta"
+dash-params = "0.1.1-beta"
 ```
 
 To use an unpublished revision of this crate, identify the commit hash to pin against and use the following replacing

@@ -4,7 +4,7 @@
 // See the accompanying file LICENSE or https://opensource.org/license/MIT
 //
 
-//! The `bls_read` vectors read through the eager, lazy and global field
+//! The `bls12_read` vectors read through the eager, lazy and global field
 //! types, under each of Core's flags.
 
 #![cfg(feature = "bls")]
@@ -64,7 +64,7 @@ fn outcome<K: BlsWirePoint<N>, const N: usize>(input: &[u8; N], value: Option<Bl
 /// Reads every vector of `section` through each field type under both flags
 /// and returns how many vectors it read.
 fn check_section<K: BlsWirePoint<N>, const N: usize>(section: &str) -> usize {
-  let rows: Vec<Row> = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls_read").vectors(section);
+  let rows: Vec<Row> = Corpus::open(env!("CARGO_MANIFEST_DIR"), "bls12_read").vectors(section);
   for row in &rows {
     let input: [u8; N] = arr_from_hex(&row.input);
     for ctx in [BlsCtx::LEGACY, BlsCtx::BASIC] {

@@ -1,11 +1,22 @@
 # Recipes for dash-script, run as `just script::<recipe>`
 
-import '../../bazel/mod.just'
+import '../cargo.just'
 
-# Build dash-script with cargo
-build *flags='--features full':
-    cargo build -p dash-script {{ flags }}
+crates := "-p dash-script"
 
-# Build dash-script with Bazel
-zbuild *flags:
-    bazel build {{ flags }} //pkgs/script/...
+# Build crate with cargo
+[positional-arguments]
+build *args='--features=full':
+    cargo build -p dash-script "$@"
+
+# Build crate with Bazel
+[positional-arguments]
+zbuild *args:
+    bazel build "$@" //pkgs/script/...
+
+# Test crate once per feature, with clippy over feature powerset
+test:
+    cargo hack {{ crates }} {{ powerset }} clippy --all-targets -- -D warnings
+    cargo hack {{ crates }} {{ each }} nextest run --config-file {{ quote(justfile_directory() / ".cargo/nextest.toml") }} --no-tests=warn
+    cargo hack {{ crates }} {{ each }} test --doc
+    cargo hack {{ crates }} {{ each }} test --benches

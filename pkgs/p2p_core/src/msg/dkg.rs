@@ -15,9 +15,10 @@ use crate::prelude::*;
 use dash_num::Hash256;
 use dash_params::{LlmqParams, LlmqType};
 use dash_pkc::bls::{
-  BlsCtx, BlsDecodeError, BlsEagerPk, BlsEagerSig, BlsEagerSk, BlsIesMultiBytes, BlsPkBytes, BlsSchemeSource,
-  BlsSigBytes, BLS_PK_LEN, BLS_SIG_LEN, BLS_SK_LEN,
+  BlsCtx, BlsDecodeError, BlsEagerPk, BlsEagerSig, BlsEagerSk, BlsPkBytes, BlsSchemeSource, BlsSigBytes, BLS_PK_LEN,
+  BLS_SIG_LEN, BLS_SK_LEN,
 };
+use dash_pkc::dh::Bls12EsMultiEnvelopeBytes;
 use dash_primitives::{DynBitset, QuorumHash, QuorumVvecHash, TxHash};
 use dash_types::codec::BaseCodec;
 use dash_types::type_id::{TypeId, Unencodable};
@@ -256,7 +257,7 @@ pub struct DkgContribution {
   vvec: Vec<BlsPkBytes>,
   /// The secret key shares, one blob per member.
   #[getset(get = "pub")]
-  contributions: BlsIesMultiBytes,
+  contributions: Bls12EsMultiEnvelopeBytes,
   /// The member's signature, as read.
   #[getset(get_copy = "pub")]
   sig: BlsSigBytes,
@@ -287,10 +288,10 @@ impl DkgMessage for DkgContribution {
         .iter()
         .map(|key| eager_pk(key, bls))
         .collect::<Result<_, _>>()?,
-      contributions: BlsIesMultiBytes::new(
+      contributions: Bls12EsMultiEnvelopeBytes::new(
         eager_pk(shares.ephemeral_pk(), bls)?,
         *shares.iv_seed(),
-        shares.blobs().to_vec(),
+        shares.ciphertexts().to_vec(),
       ),
       sig: eager_sig(&self.sig, bls)?,
     })

@@ -13,7 +13,7 @@
 //! differently from the field need code of their own: inversion of zero and
 //! the batch inversion.
 
-use super::super::scalar::{Fp, Fp2};
+use crate::bls12::scalar::{Fp, Fp2};
 
 use blst::{blst_fp, blst_fp2};
 

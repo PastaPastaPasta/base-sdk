@@ -6,19 +6,20 @@
  * @description Crate-specific policy configuration.
  */
 
-import lib.files
 import rust
 
 /**
  * Holds if the crate `crate` answers to each policy `policies` lists.
- * Rows live in `crates.model.yml`.
+ * Rows live in `policy.model.yml`.
  */
 extensible private predicate cratePolicyEnable(string crate, string policies);
 
-/** Gets the package name the directory path `segments` spells. */
+/** Gets the prefixed and bare package names the path `segments` spells. */
 bindingset[segments]
 private string packageName(string segments) {
-  result = "dash-" + segments.replaceAll("_", "-").replaceAll("/", "-")
+  exists(string bare | bare = segments.replaceAll("_", "-").replaceAll("/", "-") |
+    result = ["dash-" + bare, bare]
+  )
 }
 
 /** Holds if a crate directory named `crate` holds `f`. */
@@ -29,11 +30,13 @@ private predicate encloses(string crate, File f) {
     crate = packageName(path.regexpCapture(".*/(?:meta|pkgs)/([^/]+/[^/]+)/.*", 1))
     or
     crate = packageName(path.regexpCapture(".*/fuzz/([^/]+)/.*", 1)) + "-fuzz"
+    or
+    crate = packageName(path.regexpCapture(".*/meta/([^/]+)/.*", 1)) + "-meta"
   )
 }
 
 /** Gets the name of the crate holding `f`. */
-string crateOf(File f) {
+string packageOf(File f) {
   encloses(result, f) and
   cratePolicyEnable(result, _) and
   not exists(string inner |
@@ -46,7 +49,7 @@ string crateOf(File f) {
 /** Holds if `f` belongs to a crate that answers to `policy`. */
 private predicate hasPolicy(File f, string policy) {
   exists(string policies |
-    cratePolicyEnable(crateOf(f), policies) and
+    cratePolicyEnable(packageOf(f), policies) and
     policy = policies.splitAt(",").trim() and
     policy != ""
   )
