@@ -122,6 +122,8 @@ jobs:
             [ "${meta%% *}" = 120000 ] || continue
             obj=$(echo "${meta}" | cut -d' ' -f2)
             target=$(git cat-file blob "${obj}")
+            # An absolute target points outside the checkout, never into its third_party/.
+            [ "${target#/}" = "${target}" ] || continue
             case "$(realpath -m --relative-to=/tree "/tree/$(dirname "${path}")/${target}")" in
               third_party/*) n=$((n + 1)) ;;
             esac
