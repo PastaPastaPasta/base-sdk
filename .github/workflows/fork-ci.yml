@@ -109,6 +109,29 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Trees after upstream fa83f51b track corpus symlinks into third_party/
+      # submodules, which develop's own workflows check out. Fetch the
+      # submodules (update = none entries stay out, as there) only when the
+      # tree has such a symlink, so older heads are combed as before.
+      - name: Fetch the submodules the tree's symlinks point into
+        run: |
+          n=0
+          while IFS= read -r -d '' entry; do
+            meta=${entry%%$'\t'*}
+            path=${entry#*$'\t'}
+            [ "${meta%% *}" = 120000 ] || continue
+            obj=$(echo "${meta}" | cut -d' ' -f2)
+            target=$(git cat-file blob "${obj}")
+            case "$(realpath -m --relative-to=/tree "/tree/$(dirname "${path}")/${target}")" in
+              third_party/*) n=$((n + 1)) ;;
+            esac
+          done < <(git ls-files -s -z)
+          echo "tracked symlinks into third_party/: ${n}"
+          if [ "${n}" -gt 0 ]; then
+            git submodule update --init
+            git submodule status
+          fi
+
       # The linters' "changed on this branch" checks diff against `develop`.
       - name: Point develop at the comb base
         env:
