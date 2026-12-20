@@ -191,8 +191,8 @@ jobs:
       # bells::fuzz and pow::fuzz. Older heads keep #ci and fuzz::test.
       - name: Pick the devshell and fuzz recipes for this tree
         run: |
-          if grep -qE '^[[:space:]]*runner[[:space:]]*=' contrib/nix/flake.nix; then devshell=runner; else devshell=ci; fi
-          if grep -qE '^mod[[:space:]]+fuzz[[:space:]]' Justfile; then fuzz='fuzz::test'; else fuzz='bells::fuzz::test pow::fuzz::test'; fi
+          devshell=$(nix eval --raw ./contrib/nix#devShells.x86_64-linux --apply 's: if s ? runner then "runner" else "ci"')
+          if grep -qE '^mod\??[[:space:]]+fuzz([[:space:]]|$)' Justfile; then fuzz='fuzz::test'; else fuzz='bells::fuzz::test pow::fuzz::test'; fi
           echo "devshell=${devshell} fuzz=${fuzz}"
           { echo "FORK_CI_DEVSHELL=${devshell}"; echo "FORK_CI_FUZZ=${fuzz}"; } >> "${GITHUB_ENV}"
 
