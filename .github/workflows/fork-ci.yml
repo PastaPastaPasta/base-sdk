@@ -1,8 +1,10 @@
 # Fork-only CI for PastaPastaPasta/base-sdk. This file lives only on the
 # orphan `fork-ci` branch, the fork's default branch, so it can never reach a
 # branch bound for dashpay/base-sdk. It runs the local comb on GitHub: one job
-# per commit of base..tip, each running `just test lint fuzz::test` as
-# `contrib/git_filter.py` would, with the CodeQL CLI the local comb pins.
+# per commit of base..tip, each running `just test lint` and the fuzz tests
+# (`fuzz::test`, or `bells::fuzz::test pow::fuzz::test` on trees after
+# upstream fa83f51b) as `contrib/git_filter.py` would, with the CodeQL CLI
+# the local comb pins.
 name: fork-ci
 run-name: "fork-ci ${{ inputs.label }} ${{ inputs.base }}..${{ inputs.tip }}"
 
@@ -184,19 +186,31 @@ jobs:
           sed -i "s|${line}\$|& --exclude lint_commit|" Justfile
           grep -n "${line} --exclude lint_commit\$" Justfile
 
-      - name: just test lint fuzz::test
-        shell: nix develop ./contrib/nix#ci --command bash -eo pipefail {0}
+      # Upstream fa83f51b split contrib/nix#ci into lite, runner, full, devenv
+      # and mntenv (runner is the CI one) and moved the root fuzz module into
+      # bells::fuzz and pow::fuzz. Older heads keep #ci and fuzz::test.
+      - name: Pick the devshell and fuzz recipes for this tree
+        run: |
+          if grep -qE '^[[:space:]]*runner[[:space:]]*=' contrib/nix/flake.nix; then devshell=runner; else devshell=ci; fi
+          if grep -qE '^mod[[:space:]]+fuzz[[:space:]]' Justfile; then fuzz='fuzz::test'; else fuzz='bells::fuzz::test pow::fuzz::test'; fi
+          echo "devshell=${devshell} fuzz=${fuzz}"
+          { echo "FORK_CI_DEVSHELL=${devshell}"; echo "FORK_CI_FUZZ=${fuzz}"; } >> "${GITHUB_ENV}"
+
+      - name: just test lint and the fuzz tests
+        shell: bash -eo pipefail {0}
         env:
           NEXTEST_PROFILE: fail-fast
           EIO_BACKEND: posix
         run: |
+          cat > "${RUNNER_TEMP}/comb.sh" <<'COMB'
           export PATH="${CODEQL_DIR}:${PATH}"
           test "$(codeql version --format=terse)" = "${CODEQL_VERSION}"
           ( while sleep 5; do free -m | awk '/^Mem:/ { print $3 }'; done ) > "${RUNNER_TEMP}/mem.txt" &
           sampler=$!
           start=$(date +%s)
           rc=0
-          just test lint fuzz::test 2>&1 | tee "${RUNNER_TEMP}/comb.log" || rc=$?
+          # shellcheck disable=SC2086
+          just test lint ${FORK_CI_FUZZ} 2>&1 | tee "${RUNNER_TEMP}/comb.log" || rc=$?
           kill "${sampler}" || true
           {
             echo "### ${GITHUB_JOB} $(git rev-parse --short=12 HEAD): exit ${rc}"
@@ -210,6 +224,8 @@ jobs:
             exit 1
           fi
           exit "${rc}"
+          COMB
+          nix develop "./contrib/nix#${FORK_CI_DEVSHELL}" --command bash -eo pipefail "${RUNNER_TEMP}/comb.sh"
 
   verdict:
     name: Verdict
