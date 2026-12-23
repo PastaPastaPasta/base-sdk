@@ -63,7 +63,7 @@ struct Bip9 {
 
 /// The buried deployments under the names `getdeploymentinfo` reports them
 /// under. It does not report [`BuriedDeployment::Ipv4Optional`].
-const BURIED: [(&str, BuriedDeployment); 15] = [
+const BURIED: [(&str, BuriedDeployment); 16] = [
   ("bip34", BuriedDeployment::HeightInCoinbase),
   ("bip66", BuriedDeployment::DerSig),
   ("bip65", BuriedDeployment::Cltv),
@@ -79,6 +79,7 @@ const BURIED: [(&str, BuriedDeployment); 15] = [
   ("v20", BuriedDeployment::V20),
   ("mn_rr", BuriedDeployment::MnRr),
   ("withdrawals", BuriedDeployment::Withdrawals),
+  ("v24", BuriedDeployment::V24),
 ];
 
 impl From<&ChainParams> for DeploymentInfo {
@@ -90,8 +91,9 @@ impl From<&ChainParams> for DeploymentInfo {
     let deployments = chain.consensus.deployments;
     let bip9 = [
       ("testdummy", deployments.test_dummy),
-      ("v24", deployments.v24),
       ("evo_shares", deployments.evo_shares),
+      ("relay_fee", deployments.relay_fee),
+      ("pqai", deployments.pqai),
     ]
     .into_iter()
     // A deployment that never activates is not reported.

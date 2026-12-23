@@ -63,6 +63,8 @@ pub enum BuriedDeployment {
   Withdrawals,
   /// Masternode primary addresses need not be IPv4.
   Ipv4Optional,
+  /// v24 hard fork.
+  V24,
 }
 
 /// Parameters that influence chain consensus.
@@ -146,6 +148,8 @@ pub struct ConsensusParams {
   pub withdrawals_height: BlockHeight,
   /// Height from which masternode primary addresses need not be IPv4.
   pub ipv4_optional_height: BlockHeight,
+  /// v24 activation height.
+  pub v24_height: BlockHeight,
   /// Minimum height before BIP9 warning triggers.
   pub min_bip9_warning_height: BlockHeight,
   /// Threshold of blocks in a window that must
@@ -214,6 +218,7 @@ impl ConsensusParams {
       BuriedDeployment::MnRr => self.mn_rr_height,
       BuriedDeployment::Withdrawals => self.withdrawals_height,
       BuriedDeployment::Ipv4Optional => self.ipv4_optional_height,
+      BuriedDeployment::V24 => self.v24_height,
     }
   }
 

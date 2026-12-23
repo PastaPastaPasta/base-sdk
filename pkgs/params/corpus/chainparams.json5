@@ -1,6 +1,6 @@
 //
 // Chain parameter vectors. Generated with the reference implementation
-// (dashpay/dash v24.0.0, 938fba5028).
+// (dashpay/dash v24.1.0-rc.3, ff7d37b6ed).
 //
 // Each entry is the output of the command above it, keyed by chain. The node
 // of each chain runs with an empty data directory and no connections, so it
@@ -145,6 +145,11 @@
           "height": 2201472
         },
         "v24": {
+          "type": "buried",
+          "active": false,
+          "height": 2588544
+        },
+        "evo_shares": {
           "type": "bip9",
           "active": false,
           "bip9": {
@@ -157,12 +162,12 @@
             "status_next": "defined"
           }
         },
-        "evo_shares": {
+        "relay_fee": {
           "type": "bip9",
           "active": false,
           "bip9": {
-            "start_time": 1794182400,
-            "timeout": 1857340800,
+            "start_time": 1797292800,
+            "timeout": 1860451200,
             "ehf": true,
             "min_activation_height": 0,
             "status": "defined",
@@ -253,6 +258,11 @@
           "height": 1148500
         },
         "v24": {
+          "type": "buried",
+          "active": false,
+          "height": 1578000
+        },
+        "evo_shares": {
           "type": "bip9",
           "active": false,
           "bip9": {
@@ -265,11 +275,11 @@
             "status_next": "defined"
           }
         },
-        "evo_shares": {
+        "relay_fee": {
           "type": "bip9",
           "active": false,
           "bip9": {
-            "start_time": 1790208000,
+            "start_time": 1796601600,
             "timeout": 9223372036854775807,
             "ehf": true,
             "min_activation_height": 0,
@@ -361,6 +371,11 @@
           "height": 600
         },
         "v24": {
+          "type": "buried",
+          "active": false,
+          "height": 432
+        },
+        "evo_shares": {
           "type": "bip9",
           "active": false,
           "bip9": {
@@ -373,7 +388,7 @@
             "status_next": "defined"
           }
         },
-        "evo_shares": {
+        "pqai": {
           "type": "bip9",
           "active": false,
           "bip9": {

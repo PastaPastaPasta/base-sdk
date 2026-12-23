@@ -49,8 +49,11 @@ impl Bip9Deployment {
 pub struct Bip9Deployments {
   /// Reserved deployment used only for testing.
   pub test_dummy: Bip9Deployment,
-  /// Deployment parameters for the v24 upgrade.
-  pub v24: Bip9Deployment,
   /// Deployment enabling EvoNode shared collateral and multiple owner payouts.
   pub evo_shares: Bip9Deployment,
+  /// Deployment raising the default minimum relay fee in the block that holds
+  /// its masternode signal. Its activation changes no rule.
+  pub relay_fee: Bip9Deployment,
+  /// Deployment of post-quantum hardening.
+  pub pqai: Bip9Deployment,
 }

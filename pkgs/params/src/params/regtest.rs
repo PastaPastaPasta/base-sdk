@@ -52,6 +52,7 @@ pub static PARAMS: ChainParams = ChainParams {
     mn_rr_height: BlockHeight::from_u32(432), // equals v20_height
     withdrawals_height: BlockHeight::from_u32(600),
     ipv4_optional_height: ConsensusParams::NOT_SCHEDULED,
+    v24_height: BlockHeight::from_u32(432), // equals v20_height
     min_bip9_warning_height: BlockHeight::from_u32(0),
     rule_change_activation_threshold: 108, // 75% of 144
     miner_confirmation_window: 144,
@@ -67,8 +68,8 @@ pub static PARAMS: ChainParams = ChainParams {
         falloff_coeff: 0,
         use_ehf: false,
       },
-      v24: Bip9Deployment {
-        bit: 13,
+      evo_shares: Bip9Deployment {
+        bit: 14,
         start_time: 0,
         timeout: Bip9Deployment::NO_TIMEOUT,
         min_activation_height: BlockHeight::from_u32(0),
@@ -78,8 +79,19 @@ pub static PARAMS: ChainParams = ChainParams {
         falloff_coeff: 5,
         use_ehf: true,
       },
-      evo_shares: Bip9Deployment {
-        bit: 14,
+      relay_fee: Bip9Deployment {
+        bit: 15,
+        start_time: Bip9Deployment::NEVER_ACTIVE,
+        timeout: Bip9Deployment::NO_TIMEOUT,
+        min_activation_height: BlockHeight::from_u32(0),
+        window_size: 250,
+        threshold_start: 200, // 80% of 250
+        threshold_min: 150,   // 60% of 250
+        falloff_coeff: 5,
+        use_ehf: true,
+      },
+      pqai: Bip9Deployment {
+        bit: 16,
         start_time: 0,
         timeout: Bip9Deployment::NO_TIMEOUT,
         min_activation_height: BlockHeight::from_u32(0),

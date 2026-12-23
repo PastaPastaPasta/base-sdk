@@ -60,7 +60,8 @@ pub static PARAMS: ChainParams = ChainParams {
     mn_rr_height: BlockHeight::from_u32(2_128_896),
     withdrawals_height: BlockHeight::from_u32(2_201_472),
     ipv4_optional_height: ConsensusParams::NOT_SCHEDULED,
-    min_bip9_warning_height: BlockHeight::from_u32(2_201_472 + 2016),
+    v24_height: BlockHeight::from_u32(2_588_544),
+    min_bip9_warning_height: BlockHeight::from_u32(2_588_544 + 2016),
     rule_change_activation_threshold: 1815, // 90% of 2016
     miner_confirmation_window: 2016,
     deployments: Bip9Deployments {
@@ -75,8 +76,8 @@ pub static PARAMS: ChainParams = ChainParams {
         falloff_coeff: 0,
         use_ehf: false,
       },
-      v24: Bip9Deployment {
-        bit: 13,
+      evo_shares: Bip9Deployment {
+        bit: 14,
         start_time: 1_794_182_400, // 9 November 2026, midnight UTC
         timeout: 1_857_340_800,    // 9 November 2028, midnight UTC
         min_activation_height: BlockHeight::from_u32(0),
@@ -86,10 +87,21 @@ pub static PARAMS: ChainParams = ChainParams {
         falloff_coeff: 5,
         use_ehf: true,
       },
-      evo_shares: Bip9Deployment {
-        bit: 14,
-        start_time: 1_794_182_400, // 9 November 2026, midnight UTC
-        timeout: 1_857_340_800,    // 9 November 2028, midnight UTC
+      relay_fee: Bip9Deployment {
+        bit: 15,
+        start_time: 1_797_292_800, // 15 December 2026, midnight UTC
+        timeout: 1_860_451_200,    // 15 December 2028, midnight UTC
+        min_activation_height: BlockHeight::from_u32(0),
+        window_size: 4032,
+        threshold_start: 3226, // 80% of 4032
+        threshold_min: 2420,   // 60% of 4032
+        falloff_coeff: 5,
+        use_ehf: true,
+      },
+      pqai: Bip9Deployment {
+        bit: 16,
+        start_time: Bip9Deployment::NEVER_ACTIVE,
+        timeout: Bip9Deployment::NO_TIMEOUT,
         min_activation_height: BlockHeight::from_u32(0),
         window_size: 4032,
         threshold_start: 3226, // 80% of 4032
