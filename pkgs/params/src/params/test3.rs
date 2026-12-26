@@ -116,10 +116,10 @@ pub static PARAMS: ChainParams = ChainParams {
     pow_kgw_height: BlockHeight::from_u32(4002),
     pow_dgw_height: BlockHeight::from_u32(4002),
     minimum_chain_work: Arith256::from_bendian(hex!(
-      "00000000000000000000000000000000000000000000000003ed573a939487fc"
+      "00000000000000000000000000000000000000000000000003ed5862a742cb37"
     )),
     default_assume_valid: Hash256::from_bendian(hex!(
-      "000000116cd3c11d44c88cbc0a26804bd277a5d790f684ec3a8aaa820690318c"
+      "0000007acb3f5d75d1c51ea8be8910af429a129a256c4fcdf6df996d0d688324"
     )),
     llmqs: &[
       LlmqType::Llmq50_60,
@@ -167,14 +167,14 @@ pub static PARAMS: ChainParams = ChainParams {
   credit_pool_period_blocks: 576,
   checkpoints: &CHECKPOINTS,
   chain_tx_data: ChainTxData {
-    timestamp: 1_788_899_589,
-    tx_count: 8_494_561,
-    tx_rate: 0.0139463532250889,
+    timestamp: 1_793_052_057,
+    tx_count: 8_638_465,
+    tx_rate: 0.04840200544095728,
   },
 };
 
 #[rustfmt::skip]
-const CHECKPOINTS: [Checkpoint; 20] = [
+const CHECKPOINTS: [Checkpoint; 21] = [
   (BlockHeight::from_u32(     255), Hash256::from_bendian(hex!("0000080b600e06f4c07880673f027210f9314575f5f875fafe51971e268b886a"))),
   (BlockHeight::from_u32(     261), Hash256::from_bendian(hex!("00000c26026d0815a7e2ce4fa270775f61403c040647ff2c3091f99e894a4618"))),
   (BlockHeight::from_u32(   1_999), Hash256::from_bendian(hex!("00000052e538d27fa53693efe6fb6892a0c1d26c0235f599171c48a3cce553b1"))),
@@ -195,4 +195,5 @@ const CHECKPOINTS: [Checkpoint; 20] = [
   (BlockHeight::from_u32(1_295_700), Hash256::from_bendian(hex!("00000107d42829a38e31c1a38c660d621e1ca376a880df1520e85e38af175d3a"))),
   (BlockHeight::from_u32(1_380_000), Hash256::from_bendian(hex!("000000a98084beaf77ed26a905a7d59979009e23367a55b5d634962d7d65a1f9"))),
   (BlockHeight::from_u32(1_550_000), Hash256::from_bendian(hex!("000000116cd3c11d44c88cbc0a26804bd277a5d790f684ec3a8aaa820690318c"))),
+  (BlockHeight::from_u32(1_580_000), Hash256::from_bendian(hex!("0000007acb3f5d75d1c51ea8be8910af429a129a256c4fcdf6df996d0d688324"))),
 ];
