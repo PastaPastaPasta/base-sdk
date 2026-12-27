@@ -116,10 +116,10 @@ pub static PARAMS: ChainParams = ChainParams {
     pow_kgw_height: BlockHeight::from_u32(4002),
     pow_dgw_height: BlockHeight::from_u32(4002),
     minimum_chain_work: Arith256::from_bendian(hex!(
-      "00000000000000000000000000000000000000000000000003ed5862a742cb37"
+      "00000000000000000000000000000000000000000000000003ed5896577638dd"
     )),
     default_assume_valid: Hash256::from_bendian(hex!(
-      "0000007acb3f5d75d1c51ea8be8910af429a129a256c4fcdf6df996d0d688324"
+      "000000d64ce7f6a8ecc292f59afcbdcffe906b202fcd632ff49ce42363a43cdf"
     )),
     llmqs: &[
       LlmqType::Llmq50_60,
@@ -167,9 +167,9 @@ pub static PARAMS: ChainParams = ChainParams {
   credit_pool_period_blocks: 576,
   checkpoints: &CHECKPOINTS,
   chain_tx_data: ChainTxData {
-    timestamp: 1_793_052_057,
-    tx_count: 8_638_465,
-    tx_rate: 0.04840200544095728,
+    timestamp: 1_794_027_958,
+    tx_count: 8_751_569,
+    tx_rate: 0.06781534579538939,
   },
 };
 
@@ -195,5 +195,5 @@ const CHECKPOINTS: [Checkpoint; 21] = [
   (BlockHeight::from_u32(1_295_700), Hash256::from_bendian(hex!("00000107d42829a38e31c1a38c660d621e1ca376a880df1520e85e38af175d3a"))),
   (BlockHeight::from_u32(1_380_000), Hash256::from_bendian(hex!("000000a98084beaf77ed26a905a7d59979009e23367a55b5d634962d7d65a1f9"))),
   (BlockHeight::from_u32(1_550_000), Hash256::from_bendian(hex!("000000116cd3c11d44c88cbc0a26804bd277a5d790f684ec3a8aaa820690318c"))),
-  (BlockHeight::from_u32(1_580_000), Hash256::from_bendian(hex!("0000007acb3f5d75d1c51ea8be8910af429a129a256c4fcdf6df996d0d688324"))),
+  (BlockHeight::from_u32(1_587_000), Hash256::from_bendian(hex!("000000d64ce7f6a8ecc292f59afcbdcffe906b202fcd632ff49ce42363a43cdf"))),
 ];
