@@ -166,6 +166,8 @@ pub fn verify_insecure_aggregated(
 /// Core checks no object's validity here: an invalid object takes part with
 /// the element it holds, dashbls's default element, infinity, unless an
 /// operation that failed in place kept an earlier one.
+///
+/// A check of 2 to 31 keys takes up to 82 KB of stack.
 pub fn verify_secure_aggregated(
   sig: &BlsSigValue,
   pks: &[&BlsPkValue],
@@ -180,7 +182,7 @@ pub fn verify_secure_aggregated(
   // HashPubKeys weighs the keys in the order of their serializations under
   // the flag, Core reads each serialization back, and folds
   // `publicKey += g1 * t` from the default element with relic's arithmetic,
-  // which stays on blst while every key is in the subgroup
+  // one blst multiplication while every key is in the subgroup
   // (`schemes.cpp:231-254`; BS11a-4 D7). The basic reading throws for a
   // point that is not valid, which Core reports as false.
   let mut keyed: Vec<([u8; BLS_PK_LEN], &BlsPkValue)> = pks.iter().map(|pk| (pk.element(flag).0, *pk)).collect();
@@ -193,13 +195,8 @@ pub fn verify_secure_aggregated(
   else {
     return BlsVerdict::Invalid;
   };
-  let sum = keys
-    .iter()
-    .zip(secure_weights(&sorted))
-    .fold(BlsPkElem::default(), |sum, (key, t)| {
-      sum.add(&key.mul(&Fr::from(&t).to_bendian()))
-    })
-    .into_operand();
+  let weights: Vec<Fr> = secure_weights(&sorted).iter().map(Fr::from).collect();
+  let sum = BlsPkElem::weighted_sum(&keys, &weights);
   aggregate_verify(flag, sig, &[sum], ::core::slice::from_ref(h))
 }
 

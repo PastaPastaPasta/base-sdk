@@ -16,11 +16,11 @@
 
 use super::blst_ffi;
 use super::group::{G1Affine, G2Affine, Point, G1, G2};
-use super::native::Operand;
+use super::native::{G1Operand, Operand};
 use super::relic::ep::Ep;
 use super::relic::ep2::Ep2;
 use super::relic::{Bn, Coord};
-use super::scalar::{Fp, Fp2, FR_BITS};
+use super::scalar::{Fp, Fp2, Fr, FR_BITS};
 use super::scheme_ctx::BlsSchemeKind;
 use super::wrap_codec::{BlsPoint, BlsRepr, BlsWire, BlsWirePoint, COORD_MASK, FLAG_HIGH, FLAG_SIGN};
 use super::wrap_value::BlsValue;
@@ -146,6 +146,28 @@ impl BlsElem<G1, BLS_PK_LEN> {
     match flag {
       BlsSchemeKind::Legacy => Some(key),
       BlsSchemeKind::Basic => key.is_valid().then_some(key),
+    }
+  }
+
+  /// The sum `VerifySecure` pairs: each key times its weight, added from the
+  /// default element (`schemes.cpp:252-254`). Without an engine element the
+  /// sum is one group element however it is computed, so it comes from one
+  /// multi-scalar multiplication; otherwise Core's operations run in turn.
+  pub(crate) fn weighted_sum(keys: &[Self], weights: &[Fr]) -> G1Operand {
+    let points: Option<Vec<G1Affine>> = keys
+      .iter()
+      .map(|key| match &key.0 {
+        BlsArith::Group { point, .. } => Some(point.to_affine()),
+        BlsArith::Relic(_) => None,
+      })
+      .collect();
+    match points {
+      Some(points) => Operand::Group(G1::sum_of_products(&points, weights).to_affine()),
+      None => keys
+        .iter()
+        .zip(weights)
+        .fold(Self::default(), |sum, (key, t)| sum.add(&key.mul(&t.to_bendian())))
+        .into_operand(),
     }
   }
 }
@@ -624,6 +646,104 @@ mod tests {
 
   fn g2() -> Sig {
     Sig::group(G2::generator(), Coord::Basic)
+  }
+
+  /// Random lists [`Pk::weighted_sum`] is compared on.
+  const RANDOM_LISTS: u64 = 40;
+
+  /// Whether [`Pk::weighted_sum`] gives what Core's fold gives. With an engine
+  /// element both are that fold, so only the route is checked.
+  fn same_sum(keys: &[Pk], weights: &[Fr]) -> bool {
+    let fold = keys
+      .iter()
+      .zip(weights)
+      .fold(Pk::default(), |sum, (key, t)| sum.add(&key.mul(&t.to_bendian())))
+      .into_operand();
+    match (Pk::weighted_sum(keys, weights), fold) {
+      (Operand::Group(got), Operand::Group(want)) => got == want,
+      (Operand::Engine(got), Operand::Engine(want)) => got.cmp(&want),
+      _ => false,
+    }
+  }
+
+  /// [`Pk::weighted_sum`] against Core's fold, on each of blst's paths by
+  /// count (one point, a table below 32, buckets) and with an infinity, a
+  /// repeated key, a key and its negation, equal and zero weights, and an
+  /// engine element.
+  #[test]
+  fn weighted_sum_is_cores_fold() {
+    let check = |keys: &[Pk], weights: &[Fr], note: &str| assert!(same_sum(keys, weights), "{note}");
+    let key = |i: u64| g1().mul(&[i as u8 + 1; 32]);
+    let weight = |i: u64| Fr::from_bendian_mod(&[(i as u8).wrapping_mul(37) ^ 0xf5; 32]);
+    check(&[key(0)], &[Fr::default()], "one key, a zero weight");
+    check(&[key(0), key(1), key(2)], &[weight(0), weight(1)], "a weight short");
+    check(&[key(0)], &[weight(0), weight(1)], "a key short");
+    for n in [0, 1, 2, 3, 16, 30, 31, 32, 33, 100, 200] {
+      let mut keys: Vec<Pk> = (0..n).map(key).collect();
+      let mut weights: Vec<Fr> = (0..n).map(weight).collect();
+      check(&keys, &weights, &format!("{n} keys"));
+      if n < 3 {
+        continue;
+      }
+      keys[1] = keys[0].clone();
+      weights[1] = weights[0];
+      check(&keys, &weights, &format!("{n} keys, one repeated"));
+      keys[1] = keys[0].neg();
+      check(&keys, &weights, &format!("{n} keys, one negated"));
+      check(&keys[..2], &weights[..2], "a key and its negation");
+      keys[2] = Pk::default();
+      weights[0] = Fr::default();
+      check(&keys, &weights, &format!("{n} keys, an infinity and a zero weight"));
+      check(&keys[2..3], &weights[2..3], "an infinity alone");
+      let both: Vec<Pk> = (0..n).flat_map(|i| [key(i), key(i).neg()]).collect();
+      let twice: Vec<Fr> = (0..n).flat_map(|i| [weight(i); 2]).collect();
+      check(&both, &twice, &format!("{n} keys and their negations"));
+      keys[1] = Pk::from_impl(&legacy_pk(&G1_OFF_SUBGROUP_CHIA));
+      assert!(matches!(keys[1].0, BlsArith::Relic(_)));
+      check(&keys, &weights, &format!("{n} keys, one outside the subgroup"));
+    }
+  }
+
+  /// The same comparison on random lists: keys as decoded and as sums with a
+  /// `z` other than one, random weights, and now and then an infinity, a
+  /// repeated or negated key, a zero or small weight, and an engine element.
+  #[test]
+  fn weighted_sum_is_cores_fold_on_random_lists() {
+    let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut draw = move || {
+      seed ^= seed << 13;
+      seed ^= seed >> 7;
+      seed ^= seed << 17;
+      seed
+    };
+    for round in 0..RANDOM_LISTS {
+      let n = 1 + draw() % 70;
+      let mut keys: Vec<Pk> = Vec::new();
+      let mut weights = Vec::new();
+      for _ in 0..n {
+        let mut wide = [0u8; 32];
+        for chunk in wide.chunks_exact_mut(8) {
+          chunk.copy_from_slice(&draw().to_be_bytes());
+        }
+        let earlier = keys.get(draw() as usize % keys.len().max(1)).cloned();
+        let key = match (draw() % 24, earlier) {
+          (0, _) => Pk::default(),
+          (1, Some(key)) => key,
+          (2, Some(key)) => key.neg(),
+          (3..=8, Some(key)) => key.add(&g1().mul(&wide)),
+          (9, _) if round % 4 == 0 => Pk::from_impl(&legacy_pk(&G1_OFF_SUBGROUP_CHIA)),
+          _ => g1().mul(&wide),
+        };
+        keys.push(key);
+        wide.rotate_left(5);
+        weights.push(match draw() % 24 {
+          0 => Fr::default(),
+          1 => Fr::from(draw() % 3),
+          _ => Fr::from_bendian_mod(&wide),
+        });
+      }
+      assert!(same_sum(&keys, &weights), "round {round}: {keys:?}");
+    }
   }
 
   fn legacy_pk(bytes: &[u8; 48]) -> PkValue {

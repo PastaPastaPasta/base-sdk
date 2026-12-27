@@ -7,13 +7,14 @@
 //! Bridging routines for unsafe blst FFI operations.
 
 use super::group::{G1Affine, G2Affine, Point, G1, G2};
-use super::scalar::{Fp, Fp12, Fp2, Fr};
+use super::scalar::{Fp, Fp12, Fp2, Fr, FR_BITS};
 use crate::prelude::*;
 
 use blst::*;
 use dash_types::type_cvrt;
 use zeroize::{Zeroize, Zeroizing};
 
+use core::mem::size_of;
 use core::ops::{Add, Mul, Neg, Sub};
 use core::ptr::{null, null_mut};
 
@@ -422,6 +423,39 @@ impl G1 {
   /// Whether the point lies in the prime-order subgroup.
   pub(crate) fn in_subgroup(&self) -> bool {
     unsafe { blst_p1_in_g1(&self.0) }
+  }
+
+  /// The sum of each point times its scalar, by blst's serial multi-scalar
+  /// multiplication, which is variable-time. The pairs end with the shorter
+  /// list. Points at infinity are skipped.
+  ///
+  /// Every other point must be in the prime-order subgroup, as blst's tables
+  /// are built without the doubling case. From 2 to 31 points blst keeps
+  /// 2.4 KB for each on the stack, 76 KB at most.
+  pub(crate) fn sum_of_products(points: &[G1Affine], scalars: &[Fr]) -> Self {
+    let (points, scalars): (Vec<*const blst_p1_affine>, Vec<[u8; 32]>) = points
+      .iter()
+      .zip(scalars)
+      .filter(|(point, _)| !point.is_inf())
+      .map(|(point, scalar)| (&raw const point.0, *scalar.to_lendian()))
+      .unzip();
+    let mut out = blst_p1::default();
+    if points.is_empty() {
+      return Self(out);
+    }
+    let scalar_ptrs: Vec<*const u8> = scalars.iter().map(|scalar| scalar.as_ptr()).collect();
+    unsafe {
+      let mut scratch = vec![0; blst_p1s_mult_pippenger_scratch_sizeof(points.len()) / size_of::<limb_t>()];
+      blst_p1s_mult_pippenger(
+        &mut out,
+        points.as_ptr(),
+        points.len(),
+        scalar_ptrs.as_ptr(),
+        FR_BITS,
+        scratch.as_mut_ptr(),
+      );
+    }
+    Self(out)
   }
 
   /// Whether two points are equal as group elements, projective coordinates
