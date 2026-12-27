@@ -475,6 +475,9 @@ macro_rules! impl_elem {
       /// `bn_read_bin`), always `BASIC`. Core reduces k modulo r first
       /// unless it fits a digit.
       ///
+      /// blst reads only the 64-bit words `k` fills, which halves the cost of
+      /// an 8-byte batch weight.
+      ///
       /// Variable-time on every element, so for public scalars and Core's
       /// single-use batch weights only; a secret key's product is the
       /// crate's `mul_secret_value` (BS11a-3 D34).
@@ -487,7 +490,8 @@ macro_rules! impl_elem {
             if k.is_zero() || point.is_inf() {
               Self::default()
             } else {
-              Self::group(point.mul_scalar(&k.to_lendian(), FR_BITS), Coord::Basic)
+              let nbits = k.bits().next_multiple_of(64).min(FR_BITS);
+              Self::group(point.mul_scalar(&k.to_lendian(), nbits), Coord::Basic)
             }
           }
           BlsArith::Relic(e) => Self(BlsArith::Relic(e.mul(&k))),
@@ -749,6 +753,21 @@ mod tests {
         });
       }
       assert!(same_sum(&keys, &weights), "round {round}: {keys:?}");
+    }
+  }
+
+  /// A product by a scalar of each length against blst's product over the
+  /// whole width.
+  #[test]
+  fn mul_reads_the_whole_scalar() {
+    for len in 1..=32 {
+      let mut k = [0u8; 32];
+      k[32 - len..].fill(0xa7);
+      let scalar = Fr::from_bendian_mod(&k).to_lendian();
+      let whole = G1::generator().mul_scalar(&scalar[..], FR_BITS);
+      assert!(g1().mul(&k).core_eq(&Pk::group(whole, Coord::Basic)), "{len} bytes");
+      let whole = G2::generator().mul_scalar(&scalar[..], FR_BITS);
+      assert!(g2().mul(&k).core_eq(&Sig::group(whole, Coord::Basic)), "{len} bytes");
     }
   }
 

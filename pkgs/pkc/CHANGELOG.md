@@ -32,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   keys takes 32 M instructions instead of 73 M.
 - `BlsLazy::get` runs a legacy field's subgroup test once, where it keeps the decoded object.
   `BlsPoint::Usable` keeps a passed test and the new `BlsPoint::OffSubgroup` a failed one.
+- `BlsElem::mul` reads only the 64-bit words the scalar fills.
 
 ## [0.3.0-beta] - 2026-11-07
 
