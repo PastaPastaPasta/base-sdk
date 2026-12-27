@@ -8,6 +8,7 @@
 
 use super::group::{G1Affine, G2Affine, Point, G1, G2};
 use super::scalar::{Fp, Fp12, Fp2, Fr};
+use crate::prelude::*;
 
 use blst::*;
 use dash_types::type_cvrt;
@@ -53,16 +54,17 @@ pub(crate) fn pairings_equal_with_g1_generator_prod(lhs_g2: &G2Affine, rhs_g2: &
 /// final exponentiation. A pair with an infinity side is skipped, as relic's
 /// `pp_map_sim_oatep_k12` drops it, so no pair gives one.
 pub(crate) fn miller_product(pairs: &[(G1Affine, G2Affine)]) -> Fp12 {
-  let mut acc = Fp12::one();
-  for (g1, g2) in pairs {
-    if g1.is_inf() || g2.is_inf() {
-      continue;
-    }
-    let mut term = Fp12::ZERO;
-    unsafe { blst_miller_loop(&mut term.0, &g2.0, &g1.0) };
-    acc = acc * term;
+  let (g1s, g2s): (Vec<*const blst_p1_affine>, Vec<*const blst_p2_affine>) = pairs
+    .iter()
+    .filter(|(g1, g2)| !g1.is_inf() && !g2.is_inf())
+    .map(|(g1, g2)| (&raw const g1.0, &raw const g2.0))
+    .unzip();
+  if g1s.is_empty() {
+    return Fp12::one();
   }
-  acc
+  let mut out = Fp12::ZERO;
+  unsafe { blst_miller_loop_n(&mut out.0, g2s.as_ptr(), g1s.as_ptr(), g1s.len()) };
+  out
 }
 
 /// Hash a message to G2 under a ciphersuite tag, `G2Element::FromMessage`.
@@ -680,5 +682,43 @@ impl G2Affine {
       return Err(rc);
     }
     Ok(Self(aff))
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  fn g1(v: u64) -> G1Affine {
+    G1::generator().mul_scalar(&v.to_le_bytes(), 64).to_affine()
+  }
+
+  fn g2(v: u64) -> G2Affine {
+    G2::generator().mul_scalar(&v.to_le_bytes(), 64).to_affine()
+  }
+
+  /// The shared loop takes 16 pairs at a time; its value is the product of
+  /// the pairs' own loops on both sides of that boundary, and pairs with an
+  /// infinity side don't move it.
+  #[test]
+  fn the_shared_loop_is_the_product_of_single_loops() {
+    let pairs: Vec<_> = (0..33).map(|i| (g1(i + 1), g2(3 * i + 2))).collect();
+    let inf = [
+      (G1Affine::default(), g2(9)),
+      (g1(9), G2Affine::default()),
+      (G1Affine::default(), G2Affine::default()),
+    ];
+    assert_eq!(miller_product(&inf), Fp12::one());
+    for n in [0, 1, 2, 15, 16, 17, 32, 33] {
+      let single = pairs[..n].iter().fold(Fp12::one(), |acc, (g1, g2)| {
+        let mut term = Fp12::ZERO;
+        unsafe { blst_miller_loop(&mut term.0, &g2.0, &g1.0) };
+        acc * term
+      });
+      assert_eq!(miller_product(&pairs[..n]), single, "{n} pairs");
+      let mut with = pairs[..n].to_vec();
+      with.splice(n / 2..n / 2, inf);
+      assert_eq!(miller_product(&with), single, "{n} pairs and infinities");
+    }
   }
 }
