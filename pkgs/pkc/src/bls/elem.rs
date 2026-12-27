@@ -381,7 +381,7 @@ macro_rules! impl_elem {
 
       /// A wrapper's element whatever its validity, Core's `impl`
       /// (design D66, BS11a-3 D8). A legacy-decoded point on the curve runs
-      /// the subgroup test here, once.
+      /// the subgroup test here unless [`BlsValue::resolve`] has.
       pub fn from_impl(value: &BlsValue<$group, $len>) -> Self {
         let (basic, point, repr) = value.parts();
         let tag = match repr {
@@ -402,11 +402,17 @@ macro_rules! impl_elem {
             if p.in_subgroup() {
               Self::group(p, tag)
             } else {
-              Self(BlsArith::Relic(<$engine>::affine(a.x(), a.y(), tag)))
+              Self::off_subgroup(a, tag)
             }
           }
+          BlsPoint::OffSubgroup(a) => Self::off_subgroup(a, tag),
           BlsPoint::Exotic => Self(BlsArith::Relic($exotic(basic))),
         }
+      }
+
+      /// A point on the curve outside the subgroup, which the engine holds.
+      fn off_subgroup(a: &$affine, tag: Coord) -> Self {
+        Self(BlsArith::Relic(<$engine>::affine(a.x(), a.y(), tag)))
       }
 
       /// The element as `NativeVerify` pairs it (BS11a-4 D1): a Group value

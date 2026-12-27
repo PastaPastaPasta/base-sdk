@@ -502,8 +502,8 @@ mod tests {
   }
 
   /// Resolving a legacy key (BS11a-4 D8) turns a subgroup point `Usable`
-  /// and keeps a point outside the subgroup as decoded; neither changes the
-  /// key's equality or any verdict.
+  /// and one that fails the test `OffSubgroup`; neither changes the
+  /// key's equality, its element or any verdict.
   #[rstest]
   #[case::legacy(BlsSchemeKind::Legacy)]
   #[case::basic(BlsSchemeKind::Basic)]
@@ -517,6 +517,15 @@ mod tests {
       resolved.resolve();
       assert!(matches!(key.point(), Some(BlsPoint::OnCurve(_))));
       assert_eq!(matches!(resolved.point(), Some(BlsPoint::Usable(_))), resolves);
+      assert_eq!(matches!(resolved.point(), Some(BlsPoint::OffSubgroup(_))), !resolves);
+      assert_eq!(
+        resolved.point().map(|p| p.usable().is_some()),
+        key.point().map(|p| p.usable().is_some())
+      );
+      let (old, new) = (BlsPkElem::from_impl(key), BlsPkElem::from_impl(&resolved));
+      assert_eq!(new.__shape(), old.__shape());
+      assert!(new.core_eq(&old));
+      assert_eq!(new.is_valid(), old.is_valid());
       assert_eq!(&resolved, key);
       assert_eq!(
         verify_insecure(&sig, &resolved, &msg, flag),

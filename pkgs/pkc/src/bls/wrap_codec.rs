@@ -80,6 +80,9 @@ pub enum BlsPoint<A> {
   /// On the curve, decoded under the legacy scheme; the subgroup is not yet
   /// tested.
   OnCurve(A),
+  /// On the curve and outside the prime-order subgroup, as
+  /// [`Self::resolve`] found it.
+  OffSubgroup(A),
   /// Off the curve, or one of the G1 points of order 3, which blst cannot
   /// hold; reachable only through legacy decoding.
   Exotic,
@@ -89,7 +92,7 @@ impl<A> BlsPoint<A> {
   /// The point blst holds, whether or not it is in the subgroup.
   fn held(&self) -> Option<&A> {
     match self {
-      Self::Usable(point) | Self::OnCurve(point) => Some(point),
+      Self::Usable(point) | Self::OnCurve(point) | Self::OffSubgroup(point) => Some(point),
       Self::Exotic => None,
     }
   }
@@ -100,23 +103,26 @@ macro_rules! impl_usable {
   ($affine:ty) => {
     impl BlsPoint<$affine> {
       /// The point, when it is usable for curve arithmetic and pairings. A
-      /// legacy-decoded point runs the subgroup test here, on every call.
+      /// legacy-decoded point runs the subgroup test here, on every call until
+      /// [`Self::resolve`] has kept the outcome.
       pub fn usable(&self) -> Option<&$affine> {
         match self {
           Self::Usable(point) => Some(point),
           Self::OnCurve(point) => point.to_projective().in_subgroup().then_some(point),
-          Self::Exotic => None,
+          Self::OffSubgroup(_) | Self::Exotic => None,
         }
       }
 
-      /// Runs a legacy-decoded point's subgroup test once: a point in the
-      /// subgroup becomes `Usable`, so [`Self::usable`] no longer tests it;
-      /// any other point is kept.
+      /// Runs a legacy-decoded point's subgroup test once and keeps the
+      /// outcome, `Usable` or `OffSubgroup`, which [`Self::usable`] and the
+      /// conversion to an element then read.
       pub fn resolve(&mut self) {
         if let Self::OnCurve(point) = *self {
-          if point.to_projective().in_subgroup() {
-            *self = Self::Usable(point);
-          }
+          *self = if point.to_projective().in_subgroup() {
+            Self::Usable(point)
+          } else {
+            Self::OffSubgroup(point)
+          };
         }
       }
     }

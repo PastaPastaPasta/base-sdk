@@ -107,7 +107,7 @@ impl<K: BlsWire<N>, const N: usize> BlsValue<K, N> {
   }
 
   /// Runs a legacy-decoded element's subgroup test once, where the object
-  /// is kept: an element in the subgroup is no longer tested by each
+  /// is kept: whatever the outcome, the element is no longer tested by each
   /// verification under the legacy flag, which Core runs without that test.
   /// Equality, hashing and every verdict are unchanged.
   pub fn resolve(&mut self) {

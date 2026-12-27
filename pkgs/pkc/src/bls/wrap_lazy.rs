@@ -173,6 +173,10 @@ impl<K: BlsWirePoint<N>, const N: usize> BlsLazy<K, N> {
   /// captured scheme. Otherwise the object is invalid from then on and
   /// serializes as zeros.
   ///
+  /// The call that decodes a legacy point also runs its subgroup test and
+  /// keeps the outcome ([`BlsValue::resolve`]). An object given to
+  /// [`Self::from_value`] or [`Self::set`] stays as it came.
+  ///
   /// Decoding runs outside the object's lock, so no caller waits out
   /// another's decompression. Concurrent first calls may each decode; the
   /// first result published is kept. Changes made meanwhile through other
@@ -183,7 +187,10 @@ impl<K: BlsWirePoint<N>, const N: usize> BlsLazy<K, N> {
         Ok(value) => return value,
         Err(input) => input,
       };
-      let decoded = BlsValue::from_canonical(&buf, scheme);
+      let mut decoded = BlsValue::from_canonical(&buf, scheme);
+      if let Some(value) = &mut decoded {
+        value.resolve();
+      }
       if let Some(value) = self.state.lock().publish(&buf, scheme, decoded) {
         return value;
       }
@@ -286,6 +293,8 @@ impl<K: BlsWirePoint<N>, const N: usize> PartialEq for BlsLazy<K, N> {
 
 #[cfg(test)]
 mod tests {
+  use super::super::tests::{G1_OFF_SUBGROUP_CHIA, G2_OFF_SUBGROUP_CHIA};
+  use super::super::wrap_codec::BlsPoint;
   use super::*;
 
   use hex_conservative::hex;
@@ -331,6 +340,30 @@ mod tests {
     assert!(published.as_ref().is_some_and(BlsValue::is_valid));
     assert_eq!(lazy.state.lock().publish(&buf, scheme, second), published);
     assert_eq!(lazy.state.lock().cached().ok(), published);
+  }
+
+  /// A legacy point counts as tested after the first `get`, in the subgroup
+  /// or outside it, and serializes as before.
+  fn assert_get_keeps_the_test<K: BlsWirePoint<N, Point = BlsPoint<A>>, A, const N: usize>(
+    bytes: &[u8; N],
+    usable: bool,
+  ) {
+    let lazy = BlsLazy::<K, N>::from_bytes(bytes, BlsSchemeSource::Version(BlsSchemeKind::Legacy));
+    assert!(lazy.get().is_valid());
+    let kept = lazy.state.lock().obj.clone();
+    assert!(kept.is_some());
+    for value in kept.iter().chain([&lazy.get(), &lazy.clone().get()]) {
+      assert_eq!(matches!(value.point(), Some(BlsPoint::Usable(_))), usable);
+      assert_eq!(matches!(value.point(), Some(BlsPoint::OffSubgroup(_))), !usable);
+      assert_eq!(value.to_bytes(BlsSchemeKind::Legacy), *bytes);
+    }
+  }
+
+  #[test]
+  fn get_keeps_the_subgroup_test() {
+    assert_get_keeps_the_test::<G1, _, BLS_PK_LEN>(&SUB_100, true);
+    assert_get_keeps_the_test::<G1, _, BLS_PK_LEN>(&G1_OFF_SUBGROUP_CHIA, false);
+    assert_get_keeps_the_test::<G2, _, BLS_SIG_LEN>(&G2_OFF_SUBGROUP_CHIA, false);
   }
 
   /// A failed decode published first makes later calls return the invalid

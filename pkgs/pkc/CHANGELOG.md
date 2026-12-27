@@ -30,6 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   schemes, so under `BlsScChia` their ciphertexts differ from 0.2.0-beta's.
 - `bls::core::verify_secure_aggregated` sums the weighted keys in one multi-scalar multiplication. A check of 67 basic
   keys takes 32 M instructions instead of 73 M.
+- `BlsLazy::get` runs a legacy field's subgroup test once, where it keeps the decoded object.
+  `BlsPoint::Usable` keeps a passed test and the new `BlsPoint::OffSubgroup` a failed one.
 
 ## [0.3.0-beta] - 2026-11-07
 

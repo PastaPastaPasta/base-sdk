@@ -31,7 +31,7 @@ use dash_pkc::bls::core::{
 };
 use dash_pkc::bls::{
   BlsEager, BlsIesBlob, BlsIesBlobBytes, BlsIesMulti, BlsIesMultiBytes, BlsLazy, BlsPublicKey, BlsScChia, BlsScIetf,
-  BlsScheme, BlsSchemeKind, BlsSchemeSource, BlsSecretKey, BlsShareId, BlsSigShare, BlsSignature, BlsWire,
+  BlsScheme, BlsSchemeKind, BlsSchemeSource, BlsSecretKey, BlsShareId, BlsSigShare, BlsSignature, BlsValue, BlsWire,
   BlsWirePoint, Fr, BLS_PK_LEN, BLS_SIG_LEN, BLS_SK_LEN, G1, G2,
 };
 use dash_types::codec::BaseCodec;
@@ -723,6 +723,13 @@ fn scheme_named(name: &str) -> BlsSchemeKind {
   }
 }
 
+/// The object with its subgroup test run, as `BlsLazy::get` keeps it.
+fn resolved<K: BlsWire<N>, const N: usize>(value: &BlsValue<K, N>) -> BlsValue<K, N> {
+  let mut value = value.clone();
+  value.resolve();
+  value
+}
+
 /// Verifications over invalid and exotic operands, decoded under one scheme
 /// and verified under either flag. Under the legacy flag Core pairs an
 /// exotic operand with relic's arithmetic, which `bls::core` reproduces
@@ -736,16 +743,20 @@ fn assert_edge() {
     let pks: Vec<BlsPkValue> = row.pks.iter().map(|p| pk_value(p, decode)).collect();
     let pk_refs: Vec<&BlsPkValue> = pks.iter().collect();
     let hs: Vec<[u8; 32]> = row.msgs.iter().map(|m| hash(m)).collect();
-    let core = match row.op.as_str() {
-      "insecure" => verify_insecure(&sig, &pks[0], &hs[0], flag),
-      "aggregated" => verify_insecure_aggregated(&sig, &pk_refs, &hs, flag),
-      "secure" => verify_secure_aggregated(&sig, &pk_refs, &hs[0], flag),
+    let verdict = |sig: &BlsSigValue, pks: &[&BlsPkValue]| match row.op.as_str() {
+      "insecure" => verify_insecure(sig, pks[0], &hs[0], flag),
+      "aggregated" => verify_insecure_aggregated(sig, pks, &hs, flag),
+      "secure" => verify_secure_aggregated(sig, pks, &hs[0], flag),
       other => panic!("op {other}"),
     };
+    let core = verdict(&sig, &pk_refs);
+    let tested: Vec<BlsPkValue> = pks.iter().map(resolved).collect();
+    let after_test = verdict(&resolved(&sig), &tested.iter().collect::<Vec<_>>());
     let label = format!("{} {} under {}: {}", row.op, row.decode, row.flag, row.note);
     let exotic = sig.point().is_some_and(|p| p.usable().is_none())
       || pks.iter().any(|pk| pk.point().is_some_and(|p| p.usable().is_none()));
     engine += usize::from(flag == LEGACY && exotic);
+    assert_eq!(core, after_test, "{label}: resolved operands");
     assert_verdict(&label, core, None, row.ok);
   }
   assert!(
@@ -1109,6 +1120,9 @@ fn assert_steps(file: &str) -> usize {
           let pks = pks_at(&regs, need(step.keys.as_deref(), &label, "keys"), &label);
           let h = hash(need(step.msg.as_deref(), &label, "msg"));
           let core = verify_secure_aggregated(sig, &pks, &h, flag);
+          let tested: Vec<BlsPkValue> = pks.iter().map(|pk| resolved(pk)).collect();
+          let after_test = verify_secure_aggregated(&resolved(sig), &tested.iter().collect::<Vec<_>>(), &h, flag);
+          assert_eq!(core, after_test, "{label}: resolved operands");
           let exotic = sig.point().is_some_and(|p| p.usable().is_none())
             || pks.iter().any(|pk| pk.point().is_some_and(|p| p.usable().is_none()));
           engine += usize::from(flag == LEGACY && exotic);
@@ -1195,6 +1209,8 @@ fn assert_steps(file: &str) -> usize {
           };
           let h = hash(need(step.msg.as_deref(), &label, "msg"));
           let core = verify_insecure(sig, pk, &h, flag);
+          let after_test = verify_insecure(&resolved(sig), &resolved(pk), &h, flag);
+          assert_eq!(core, after_test, "{label}: resolved operands");
           let exotic =
             sig.point().is_some_and(|p| p.usable().is_none()) || pk.point().is_some_and(|p| p.usable().is_none());
           engine += usize::from(flag == LEGACY && exotic);
