@@ -109,9 +109,10 @@ impl<K: BlsWire<N>, const N: usize> BlsValue<K, N> {
   /// Runs a legacy-decoded element's subgroup test once, where the object
   /// is kept: whatever the outcome, the element is no longer tested by each
   /// verification under the legacy flag, which Core runs without that test.
-  /// Equality, hashing and every verdict are unchanged.
-  pub fn resolve(&mut self) {
-    K::resolve(&mut self.element.point);
+  /// Equality, hashing and every verdict are unchanged. Returns whether the
+  /// test ran.
+  pub fn resolve(&mut self) -> bool {
+    K::resolve(&mut self.element.point)
   }
 
   /// Marks the object invalid and keeps its element, as Core's in-place

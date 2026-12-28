@@ -115,15 +115,17 @@ macro_rules! impl_usable {
 
       /// Runs a legacy-decoded point's subgroup test once and keeps the
       /// outcome, `Usable` or `OffSubgroup`, which [`Self::usable`] and the
-      /// conversion to an element then read.
-      pub fn resolve(&mut self) {
-        if let Self::OnCurve(point) = *self {
-          *self = if point.to_projective().in_subgroup() {
-            Self::Usable(point)
-          } else {
-            Self::OffSubgroup(point)
-          };
-        }
+      /// conversion to an element then read. Returns whether the test ran.
+      pub fn resolve(&mut self) -> bool {
+        let Self::OnCurve(point) = *self else {
+          return false;
+        };
+        *self = if point.to_projective().in_subgroup() {
+          Self::Usable(point)
+        } else {
+          Self::OffSubgroup(point)
+        };
+        true
       }
     }
   };
@@ -194,7 +196,9 @@ pub trait BlsWire<const N: usize>: sealed::Sealed + Sized + 'static {
 
   /// Runs a point's pending subgroup test once ([`BlsPoint::resolve`]).
   #[doc(hidden)]
-  fn resolve(_point: &mut Self::Point) {}
+  fn resolve(_point: &mut Self::Point) -> bool {
+    false
+  }
 }
 
 /// A curve-point kind, the kinds Core also wraps lazily.
@@ -386,8 +390,8 @@ macro_rules! impl_wire_point {
         }
       }
 
-      fn resolve(point: &mut Self::Point) {
-        point.resolve();
+      fn resolve(point: &mut Self::Point) -> bool {
+        point.resolve()
       }
     }
 

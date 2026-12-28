@@ -723,7 +723,7 @@ fn scheme_named(name: &str) -> BlsSchemeKind {
   }
 }
 
-/// The object with its subgroup test run, as `BlsLazy::get` keeps it.
+/// The object with its subgroup test run, as `BlsLazy::resolved` keeps it.
 fn resolved<K: BlsWire<N>, const N: usize>(value: &BlsValue<K, N>) -> BlsValue<K, N> {
   let mut value = value.clone();
   value.resolve();

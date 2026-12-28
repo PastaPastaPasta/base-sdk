@@ -884,7 +884,7 @@ mod tests {
   #[test]
   fn sums_are_cores_folds_on_random_lists() {
     let draw = &mut draws(0x9e37_79b9_7f4a_7c15);
-    let mut long = BTreeSet::new();
+    let (mut long_g1, mut long_g2) = (BTreeSet::new(), BTreeSet::new());
     for round in 0..RANDOM_LISTS {
       let len = if round % 5 == 0 { draw() % 4 } else { 1 + draw() % 70 };
       let width = [32, 16, 8, 1][round as usize / 4 % 4];
@@ -900,7 +900,7 @@ mod tests {
       let weights = cut(weights);
       let finite = |points: Vec<G1Affine>| points.iter().filter(|point| !point.is_inf()).count();
       if Pk::group_points(&keys).map(finite) > Some(33) {
-        long.insert(width);
+        long_g1.insert(width);
       }
       assert!(same_sum(&keys, &weights), "round {round}: {keys:?}");
       let fold = keys.iter().fold(Pk::default(), |sum, key| sum.add(key));
@@ -917,6 +917,10 @@ mod tests {
 
       let (sigs, weights) = random_sigs(draw, len, round % 4 == 1);
       let weights = cut(weights);
+      let finite = |points: Vec<G2Affine>| points.iter().filter(|point| !point.is_inf()).count();
+      if Sig::group_points(&sigs).map(finite) > Some(33) {
+        long_g2.insert(width);
+      }
       let fold = sigs.iter().fold(Sig::default(), |sum, sig| sum.add(sig));
       assert_same!(Sig::sum(&sigs), fold, "round {round}, sum of signatures");
       let fold = weighted_in_turn!(Sig, sigs, &weights);
@@ -926,7 +930,7 @@ mod tests {
         "round {round}, weighted signatures"
       );
     }
-    assert_eq!(long.len(), 4, "{long:?}");
+    assert_eq!((long_g1.len(), long_g2.len()), (4, 4), "{long_g1:?} {long_g2:?}");
   }
 
   /// The tags of short sums that pass through an infinity.

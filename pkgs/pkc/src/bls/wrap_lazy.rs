@@ -173,9 +173,8 @@ impl<K: BlsWirePoint<N>, const N: usize> BlsLazy<K, N> {
   /// captured scheme. Otherwise the object is invalid from then on and
   /// serializes as zeros.
   ///
-  /// The call that decodes a legacy point also runs its subgroup test and
-  /// keeps the outcome ([`BlsValue::resolve`]). An object given to
-  /// [`Self::from_value`] or [`Self::set`] stays as it came.
+  /// A legacy point comes without its subgroup test, which most callers never
+  /// need. Before a verification, call [`Self::resolved`].
   ///
   /// Decoding runs outside the object's lock, so no caller waits out
   /// another's decompression. Concurrent first calls may each decode; the
@@ -187,14 +186,28 @@ impl<K: BlsWirePoint<N>, const N: usize> BlsLazy<K, N> {
         Ok(value) => return value,
         Err(input) => input,
       };
-      let mut decoded = BlsValue::from_canonical(&buf, scheme);
-      if let Some(value) = &mut decoded {
-        value.resolve();
-      }
+      let decoded = BlsValue::from_canonical(&buf, scheme);
       if let Some(value) = self.state.lock().publish(&buf, scheme, decoded) {
         return value;
       }
     }
+  }
+
+  /// [`Self::get`], with a legacy point's subgroup test run once and its
+  /// outcome kept in this object and its later clones
+  /// ([`BlsValue::resolve`]).
+  ///
+  /// For a field that several verifications read. The test runs outside the
+  /// object's lock, so concurrent first calls may each run it.
+  pub fn resolved(&self) -> BlsValue<K, N> {
+    let mut value = self.get();
+    if value.resolve() {
+      // Only `&mut self` replaces an object once there is one.
+      if let Some(obj) = &mut self.state.lock().obj {
+        *obj = value.clone();
+      }
+    }
+    value
   }
 
   /// Serializes under the captured scheme, Core's `Serialize(s)`.
@@ -342,28 +355,82 @@ mod tests {
     assert_eq!(lazy.state.lock().cached().ok(), published);
   }
 
-  /// A legacy point counts as tested after the first `get`, in the subgroup
-  /// or outside it, and serializes as before.
-  fn assert_get_keeps_the_test<K: BlsWirePoint<N, Point = BlsPoint<A>>, A, const N: usize>(
+  /// `get` leaves a legacy point untested. After `resolved` it counts as
+  /// tested, in the subgroup or outside it, for `get` and clones too, and it
+  /// equals and serializes as before.
+  fn assert_resolved_keeps_the_test<K: BlsWirePoint<N, Point = BlsPoint<A>>, A, const N: usize>(
     bytes: &[u8; N],
     usable: bool,
   ) {
     let lazy = BlsLazy::<K, N>::from_bytes(bytes, BlsSchemeSource::Version(BlsSchemeKind::Legacy));
-    assert!(lazy.get().is_valid());
-    let kept = lazy.state.lock().obj.clone();
-    assert!(kept.is_some());
-    for value in kept.iter().chain([&lazy.get(), &lazy.clone().get()]) {
+    let untested = lazy.get();
+    assert!(untested.is_valid());
+    assert!(matches!(untested.point(), Some(BlsPoint::OnCurve(_))));
+    let mut once = untested.clone();
+    assert!(once.resolve(), "the first call runs the test");
+    assert!(!once.resolve(), "a later call must not");
+    let before = lazy.clone();
+    let resolved = lazy.resolved();
+    let first = BlsLazy::<K, N>::from_bytes(bytes, BlsSchemeSource::Version(BlsSchemeKind::Legacy));
+    assert!(first.resolved() == resolved);
+    assert!(!first.get().resolve(), "a first call keeps the outcome too");
+    for value in [&resolved, &lazy.get(), &lazy.clone().get(), &lazy.resolved()] {
       assert_eq!(matches!(value.point(), Some(BlsPoint::Usable(_))), usable);
       assert_eq!(matches!(value.point(), Some(BlsPoint::OffSubgroup(_))), !usable);
       assert_eq!(value.to_bytes(BlsSchemeKind::Legacy), *bytes);
+      assert!(*value == untested);
     }
+    assert!(matches!(before.get().point(), Some(BlsPoint::OnCurve(_))));
+    assert!(before == lazy);
+    assert_eq!(lazy.to_bytes(), *bytes);
   }
 
   #[test]
-  fn get_keeps_the_subgroup_test() {
-    assert_get_keeps_the_test::<G1, _, BLS_PK_LEN>(&SUB_100, true);
-    assert_get_keeps_the_test::<G1, _, BLS_PK_LEN>(&G1_OFF_SUBGROUP_CHIA, false);
-    assert_get_keeps_the_test::<G2, _, BLS_SIG_LEN>(&G2_OFF_SUBGROUP_CHIA, false);
+  fn resolved_keeps_the_subgroup_test() {
+    assert_resolved_keeps_the_test::<G1, _, BLS_PK_LEN>(&SUB_100, true);
+    assert_resolved_keeps_the_test::<G1, _, BLS_PK_LEN>(&G1_OFF_SUBGROUP_CHIA, false);
+    assert_resolved_keeps_the_test::<G2, _, BLS_SIG_LEN>(&G2_OFF_SUBGROUP_CHIA, false);
+  }
+
+  /// An object that was set is tested whatever the field's scheme, and an
+  /// invalid one keeps its element and stays invalid.
+  #[test]
+  fn resolved_tests_an_object_that_was_set() {
+    let good = BlsLazyPk::from_bytes(&SUB_100, BlsSchemeSource::Version(BlsSchemeKind::Legacy)).get();
+    let mut retained = good.clone();
+    retained.invalidate();
+    for (value, valid) in [(good, true), (retained, false)] {
+      assert!(matches!(value.parts().1, BlsPoint::OnCurve(_)));
+      let lazy = BlsLazyPk::from_value(value.clone(), BlsSchemeKind::Basic);
+      for kept in [lazy.resolved(), lazy.get()] {
+        assert!(matches!(kept.parts().1, BlsPoint::Usable(_)));
+        assert_eq!(kept.parts().0, value.parts().0);
+        assert_eq!(kept.is_valid(), valid);
+        assert!(kept == value);
+      }
+      assert_eq!(lazy.to_bytes() == [0u8; BLS_PK_LEN], !valid);
+    }
+  }
+
+  /// Without an untested point `resolved` is `get`: a failed decode, the
+  /// default object, an invalid one that was set, and a basic field.
+  #[test]
+  fn resolved_is_get_without_an_untested_point() {
+    let (legacy, basic) = (BlsSchemeKind::Legacy, BlsSchemeKind::Basic);
+    let fresh = |bytes: &[u8; BLS_PK_LEN], scheme| BlsLazyPk::from_bytes(bytes, BlsSchemeSource::Version(scheme));
+    let good = fresh(&SUB_100, legacy).get();
+    let same = |make: &dyn Fn() -> BlsLazyPk| {
+      let (one, other) = (make(), make());
+      assert!(one.resolved() == other.get());
+      assert_eq!(one.to_bytes(), other.to_bytes());
+      assert!(one == other);
+    };
+    same(&|| fresh(&[0xff; BLS_PK_LEN], legacy));
+    same(&|| fresh(&[0; BLS_PK_LEN], legacy));
+    same(&|| BlsLazyPk::new(basic));
+    same(&|| BlsLazyPk::from_value(BlsValue::invalid(), basic));
+    same(&|| fresh(&good.to_bytes(basic), basic));
+    assert!(!fresh(&good.to_bytes(basic), basic).get().resolve());
   }
 
   /// A failed decode published first makes later calls return the invalid

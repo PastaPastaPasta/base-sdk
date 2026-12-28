@@ -21,6 +21,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   under an explicit `BlsCtx`.
 - `BlsValue::from_set_bytes_basic` decodes as Dash Core's `SetBytes` under the basic scheme, with no round trip, as Core
   reads governance and CoinJoin signatures.
+- `BlsValue::resolve` runs a legacy-decoded point's subgroup test once, keeps the outcome as `BlsPoint::Usable` or
+  `BlsPoint::OffSubgroup` and returns whether the test ran. `BlsLazy::resolved` does so for a lazy field and keeps
+  the outcome with the decoded object; `BlsLazy::get` leaves the field untested.
 
 ### Changed
 
@@ -30,8 +33,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   schemes, so under `BlsScChia` their ciphertexts differ from 0.2.0-beta's.
 - `bls::core::verify_secure_aggregated` sums the weighted keys in one multi-scalar multiplication. A check of 67 basic
   keys takes 32 M instructions instead of 73 M.
-- `BlsLazy::get` runs a legacy field's subgroup test once, where it keeps the decoded object.
-  `BlsPoint::Usable` keeps a passed test and the new `BlsPoint::OffSubgroup` a failed one.
 - `BlsElem::mul` reads only the 64-bit words the scalar fills.
 - `bls::core::public_key` reads the generator instead of decoding it, 0.98 M instructions instead of 1.58 M.
 - `bls::core::public_key_share`, `recover_signature` and `aggregate_signatures_secure` take one multi-scalar

@@ -510,7 +510,8 @@ mod tests {
     let nonsub = nonsub_key();
     for (key, resolves) in [(&pk, true), (&nonsub, false)] {
       let mut resolved = key.clone();
-      resolved.resolve();
+      assert!(resolved.resolve(), "an untested point is tested");
+      assert!(!resolved.resolve(), "a tested one is not tested again");
       assert!(matches!(key.point(), Some(BlsPoint::OnCurve(_))));
       assert_eq!(matches!(resolved.point(), Some(BlsPoint::Usable(_))), resolves);
       assert_eq!(matches!(resolved.point(), Some(BlsPoint::OffSubgroup(_))), !resolves);
