@@ -447,8 +447,18 @@ impl G1 {
 /// Implements a group's sums over many points by blst's serial functions,
 /// which are variable-time. A point at infinity adds nothing.
 macro_rules! impl_sums {
-  ($group:ty, $affine:ty, $blst:ty, $blst_affine:ty, $mult:ident, $scratch:ident, $table:literal) => {
+  ($group:ty, $affine:ty, $blst:ty, $blst_affine:ty, $add:ident, $mult:ident, $scratch:ident, $table:literal, $stack:literal) => {
     impl $group {
+      /// The sum of the points, each in the prime-order subgroup. blst copies
+      /// them to the stack in runs,
+      #[doc = $stack]
+      pub(crate) fn sum_of(points: &[$affine]) -> Self {
+        let points: Vec<*const $blst_affine> = points.iter().map(|point| &raw const point.0).collect();
+        let mut out = <$blst>::default();
+        unsafe { $add(&mut out, points.as_ptr(), points.len()) };
+        Self(out)
+      }
+
       /// The sum of each point times its scalar. The pairs end with the
       /// shorter list, and blst reads as many bits as the longest scalar
       /// fills, in bytes.
@@ -495,18 +505,22 @@ impl_sums!(
   G1Affine,
   blst_p1,
   blst_p1_affine,
+  blst_p1s_add,
   blst_p1s_mult_pippenger,
   blst_p1s_mult_pippenger_scratch_sizeof,
-  "2.4 KB for each on the stack, 76 KB at most."
+  "2.4 KB for each on the stack, 76 KB at most.",
+  "144 bytes for each and 144 KB at most."
 );
 impl_sums!(
   G2,
   G2Affine,
   blst_p2,
   blst_p2_affine,
+  blst_p2s_add,
   blst_p2s_mult_pippenger,
   blst_p2s_mult_pippenger_scratch_sizeof,
-  "4.9 KB for each on the stack, 152 KB at most."
+  "4.9 KB for each on the stack, 152 KB at most.",
+  "288 bytes for each and 144 KB at most."
 );
 
 impl Add for G1 {

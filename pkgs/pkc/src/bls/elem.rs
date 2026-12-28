@@ -470,6 +470,24 @@ macro_rules! impl_elem {
           .collect()
       }
 
+      /// The elements added to the default one in order, by [`Self::add`].
+      /// Group elements but the last finite one are summed at once. Adding
+      /// that one, then the last of the infinities after it, leaves the tag
+      /// the additions in order leave.
+      pub(crate) fn sum(elements: &[Self]) -> Self {
+        let Some(points) = Self::group_points(elements) else {
+          return elements.iter().fold(Self::default(), |sum, element| sum.add(element));
+        };
+        let Some(last) = points.iter().rposition(|point| !point.is_inf()) else {
+          return elements.last().cloned().unwrap_or_default();
+        };
+        let sum = Self::group(<$group>::sum_of(&points[..last]), Coord::Projc).add(&elements[last]);
+        match elements[last + 1..].last() {
+          Some(infinity) => sum.add(infinity),
+          None => sum,
+        }
+      }
+
       /// Core's operations for a weighted sum, in turn.
       pub(crate) fn weighted_fold(elements: &[Self], weights: &[Fr]) -> Self {
         elements
@@ -620,9 +638,8 @@ macro_rules! impl_elem {
       where
         I: IntoIterator<Item = &'a BlsValue<$group, $len>>,
       {
-        let mut values = values.into_iter().peekable();
-        values.peek()?;
-        Some(values.fold(Self::default(), |acc, v| acc.add(&Self::from_impl(v))))
+        let elements: Vec<Self> = values.into_iter().map(Self::from_impl).collect();
+        (!elements.is_empty()).then(|| Self::sum(&elements))
       }
 
       /// The element rebuilt into the engine, a `PROJC` Group value scaled
@@ -886,6 +903,8 @@ mod tests {
         long.insert(width);
       }
       assert!(same_sum(&keys, &weights), "round {round}: {keys:?}");
+      let fold = keys.iter().fold(Pk::default(), |sum, key| sum.add(key));
+      assert_same!(Pk::sum(&keys), fold, "round {round}, sum of keys");
       if let Some((last, rest)) = keys.split_last() {
         for x in weights.iter().take(3).chain([&Fr::from(1)]) {
           let horner = rest
@@ -898,6 +917,8 @@ mod tests {
 
       let (sigs, weights) = random_sigs(draw, len, round % 4 == 1);
       let weights = cut(weights);
+      let fold = sigs.iter().fold(Sig::default(), |sum, sig| sum.add(sig));
+      assert_same!(Sig::sum(&sigs), fold, "round {round}, sum of signatures");
       let fold = weighted_in_turn!(Sig, sigs, &weights);
       assert_same!(
         Sig::weighted_sum(&sigs, &weights),
@@ -919,6 +940,8 @@ mod tests {
       let picks = [code % 5, code / 5 % 5, code / 25 % 5, code / 125];
       for len in 0..=4 {
         let list: Vec<Pk> = picks[..len].iter().map(|i| keys[*i].clone()).collect();
+        let fold = list.iter().fold(Pk::default(), |sum, key| sum.add(key));
+        assert_same!(Pk::sum(&list), fold, "keys {:?}", &picks[..len]);
         for x in [nil, one, Fr::from(2)] {
           let horner = list
             .iter()
@@ -933,6 +956,8 @@ mod tests {
         }
         assert!(same_sum(&list, &[one; 4]), "weighted keys {:?}", &picks[..len]);
         let list: Vec<Sig> = picks[..len].iter().map(|i| sigs[*i].clone()).collect();
+        let fold = list.iter().fold(Sig::default(), |sum, sig| sum.add(sig));
+        assert_same!(Sig::sum(&list), fold, "signatures {:?}", &picks[..len]);
         for weights in [[one; 4], [one, one, nil, one], [one, one, one, nil]] {
           let fold = weighted_in_turn!(Sig, list, &weights);
           assert_same!(Sig::weighted_sum(&list, &weights), fold, "weighted {:?}", &picks[..len]);

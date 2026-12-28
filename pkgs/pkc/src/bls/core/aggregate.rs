@@ -47,6 +47,8 @@ pub fn aggregate_secret_keys_insecure_pair(a: &BlsSkValue, b: &BlsSkValue) -> Bl
 /// invalid key for an empty span, otherwise the valid sum from the default
 /// element in order of every key's element whatever its validity
 /// (`schemes.cpp:185-192`). The sum is valid even when infinite.
+///
+/// The points are added in up to 150 KB of stack.
 pub fn aggregate_public_keys_insecure(pks: &[&BlsPkValue]) -> BlsPkValue {
   BlsPkElem::aggregate_insecure(pks.iter().copied()).map_or_else(BlsPkValue::invalid, Into::into)
 }
@@ -64,6 +66,8 @@ pub fn aggregate_public_keys_insecure_pair(a: &BlsPkValue, b: &BlsPkValue) -> Bl
 /// invalid signature for an empty span, otherwise the valid sum from the
 /// default element in order of every signature's element whatever its
 /// validity (`schemes.cpp:176-183`). The sum is valid even when infinite.
+///
+/// The points are added in up to 150 KB of stack.
 pub fn aggregate_signatures_insecure(sigs: &[&BlsSigValue]) -> BlsSigValue {
   BlsSigElem::aggregate_insecure(sigs.iter().copied()).map_or_else(BlsSigValue::invalid, Into::into)
 }

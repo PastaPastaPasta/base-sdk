@@ -12,10 +12,9 @@
 //! networks.
 
 use super::{
-  aggregate_public_keys_insecure, aggregate_public_keys_insecure_pair, aggregate_secret_keys_insecure_pair,
-  aggregate_signatures_insecure_pair, make_batch_verification_weight, make_new_key, mul_public_key_insecure,
-  public_key, public_key_share, secret_key_share, sk_scalar, sk_value, BlsPkElem, BlsPkValue, BlsSigValue, BlsSkValue,
-  Fr,
+  aggregate_public_keys_insecure, aggregate_secret_keys_insecure, aggregate_signatures_insecure,
+  make_batch_verification_weight, make_new_key, mul_public_key_insecure, public_key, public_key_share,
+  secret_key_share, sk_scalar, sk_value, BlsPkElem, BlsPkValue, BlsSigValue, BlsSkValue, Fr,
 };
 use crate::bls::{BlsSchemeKind, BlsValue, BlsWire};
 use crate::prelude::*;
@@ -78,11 +77,16 @@ pub fn find_verification_vectors_with_shared_coefficients(
   shared
 }
 
-/// `Aggregator::SyncAggregate`: the first object, then each later one added
-/// by the pair `AggregateInsecure`.
-fn sync_aggregate<T: Clone>(values: &[&T], pair: impl Fn(&T, &T) -> T) -> Option<T> {
-  let (first, rest) = values.split_first()?;
-  Some(rest.iter().fold((*first).clone(), |acc, v| pair(&acc, v)))
+/// `Aggregator::SyncAggregate`: one object comes back as it is, the
+/// elements of several are added.
+fn sync_aggregate<K: BlsWire<N>, const N: usize>(
+  values: &[&BlsValue<K, N>],
+  sum: impl Fn(&[&BlsValue<K, N>]) -> BlsValue<K, N>,
+) -> BlsValue<K, N> {
+  match values {
+    [one] => (*one).clone(),
+    _ => sum(values),
+  }
 }
 
 /// `AsyncAggregateHelper` (`bls_worker.cpp:616-632`): invalid when empty,
@@ -92,33 +96,34 @@ fn aggregate_helper<K: BlsWire<N>, const N: usize>(
   values: &[&BlsValue<K, N>],
   flag: BlsSchemeKind,
   reject_duplicates: bool,
-  pair: impl Fn(&BlsValue<K, N>, &BlsValue<K, N>) -> BlsValue<K, N>,
+  sum: impl Fn(&[&BlsValue<K, N>]) -> BlsValue<K, N>,
 ) -> BlsValue<K, N> {
   let valid = if reject_duplicates {
     verify_vector(values, flag)
   } else {
     values.iter().all(|v| v.is_valid())
   };
-  if !valid {
-    return BlsValue::invalid();
+  if valid {
+    sync_aggregate(values, sum)
+  } else {
+    BlsValue::invalid()
   }
-  sync_aggregate(values, pair).unwrap_or_else(BlsValue::invalid)
 }
 
 /// `CBLSWorker::AggregateSecretKeys` (`bls_worker.cpp:634-641`): equal keys
 /// are summed, so `flag` does not change the result.
 pub fn aggregate_secret_keys(values: &[&BlsSkValue], flag: BlsSchemeKind) -> BlsSkValue {
-  aggregate_helper(values, flag, false, aggregate_secret_keys_insecure_pair)
+  aggregate_helper(values, flag, false, aggregate_secret_keys_insecure)
 }
 
 /// `CBLSWorker::AggregatePublicKeys`.
 pub fn aggregate_public_keys(values: &[&BlsPkValue], flag: BlsSchemeKind) -> BlsPkValue {
-  aggregate_helper(values, flag, true, aggregate_public_keys_insecure_pair)
+  aggregate_helper(values, flag, true, aggregate_public_keys_insecure)
 }
 
 /// `CBLSWorker::AggregateSigs`.
 pub fn aggregate_signatures(values: &[&BlsSigValue], flag: BlsSchemeKind) -> BlsSigValue {
-  aggregate_helper(values, flag, true, aggregate_signatures_insecure_pair)
+  aggregate_helper(values, flag, true, aggregate_signatures_insecure)
 }
 
 /// `VectorAggregator`: the element-wise sums of vectors of one length.
@@ -127,7 +132,7 @@ fn sum_vectors(vvecs: &[&[BlsPkValue]]) -> Vec<BlsPkValue> {
   (0..len)
     .map(|i| {
       let column: Vec<&BlsPkValue> = vvecs.iter().map(|v| &v[i]).collect();
-      sync_aggregate(&column, aggregate_public_keys_insecure_pair).unwrap_or_else(BlsPkValue::invalid)
+      sync_aggregate(&column, aggregate_public_keys_insecure)
     })
     .collect()
 }
@@ -340,6 +345,7 @@ pub fn generate_contributions(
 #[expect(clippy::unwrap_used, reason = "test code")]
 mod tests {
   use super::super::tests::TestRng;
+  use super::super::{aggregate_public_keys_insecure_pair, aggregate_secret_keys_insecure_pair};
   use super::*;
   use crate::bls::tests::{make_id, G1_OFF_SUBGROUP_CHIA, GROUP_ORDER};
 
