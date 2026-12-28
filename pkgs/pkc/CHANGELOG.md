@@ -37,6 +37,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `bls::core::public_key_share`, `recover_signature` and `aggregate_signatures_secure` take one multi-scalar
   multiplication. A key share of 240 coefficients takes 53 M instructions instead of 220 M, a signature recovered from
   240 shares 171 M instead of 482 M. For keys this takes up to 82 KB of stack, for signatures up to 160 KB.
+- `bls::core::verify_contribution_shares` weighs a batch's vectors with one multi-scalar multiplication for each
+  coefficient. Eight vectors of 240 keys take 403 M instructions instead of 1,254 M. This takes up to
+  82 KB of stack.
 
 ## [0.3.0-beta] - 2026-11-07
 

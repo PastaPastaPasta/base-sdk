@@ -154,15 +154,20 @@ impl BlsElem<G1, BLS_PK_LEN> {
     Self::group(G1::generator(), Coord::Basic)
   }
 
+  /// Each key times its weight, summed, or `None` with an engine element
+  /// among them. The tag is always `BASIC`, whatever Core's would be.
+  pub(crate) fn weighted_group_sum(keys: &[Self], weights: &[Fr]) -> Option<Self> {
+    Self::group_points(keys).map(|points| Self::group(G1::sum_of_products(&points, weights), Coord::Basic))
+  }
+
   /// The sum `VerifySecure` pairs: each key times its weight, added from the
   /// default element (`schemes.cpp:252-254`). A pairing does not read the
   /// tag, so group elements take one multi-scalar multiplication. The pairs
   /// end with the shorter list.
   pub(crate) fn weighted_operand(keys: &[Self], weights: &[Fr]) -> G1Operand {
-    match Self::group_points(keys) {
-      Some(points) => Operand::Group(G1::sum_of_products(&points, weights).to_affine()),
-      None => Self::weighted_fold(keys, weights).into_operand(),
-    }
+    Self::weighted_group_sum(keys, weights)
+      .unwrap_or_else(|| Self::weighted_fold(keys, weights))
+      .into_operand()
   }
 
   /// The polynomial with these coefficients at `x`, by Horner's rule as

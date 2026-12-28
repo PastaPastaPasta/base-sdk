@@ -14,14 +14,17 @@
 use super::{
   aggregate_public_keys_insecure, aggregate_public_keys_insecure_pair, aggregate_secret_keys_insecure_pair,
   aggregate_signatures_insecure_pair, make_batch_verification_weight, make_new_key, mul_public_key_insecure,
-  public_key, public_key_share, secret_key_share, BlsPkValue, BlsSigValue, BlsSkValue,
+  public_key, public_key_share, secret_key_share, sk_scalar, sk_value, BlsPkElem, BlsPkValue, BlsSigValue, BlsSkValue,
+  Fr,
 };
 use crate::bls::{BlsSchemeKind, BlsValue, BlsWire};
 use crate::prelude::*;
 
 #[cfg(feature = "codec")]
 use dash_types::type_id::Unencodable;
+use ff::Field;
 use rand_core::CryptoRng;
+use zeroize::{Zeroize, Zeroizing};
 
 /// `CONTRIBUTION_VERIFY_BATCH_SIZE` (`bls/bls_worker.h:105`).
 pub const CONTRIBUTION_VERIFY_BATCH_SIZE: usize = 8;
@@ -176,41 +179,62 @@ pub fn verify_contribution_share(
 /// Each share's public key and each coefficient of its vector are
 /// multiplied by one 8-byte weight from `rng`.
 ///
-/// `false` for an empty vector, an invalid share, a vector of another
-/// length than the first, or an invalid coefficient or partial sum.
+/// `false` for a vector of fewer than two coefficients or of another length
+/// than the first, an invalid coefficient or share, or unequal lists.
 fn verify_weighted_batch(
   for_id: &[u8; 32],
   vvecs: &[&[BlsPkValue]],
   shares: &[&BlsSkValue],
   rng: &mut impl CryptoRng,
 ) -> bool {
-  let mut sum: Vec<BlsPkValue> = Vec::new();
-  let mut pks = Vec::with_capacity(shares.len());
-  for (vvec, share) in vvecs.iter().zip(shares) {
-    if vvec.is_empty() || !share.is_valid() || (!sum.is_empty() && vvec.len() != sum.len()) {
-      return false;
-    }
-    let weight = make_batch_verification_weight::<8>(rng);
-    pks.push(mul_public_key_insecure(&public_key(share), &weight));
-    let first = sum.is_empty();
-    for (j, coefficient) in vvec.iter().enumerate() {
-      if !coefficient.is_valid() {
-        return false;
-      }
-      let coefficient = mul_public_key_insecure(coefficient, &weight);
-      if first {
-        sum.push(coefficient);
-      } else {
-        sum[j] = aggregate_public_keys_insecure_pair(&sum[j], &coefficient);
-      }
-      if !sum[j].is_valid() {
-        return false;
-      }
-    }
+  let len = vvecs.first().map_or(0, |vvec| vvec.len());
+  if len < 2
+    || vvecs.len() != shares.len()
+    || vvecs
+      .iter()
+      .any(|vvec| vvec.len() != len || vvec.iter().any(|pk| !pk.is_valid()))
+    || shares.iter().any(|share| !share.is_valid())
+  {
+    return false;
   }
-  let mut expected = BlsPkValue::invalid();
-  public_key_share(&mut expected, &sum.iter().collect::<Vec<_>>(), for_id)
-    && expected.core_eq(&aggregate_public_keys_insecure(&pks.iter().collect::<Vec<_>>()))
+  let weights: Vec<BlsSkValue> = shares
+    .iter()
+    .map(|_| make_batch_verification_weight::<8>(rng))
+    .collect();
+  let columns: Vec<Vec<BlsPkElem>> = (0..len)
+    .map(|j| vvecs.iter().map(|vvec| BlsPkElem::from_impl(&vvec[j])).collect())
+    .collect();
+  let x = Fr::from_bendian_mod(for_id);
+
+  let factors: Zeroizing<Vec<Fr>> = Zeroizing::new(weights.iter().map(sk_scalar).collect());
+  let sums: Option<Vec<BlsPkElem>> = columns
+    .iter()
+    .map(|column| BlsPkElem::weighted_group_sum(column, &factors))
+    .collect();
+  if let Some(sums) = sums {
+    let mut sum = Fr::ZERO;
+    for (share, factor) in shares.iter().zip(factors.iter()) {
+      let mut term = sk_scalar(share);
+      term *= factor;
+      sum += term;
+      term.zeroize();
+    }
+    let share = public_key(&sk_value(&mut sum));
+    return BlsPkElem::evaluate(&sums, &x).core_eq(&BlsPkElem::from_impl(&share));
+  }
+
+  // Outside the subgroup the result depends on Core's order of operations.
+  let sums: Vec<BlsPkElem> = columns
+    .iter()
+    .map(|column| BlsPkElem::weighted_fold(column, &factors))
+    .collect();
+  let pks: Vec<BlsPkValue> = shares
+    .iter()
+    .zip(&weights)
+    .map(|(share, weight)| mul_public_key_insecure(&public_key(share), weight))
+    .collect();
+  let sum = aggregate_public_keys_insecure(&pks.iter().collect::<Vec<_>>());
+  BlsPkElem::evaluate(&sums, &x).core_eq(&BlsPkElem::from_impl(&sum))
 }
 
 /// [`verify_contribution_shares`]'s answer.
@@ -237,6 +261,8 @@ pub struct ContributionVerdicts {
 /// may hold vectors decoded under the legacy scheme pass
 /// `aggregated = false`, as Core's header states. `vvecs` and `shares` of
 /// different lengths give all `false`, which Core does not check.
+///
+/// Vectors of up to 32 coefficients take up to 82 KB of stack.
 pub fn verify_contribution_shares(
   for_id: &[u8; 32],
   vvecs: &[Option<&[BlsPkValue]>],
@@ -315,6 +341,7 @@ pub fn generate_contributions(
 mod tests {
   use super::super::tests::TestRng;
   use super::*;
+  use crate::bls::tests::{make_id, G1_OFF_SUBGROUP_CHIA, GROUP_ORDER};
 
   use getrandom::SysRng;
   use rand_core::{TryCryptoRng, TryRng, UnwrapErr};
@@ -385,6 +412,95 @@ mod tests {
     assert!(empty.verdicts.is_empty() && !empty.individually);
   }
 
+  /// `VerifyWeightedBatch` in Core's order of operations.
+  fn weighted_batch_in_order(
+    for_id: &[u8; 32],
+    vvecs: &[&[BlsPkValue]],
+    shares: &[&BlsSkValue],
+    rng: &mut impl CryptoRng,
+  ) -> bool {
+    let mut sum: Vec<BlsPkValue> = Vec::new();
+    let mut pks = Vec::new();
+    for (vvec, share) in vvecs.iter().zip(shares) {
+      if vvec.is_empty() || !share.is_valid() || (!sum.is_empty() && vvec.len() != sum.len()) {
+        return false;
+      }
+      let weight = make_batch_verification_weight::<8>(rng);
+      pks.push(mul_public_key_insecure(&public_key(share), &weight));
+      let first = sum.is_empty();
+      for (j, coefficient) in vvec.iter().enumerate() {
+        let coefficient = mul_public_key_insecure(coefficient, &weight);
+        if first {
+          sum.push(coefficient);
+        } else {
+          sum[j] = aggregate_public_keys_insecure_pair(&sum[j], &coefficient);
+        }
+        if !sum[j].is_valid() {
+          return false;
+        }
+      }
+    }
+    let mut expected = BlsPkValue::invalid();
+    public_key_share(&mut expected, &sum.iter().collect::<Vec<_>>(), for_id)
+      && expected.core_eq(&aggregate_public_keys_insecure(&pks.iter().collect::<Vec<_>>()))
+  }
+
+  /// The weighted batch against Core's order of operations: honest dealers,
+  /// a wrong share, two that would cancel without weights, infinite and
+  /// repeated coefficients, one outside the subgroup, and an honest one that
+  /// the engine holds, at ids that read as zero, small and large.
+  #[test]
+  fn weighted_batch_answers_as_cores_order() {
+    let kind = BlsSchemeKind::Legacy;
+    let infinity = aggregate_public_keys_insecure(&[&BlsPkValue::invalid()]);
+    let exotic = BlsPkValue::from_canonical(&G1_OFF_SUBGROUP_CHIA, kind).unwrap();
+    let mut ids = vec![[0u8; 32], GROUP_ORDER, [0xff; 32]];
+    ids.push(*make_id(1).as_bytes());
+    let mut answers = BTreeSet::new();
+    for (t, dealers) in [(2, 1), (2, 8), (3, 5), (33, 3)] {
+      let mut rng = UnwrapErr(SysRng);
+      let dealt: Vec<_> = (0..dealers)
+        .map(|_| generate_contributions(t, &ids, &mut rng).unwrap())
+        .collect();
+      for (member, id) in ids.iter().enumerate() {
+        for change in 0..8 {
+          let mut vvecs: Vec<Vec<BlsPkValue>> = dealt.iter().map(|(vvec, _)| vvec.clone()).collect();
+          let mut shares: Vec<BlsSkValue> = dealt.iter().map(|(_, shares)| shares[member].clone()).collect();
+          let last = dealers - 1;
+          match change {
+            1 => shares[0] = shares[last].clone(),
+            2 => shares.swap(0, last),
+            3 => vvecs[last][1] = infinity.clone(),
+            4 => vvecs[last][0] = vvecs[0][1].clone(),
+            5 => vvecs[0][0] = exotic.clone(),
+            6 => vvecs[last][t - 1] = exotic.clone(),
+            7 => {
+              let off = BlsPkElem::from_impl(&exotic);
+              let held = BlsPkElem::from_impl(&vvecs[last][0]).add(&off).add(&off.neg());
+              vvecs[last][0] = held.into();
+              assert!(BlsPkElem::group_points(&[BlsPkElem::from_impl(&vvecs[last][0])]).is_none());
+            }
+            _ => {}
+          }
+          let vvecs: Vec<&[BlsPkValue]> = vvecs.iter().map(Vec::as_slice).collect();
+          let shares: Vec<&BlsSkValue> = shares.iter().collect();
+          let seed = 1 + member as u64;
+          let got = verify_weighted_batch(id, &vvecs, &shares, &mut TestRng(seed));
+          let want = weighted_batch_in_order(id, &vvecs, &shares, &mut TestRng(seed));
+          assert_eq!(got, want, "{dealers} dealers of {t}, member {member}, change {change}");
+          answers.insert((change, got));
+        }
+      }
+    }
+    for answer in [(0, true), (1, false), (2, false), (6, false), (7, true)] {
+      assert!(answers.contains(&answer), "{answers:?}");
+    }
+    assert!(
+      !answers.contains(&(0, false)) && !answers.contains(&(7, false)),
+      "{answers:?}"
+    );
+  }
+
   /// `VerifyWeightedBatch` refuses an empty vector, an invalid share, a
   /// vector of another length and an invalid coefficient.
   #[test]
@@ -410,6 +526,9 @@ mod tests {
       &mut rng
     ));
     assert!(!verify_weighted_batch(&id, &[&[], &[], &[]], &shares, &mut rng));
+    assert!(!verify_weighted_batch(&id, &vvecs, &[], &mut rng));
+    assert!(!verify_weighted_batch(&id, &vvecs, &shares[..2], &mut rng));
+    assert!(!verify_weighted_batch(&id, &vvecs[..2], &shares, &mut rng));
     let mut bad = dealers[1].0.clone();
     bad[1] = BlsPkValue::invalid();
     assert!(!verify_weighted_batch(
@@ -688,6 +807,12 @@ mod tests {
     assert_eq!(twice, aggregate_secret_keys_insecure_pair(sk, sk));
     assert!(!aggregate_secret_keys(&[sk, &BlsSkValue::invalid()], flag).is_valid());
     assert!(!aggregate_secret_keys(&[], flag).is_valid());
+    let order = BlsSkValue::from_canonical(&GROUP_ORDER, BlsSchemeKind::Basic).unwrap();
+    assert_eq!(aggregate_secret_keys(&[&order], flag), order);
+    assert_eq!(
+      aggregate_secret_keys(&[&order], flag).to_bytes(BlsSchemeKind::Basic),
+      GROUP_ORDER
+    );
   }
 
   /// A vector repeating an object is refused before the share is checked,
