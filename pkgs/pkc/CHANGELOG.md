@@ -34,6 +34,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `BlsPoint::Usable` keeps a passed test and the new `BlsPoint::OffSubgroup` a failed one.
 - `BlsElem::mul` reads only the 64-bit words the scalar fills.
 - `bls::core::public_key` reads the generator instead of decoding it, 0.98 M instructions instead of 1.58 M.
+- `bls::core::public_key_share`, `recover_signature` and `aggregate_signatures_secure` take one multi-scalar
+  multiplication. A key share of 240 coefficients takes 53 M instructions instead of 220 M, a signature recovered from
+  240 shares 171 M instead of 482 M. For keys this takes up to 82 KB of stack, for signatures up to 160 KB.
 
 ## [0.3.0-beta] - 2026-11-07
 

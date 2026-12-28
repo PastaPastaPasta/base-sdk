@@ -195,7 +195,7 @@ pub fn verify_secure_aggregated(
     return BlsVerdict::Invalid;
   };
   let weights: Vec<Fr> = secure_weights(&sorted).iter().map(Fr::from).collect();
-  let sum = BlsPkElem::weighted_sum(&keys, &weights);
+  let sum = BlsPkElem::weighted_operand(&keys, &weights);
   aggregate_verify(flag, sig, &[sum], ::core::slice::from_ref(h))
 }
 

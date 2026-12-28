@@ -48,19 +48,15 @@ pub fn secret_key_share(out: &mut BlsSkValue, msk: &[&BlsSkValue], id: &[u8; 32]
 /// for an invalid coefficient or fewer than two; otherwise `y = c[n-1]`,
 /// then `y = y * x + c[i]` for `i` from `n-2` down to 0 with `y` the first
 /// operand, valid even when infinite. An `id` of 0 mod r gives `mpk[0]`.
+///
+/// Up to 32 coefficients take up to 82 KB of stack.
 pub fn public_key_share(out: &mut BlsPkValue, mpk: &[&BlsPkValue], id: &[u8; 32]) -> bool {
   out.invalidate();
-  let Some((last, rest)) = mpk.split_last() else {
-    return false;
-  };
-  if rest.is_empty() || mpk.iter().any(|pk| !pk.is_valid()) {
+  if mpk.len() < 2 || mpk.iter().any(|pk| !pk.is_valid()) {
     return false;
   }
-  let x = Fr::from_bendian_mod(id).to_bendian();
-  let y = rest.iter().rev().fold(BlsPkElem::from_impl(last), |y, c| {
-    y.mul(&x).add(&BlsPkElem::from_impl(c))
-  });
-  *out = y.into();
+  let coefficients: Vec<BlsPkElem> = mpk.iter().map(|pk| BlsPkElem::from_impl(pk)).collect();
+  *out = BlsPkElem::evaluate(&coefficients, &Fr::from_bendian_mod(id)).into();
   true
 }
 
@@ -71,6 +67,8 @@ pub fn public_key_share(out: &mut BlsPkValue, mpk: &[&BlsPkValue], id: &[u8; 32]
 /// coefficient `a / b_i`, where `a` is the product of every id and `b_i` is
 /// id `i` times the product of `id_j - id_i` over `j != i`
 /// (`threshold.cpp:190-248`). The result is valid even when infinite.
+///
+/// Up to 32 shares take up to 160 KB of stack.
 pub fn recover_signature(out: &mut BlsSigValue, sigs: &[&BlsSigValue], ids: &[[u8; 32]]) -> bool {
   out.invalidate();
   if sigs.len() < 2 || sigs.len() != ids.len() || sigs.iter().any(|sig| !sig.is_valid()) {
@@ -79,13 +77,8 @@ pub fn recover_signature(out: &mut BlsSigValue, sigs: &[&BlsSigValue], ids: &[[u
   let Some(deltas) = lagrange_at_zero(ids) else {
     return false;
   };
-  *out = sigs
-    .iter()
-    .zip(deltas)
-    .fold(BlsSigElem::default(), |r, (sig, delta)| {
-      r.add(&BlsSigElem::from_impl(sig).mul(&delta.to_bendian()))
-    })
-    .into();
+  let shares: Vec<BlsSigElem> = sigs.iter().map(|sig| BlsSigElem::from_impl(sig)).collect();
+  *out = BlsSigElem::weighted_sum(&shares, &deltas).into();
   true
 }
 

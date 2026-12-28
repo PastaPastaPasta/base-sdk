@@ -425,39 +425,6 @@ impl G1 {
     unsafe { blst_p1_in_g1(&self.0) }
   }
 
-  /// The sum of each point times its scalar, by blst's serial multi-scalar
-  /// multiplication, which is variable-time. The pairs end with the shorter
-  /// list. Points at infinity are skipped.
-  ///
-  /// Every other point must be in the prime-order subgroup, as blst's tables
-  /// are built without the doubling case. From 2 to 31 points blst keeps
-  /// 2.4 KB for each on the stack, 76 KB at most.
-  pub(crate) fn sum_of_products(points: &[G1Affine], scalars: &[Fr]) -> Self {
-    let (points, scalars): (Vec<*const blst_p1_affine>, Vec<[u8; 32]>) = points
-      .iter()
-      .zip(scalars)
-      .filter(|(point, _)| !point.is_inf())
-      .map(|(point, scalar)| (&raw const point.0, *scalar.to_lendian()))
-      .unzip();
-    let mut out = blst_p1::default();
-    if points.is_empty() {
-      return Self(out);
-    }
-    let scalar_ptrs: Vec<*const u8> = scalars.iter().map(|scalar| scalar.as_ptr()).collect();
-    unsafe {
-      let mut scratch = vec![0; blst_p1s_mult_pippenger_scratch_sizeof(points.len()) / size_of::<limb_t>()];
-      blst_p1s_mult_pippenger(
-        &mut out,
-        points.as_ptr(),
-        points.len(),
-        scalar_ptrs.as_ptr(),
-        FR_BITS,
-        scratch.as_mut_ptr(),
-      );
-    }
-    Self(out)
-  }
-
   /// Whether two points are equal as group elements, projective coordinates
   /// notwithstanding.
   pub(crate) fn is_equal(&self, other: &Self) -> bool {
@@ -476,6 +443,71 @@ impl G1 {
     G1Affine(aff)
   }
 }
+
+/// Implements a group's sums over many points by blst's serial functions,
+/// which are variable-time. A point at infinity adds nothing.
+macro_rules! impl_sums {
+  ($group:ty, $affine:ty, $blst:ty, $blst_affine:ty, $mult:ident, $scratch:ident, $table:literal) => {
+    impl $group {
+      /// The sum of each point times its scalar. The pairs end with the
+      /// shorter list, and blst reads as many bits as the longest scalar
+      /// fills, in bytes.
+      ///
+      /// Every point must be in the prime-order subgroup, as blst's tables
+      /// are built without the doubling case. From 2 to 31 points blst keeps
+      #[doc = $table]
+      pub(crate) fn sum_of_products(points: &[$affine], scalars: &[Fr]) -> Self {
+        let pairs = || points.iter().zip(scalars).filter(|(point, _)| !point.is_inf());
+        let points: Vec<*const $blst_affine> = pairs().map(|(point, _)| &raw const point.0).collect();
+        let mut scalars_le: Zeroizing<Vec<[u8; 32]>> = Zeroizing::new(Vec::with_capacity(points.len()));
+        scalars_le.extend(pairs().map(|(_, scalar)| *scalar.to_lendian()));
+        let len = scalars_le
+          .iter()
+          .filter_map(|scalar| scalar.iter().rposition(|b| *b != 0))
+          .max();
+        let mut out = <$blst>::default();
+        let Some(len) = len else {
+          return Self(out);
+        };
+        unsafe {
+          let mut scratch = Zeroizing::new(vec![0; $scratch(points.len()) / size_of::<limb_t>()]);
+          $mult(
+            &mut out,
+            points.as_ptr(),
+            points.len(),
+            scalars_le
+              .iter()
+              .map(|scalar| scalar.as_ptr())
+              .collect::<Vec<_>>()
+              .as_ptr(),
+            FR_BITS.min(8 * (len + 1)),
+            scratch.as_mut_ptr(),
+          );
+        }
+        Self(out)
+      }
+    }
+  };
+}
+
+impl_sums!(
+  G1,
+  G1Affine,
+  blst_p1,
+  blst_p1_affine,
+  blst_p1s_mult_pippenger,
+  blst_p1s_mult_pippenger_scratch_sizeof,
+  "2.4 KB for each on the stack, 76 KB at most."
+);
+impl_sums!(
+  G2,
+  G2Affine,
+  blst_p2,
+  blst_p2_affine,
+  blst_p2s_mult_pippenger,
+  blst_p2s_mult_pippenger_scratch_sizeof,
+  "4.9 KB for each on the stack, 152 KB at most."
+);
 
 impl Add for G1 {
   type Output = Self;

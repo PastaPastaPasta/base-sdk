@@ -118,6 +118,8 @@ pub fn mul_signature_insecure(sig: &BlsSigValue, factor: &BlsSkValue) -> BlsSigV
 /// stable only up to 16 elements; each signature is multiplied by its
 /// `HashPubKeys` weight modulo `r`, and the products are summed from the
 /// default element. Core's message argument is unused, so it is not taken.
+///
+/// Up to 32 signatures take up to 160 KB of stack.
 pub fn aggregate_signatures_secure(sigs: &[&BlsSigValue], pks: &[&BlsPkValue], flag: BlsSchemeKind) -> BlsSigValue {
   if sigs.is_empty() || sigs.len() != pks.len() {
     return BlsSigValue::invalid();
@@ -129,13 +131,9 @@ pub fn aggregate_signatures_secure(sigs: &[&BlsSigValue], pks: &[&BlsPkValue], f
     .collect();
   keyed.sort_by_key(|(bytes, _)| *bytes);
   let sorted: Vec<[u8; BLS_PK_LEN]> = keyed.iter().map(|(bytes, _)| *bytes).collect();
-  keyed
-    .iter()
-    .zip(secure_weights(&sorted))
-    .fold(BlsSigElem::default(), |sum, ((_, sig), t)| {
-      sum.add(&BlsSigElem::from_impl(sig).mul(&Fr::from(&t).to_bendian()))
-    })
-    .into()
+  let weights: Vec<Fr> = secure_weights(&sorted).iter().map(Fr::from).collect();
+  let elements: Vec<BlsSigElem> = keyed.iter().map(|(_, sig)| BlsSigElem::from_impl(sig)).collect();
+  BlsSigElem::weighted_sum(&elements, &weights).into()
 }
 
 #[cfg(test)]

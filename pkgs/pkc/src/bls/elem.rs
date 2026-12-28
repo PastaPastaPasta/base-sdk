@@ -155,29 +155,62 @@ impl BlsElem<G1, BLS_PK_LEN> {
   }
 
   /// The sum `VerifySecure` pairs: each key times its weight, added from the
-  /// default element (`schemes.cpp:252-254`). Without an engine element the
-  /// sum is one group element however it is computed, so it comes from one
-  /// multi-scalar multiplication; otherwise Core's operations run in turn.
-  pub(crate) fn weighted_sum(keys: &[Self], weights: &[Fr]) -> G1Operand {
-    let points: Option<Vec<G1Affine>> = keys
-      .iter()
-      .map(|key| match &key.0 {
-        BlsArith::Group { point, .. } => Some(point.to_affine()),
-        BlsArith::Relic(_) => None,
-      })
-      .collect();
-    match points {
+  /// default element (`schemes.cpp:252-254`). A pairing does not read the
+  /// tag, so group elements take one multi-scalar multiplication. The pairs
+  /// end with the shorter list.
+  pub(crate) fn weighted_operand(keys: &[Self], weights: &[Fr]) -> G1Operand {
+    match Self::group_points(keys) {
       Some(points) => Operand::Group(G1::sum_of_products(&points, weights).to_affine()),
-      None => keys
-        .iter()
-        .zip(weights)
-        .fold(Self::default(), |sum, (key, t)| sum.add(&key.mul(&t.to_bendian())))
-        .into_operand(),
+      None => Self::weighted_fold(keys, weights).into_operand(),
     }
+  }
+
+  /// The polynomial with these coefficients at `x`, by Horner's rule as
+  /// `Poly::Evaluate` runs it: `y = y * x + c[i]` from the last coefficient
+  /// down. While every coefficient but the constant is a group element, the
+  /// `y * x` the constant is added to is one, whatever way it is computed.
+  pub(crate) fn evaluate(coefficients: &[Self], x: &Fr) -> Self {
+    let Some((constant, rest)) = coefficients.split_first() else {
+      return Self::default();
+    };
+    let Some(points) = Self::group_points(rest) else {
+      let x = x.to_bendian();
+      return coefficients.iter().rev().fold(Self::default(), |y, c| y.mul(&x).add(c));
+    };
+    let powers: Vec<Fr> = core::iter::successors(Some(*x), |power| Some(*power * x))
+      .take(points.len())
+      .collect();
+    Self::group(G1::sum_of_products(&points, &powers), Coord::Basic).add(constant)
   }
 }
 
 impl BlsElem<G2, BLS_SIG_LEN> {
+  /// Each signature times its weight, added to the default element in order,
+  /// the fold of `Poly::LagrangeInterpolate` and `AggregateSecure`. The pairs
+  /// end with the shorter list.
+  ///
+  /// Group elements but the last finite term are summed at once. Adding that
+  /// one, then an infinite term if any follow, leaves the tag the additions
+  /// in order leave.
+  pub(crate) fn weighted_sum(sigs: &[Self], weights: &[Fr]) -> Self {
+    let Some(points) = Self::group_points(sigs) else {
+      return Self::weighted_fold(sigs, weights);
+    };
+    let last = points
+      .iter()
+      .zip(weights)
+      .rposition(|(point, weight)| !point.is_inf() && *weight != Fr::default());
+    last.map_or_else(Self::default, |last| {
+      let sum = Self::group(G2::sum_of_products(&points[..last], weights), Coord::Projc)
+        .add(&sigs[last].mul(&weights[last].to_bendian()));
+      if last + 1 < points.len().min(weights.len()) {
+        sum.add(&Self::default())
+      } else {
+        sum
+      }
+    })
+  }
+
   /// The signature `PrivateKey::SignG2` leaves (`privatekey.cpp:294-317`)
   /// for a hashed message and a secret key's stored bytes `k`, at most `r`:
   /// the product, `BASIC` as relic's multiplication leaves it, with blst's
@@ -418,6 +451,28 @@ macro_rules! impl_elem {
       /// A point on the curve outside the subgroup, which the engine holds.
       fn off_subgroup(a: &$affine, tag: Coord) -> Self {
         Self(BlsArith::Relic(<$engine>::affine(a.x(), a.y(), tag)))
+      }
+
+      /// The points of the elements, or `None` with an engine element among
+      /// them.
+      pub(crate) fn group_points(elements: &[Self]) -> Option<Vec<$affine>> {
+        elements
+          .iter()
+          .map(|element| match &element.0 {
+            BlsArith::Group { point, .. } => Some(point.to_affine()),
+            BlsArith::Relic(_) => None,
+          })
+          .collect()
+      }
+
+      /// Core's operations for a weighted sum, in turn.
+      pub(crate) fn weighted_fold(elements: &[Self], weights: &[Fr]) -> Self {
+        elements
+          .iter()
+          .zip(weights)
+          .fold(Self::default(), |sum, (element, weight)| {
+            sum.add(&element.mul(&weight.to_bendian()))
+          })
       }
 
       /// The element as `NativeVerify` pairs it (BS11a-4 D1): a Group value
@@ -674,7 +729,7 @@ mod tests {
       .zip(weights)
       .fold(Pk::default(), |sum, (key, t)| sum.add(&key.mul(&t.to_bendian())))
       .into_operand();
-    match (Pk::weighted_sum(keys, weights), fold) {
+    match (Pk::weighted_operand(keys, weights), fold) {
       (Operand::Group(got), Operand::Group(want)) => got == want,
       (Operand::Engine(got), Operand::Engine(want)) => got.cmp(&want),
       _ => false,
@@ -719,45 +774,165 @@ mod tests {
     }
   }
 
-  /// The same comparison on random lists: keys as decoded and as sums with a
-  /// `z` other than one, random weights, and now and then an infinity, a
-  /// repeated or negated key, a zero or small weight, and an engine element.
-  #[test]
-  fn weighted_sum_is_cores_fold_on_random_lists() {
-    let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
-    let mut draw = move || {
+  /// Random elements and weights for the sums: elements as decoded and as
+  /// sums with a `z` other than one, and now and then an infinity of either
+  /// tag, a repeated or negated element, a zero or small weight, and, where
+  /// `engine` says so, an engine element.
+  macro_rules! random_list {
+    ($name:ident, $elem:ty, $generator:ident, $engine:expr) => {
+      fn $name(draw: &mut impl FnMut() -> u64, len: u64, engine: bool) -> (Vec<$elem>, Vec<Fr>) {
+        let mut elements: Vec<$elem> = Vec::new();
+        let mut weights = Vec::new();
+        for _ in 0..len {
+          let mut wide = [0u8; 32];
+          for chunk in wide.chunks_exact_mut(8) {
+            chunk.copy_from_slice(&draw().to_be_bytes());
+          }
+          let earlier = elements.get(draw() as usize % elements.len().max(1)).cloned();
+          elements.push(match (draw() % 24, earlier) {
+            (0, _) => <$elem>::default(),
+            (1, Some(element)) => element,
+            (2, Some(element)) => element.neg(),
+            (3, Some(element)) => element.add(&element.neg()),
+            (4..=8, Some(element)) => element.add(&$generator().mul(&wide)),
+            (9, _) if engine => $engine,
+            _ => $generator().mul(&wide),
+          });
+          wide.rotate_left(5);
+          let short = draw() % 32;
+          weights.push(match draw() % 24 {
+            0 => Fr::default(),
+            1 => Fr::from(draw() % 3),
+            2..=4 => {
+              wide[..short as usize].fill(0);
+              Fr::from_bendian_mod(&wide)
+            }
+            _ => Fr::from_bendian_mod(&wide),
+          });
+        }
+        (elements, weights)
+      }
+    };
+  }
+
+  random_list!(random_keys, Pk, g1, Pk::from_impl(&legacy_pk(&G1_OFF_SUBGROUP_CHIA)));
+  random_list!(
+    random_sigs,
+    Sig,
+    g2,
+    Sig::from_impl(&SigValue::from_canonical(&G2_OFF_SUBGROUP_CHIA, LEGACY).unwrap_or_else(SigValue::invalid))
+  );
+
+  fn draws(mut seed: u64) -> impl FnMut() -> u64 {
+    move || {
       seed ^= seed << 13;
       seed ^= seed >> 7;
       seed ^= seed << 17;
       seed
+    }
+  }
+
+  /// The same element held the same way, the tag included.
+  macro_rules! assert_same {
+    ($got:expr, $want:expr, $($note:tt)+) => {
+      let (got, want) = ($got, $want);
+      let same = match (&got.0, &want.0) {
+        (BlsArith::Group { point: p, tag: tp }, BlsArith::Group { point: q, tag: tq }) => p.is_equal(q) && tp == tq,
+        (BlsArith::Relic(p), BlsArith::Relic(q)) => p.cmp(q) && got.__shape() == want.__shape(),
+        _ => false,
+      };
+      assert!(same, "{}: {got:?}, not {want:?}", format!($($note)+));
     };
+  }
+
+  /// Core's fold of weighted elements, written out.
+  macro_rules! weighted_in_turn {
+    ($elem:ty, $elements:expr, $weights:expr) => {
+      $elements
+        .iter()
+        .zip($weights)
+        .fold(<$elem>::default(), |sum, (element, w)| {
+          sum.add(&element.mul(&w.to_bendian()))
+        })
+    };
+  }
+
+  /// Every sum taken at once against Core's operations in turn, on random
+  /// lists. In three rounds of four every weight is cut to 16, 8 or 1 byte.
+  #[test]
+  fn sums_are_cores_folds_on_random_lists() {
+    let draw = &mut draws(0x9e37_79b9_7f4a_7c15);
+    let mut long = BTreeSet::new();
     for round in 0..RANDOM_LISTS {
-      let n = 1 + draw() % 70;
-      let mut keys: Vec<Pk> = Vec::new();
-      let mut weights = Vec::new();
-      for _ in 0..n {
-        let mut wide = [0u8; 32];
-        for chunk in wide.chunks_exact_mut(8) {
-          chunk.copy_from_slice(&draw().to_be_bytes());
-        }
-        let earlier = keys.get(draw() as usize % keys.len().max(1)).cloned();
-        let key = match (draw() % 24, earlier) {
-          (0, _) => Pk::default(),
-          (1, Some(key)) => key,
-          (2, Some(key)) => key.neg(),
-          (3..=8, Some(key)) => key.add(&g1().mul(&wide)),
-          (9, _) if round % 4 == 0 => Pk::from_impl(&legacy_pk(&G1_OFF_SUBGROUP_CHIA)),
-          _ => g1().mul(&wide),
+      let len = if round % 5 == 0 { draw() % 4 } else { 1 + draw() % 70 };
+      let width = [32, 16, 8, 1][round as usize / 4 % 4];
+      let cut = |weights: Vec<Fr>| -> Vec<Fr> {
+        let cut = |weight: &Fr| {
+          let mut bytes = weight.to_bendian();
+          bytes[..32 - width].fill(0);
+          Fr::from_bendian_mod(&bytes)
         };
-        keys.push(key);
-        wide.rotate_left(5);
-        weights.push(match draw() % 24 {
-          0 => Fr::default(),
-          1 => Fr::from(draw() % 3),
-          _ => Fr::from_bendian_mod(&wide),
-        });
+        weights.iter().map(cut).collect()
+      };
+      let (keys, weights) = random_keys(draw, len, round % 4 == 0);
+      let weights = cut(weights);
+      let finite = |points: Vec<G1Affine>| points.iter().filter(|point| !point.is_inf()).count();
+      if Pk::group_points(&keys).map(finite) > Some(33) {
+        long.insert(width);
       }
       assert!(same_sum(&keys, &weights), "round {round}: {keys:?}");
+      if let Some((last, rest)) = keys.split_last() {
+        for x in weights.iter().take(3).chain([&Fr::from(1)]) {
+          let horner = rest
+            .iter()
+            .rev()
+            .fold(last.clone(), |y, c| y.mul(&x.to_bendian()).add(c));
+          assert_same!(Pk::evaluate(&keys, x), horner, "round {round}, polynomial at {x:?}");
+        }
+      }
+
+      let (sigs, weights) = random_sigs(draw, len, round % 4 == 1);
+      let weights = cut(weights);
+      let fold = weighted_in_turn!(Sig, sigs, &weights);
+      assert_same!(
+        Sig::weighted_sum(&sigs, &weights),
+        fold,
+        "round {round}, weighted signatures"
+      );
+    }
+    assert_eq!(long.len(), 4, "{long:?}");
+  }
+
+  /// The tags of short sums that pass through an infinity.
+  #[test]
+  fn sums_through_infinity_keep_cores_tag() {
+    let (key, sig) = (g1(), g2());
+    let (nil, one) = (Fr::default(), Fr::from(1));
+    let keys = [&key, &key.neg(), &key.add(&key.neg()), &Pk::default(), &key.add(&key)].map(Pk::clone);
+    let sigs = [&sig, &sig.neg(), &sig.add(&sig.neg()), &Sig::default(), &sig.add(&sig)].map(Sig::clone);
+    for code in 0..5usize.pow(4) {
+      let picks = [code % 5, code / 5 % 5, code / 25 % 5, code / 125];
+      for len in 0..=4 {
+        let list: Vec<Pk> = picks[..len].iter().map(|i| keys[*i].clone()).collect();
+        for x in [nil, one, Fr::from(2)] {
+          let horner = list
+            .iter()
+            .rev()
+            .fold(Pk::default(), |y, c| y.mul(&x.to_bendian()).add(c));
+          assert_same!(
+            Pk::evaluate(&list, &x),
+            horner,
+            "polynomial {:?} at {x:?}",
+            &picks[..len]
+          );
+        }
+        assert!(same_sum(&list, &[one; 4]), "weighted keys {:?}", &picks[..len]);
+        let list: Vec<Sig> = picks[..len].iter().map(|i| sigs[*i].clone()).collect();
+        for weights in [[one; 4], [one, one, nil, one], [one, one, one, nil]] {
+          let fold = weighted_in_turn!(Sig, list, &weights);
+          assert_same!(Sig::weighted_sum(&list, &weights), fold, "weighted {:?}", &picks[..len]);
+        }
+      }
     }
   }
 
