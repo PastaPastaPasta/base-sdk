@@ -225,12 +225,15 @@ fn aggregate_verify(flag: BlsSchemeKind, sig: G2Operand, pks: &[G1Operand], hs: 
     }
   }
 
-  let mut pairs = Vec::with_capacity(pks.len() + 1);
-  pairs.push((Operand::Group((-G1::generator()).to_affine()), sig));
-  for (pk, h) in pks.iter().copied().zip(hs) {
-    pairs.push((pk, Operand::Group(hash_under(flag, h).to_affine())));
-  }
-  native_verify(&pairs).into()
+  let hashes = hs.iter().map(|h| Operand::Group(hash_under(flag, h).to_affine()));
+  verify_pairs(sig, pks.iter().copied().zip(hashes))
+}
+
+/// Whether `e(generator, sig)` is the product of `e(pk, hash)` over the
+/// pairs.
+fn verify_pairs(sig: G2Operand, pairs: impl Iterator<Item = (G1Operand, G2Operand)>) -> BlsVerdict {
+  let negated = (Operand::Group((-G1::generator()).to_affine()), sig);
+  native_verify(&core::iter::once(negated).chain(pairs).collect::<Vec<_>>()).into()
 }
 
 /// The BLS-IES symmetric key for `sk` and a peer key: the product

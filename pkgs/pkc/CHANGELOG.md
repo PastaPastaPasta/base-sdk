@@ -40,6 +40,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `bls::core::verify_contribution_shares` weighs a batch's vectors with one multi-scalar multiplication for each
   coefficient. Eight vectors of 240 keys take 403 M instructions instead of 1,254 M. This takes up to
   82 KB of stack.
+- `bls::core::BlsBatchVerifier` pairs a batch by key or by message, whichever has fewer distinct values, and checks a
+  message alone without its weight if its points are in their subgroups. A batch of 32 signatures of one message takes
+  35 M instructions instead of 94 M. This takes up to 160 KB of stack.
 
 ## [0.3.0-beta] - 2026-11-07
 

@@ -7,10 +7,12 @@
 //! Core's `CBLSBatchVerifier` (`bls/bls_batchverifier.h`).
 
 use super::{
-  aggregate_public_keys_insecure, aggregate_signatures_insecure, mul_public_key_insecure, mul_signature_insecure,
-  verify_insecure, verify_insecure_aggregated, BlsPkValue, BlsSigValue, BlsSkValue, BlsVerdict,
+  aggregate_public_keys_insecure, aggregate_signatures_insecure, hash_under, mul_public_key_insecure,
+  mul_signature_insecure, sk_scalar, verify_insecure, verify_insecure_aggregated, verify_pairs, BlsPkElem, BlsPkValue,
+  BlsSigElem, BlsSigValue, BlsSkValue, BlsVerdict, Fr, G1Operand, G2Operand, Operand,
 };
-use crate::bls::{BlsSchemeKind, BlsValue, BLS_SK_LEN};
+use crate::bls::group::{G2Affine, G1, G2};
+use crate::bls::{BlsSchemeKind, BlsValue, BLS_PK_LEN, BLS_SK_LEN};
 use crate::prelude::*;
 
 #[cfg(feature = "codec")]
@@ -39,16 +41,26 @@ struct Message {
   hash: [u8; 32],
   sig: BlsSigValue,
   pk: BlsPkValue,
-  /// `sig` and `pk` times one [`make_batch_verification_weight`].
-  weighted_sig: BlsSigValue,
-  weighted_pk: BlsPkValue,
+  /// The [`make_batch_verification_weight`] both are multiplied by.
+  weight: BlsSkValue,
+}
+
+impl Message {
+  /// The signature and the key as a pairing takes them.
+  fn operands(&self) -> (G2Operand, G1Operand) {
+    (
+      BlsSigElem::pairing_operand(&self.sig),
+      BlsPkElem::pairing_operand(&self.pk),
+    )
+  }
 }
 
 /// `CBLSBatchVerifier<SourceId, MessageId>`: signatures checked as one
 /// aggregate, then per source and per message when the aggregate fails.
 ///
 /// The aggregates take each signature and its key times one 16-byte weight
-/// drawn at push; the per-message fallback checks them unweighted.
+/// drawn at push. The per-message fallback and a message alone are checked
+/// unweighted, the latter unless a point lies outside its subgroup.
 ///
 /// Message hashes are `uint256`s in their stored order, which Core's maps
 /// order as these arrays order. Core reads the process-wide scheme flag at
@@ -103,13 +115,14 @@ impl<S: Ord + Clone, M: Ord + Clone> BlsBatchVerifier<S, M> {
       return false;
     }
     self.messages.entry(id.clone()).or_insert_with(|| {
-      let weight = make_batch_verification_weight::<16>(rng);
+      let (mut sig, mut pk) = (sig.clone(), pk.clone());
+      sig.resolve();
+      pk.resolve();
       Message {
         hash,
-        sig: sig.clone(),
-        pk: pk.clone(),
-        weighted_sig: mul_signature_insecure(sig, &weight),
-        weighted_pk: mul_public_key_insecure(pk, &weight),
+        sig,
+        pk,
+        weight: make_batch_verification_weight::<16>(rng),
       }
     });
     self.by_source.entry(source).or_default().push(id);
@@ -152,7 +165,7 @@ impl<S: Ord + Clone, M: Ord + Clone> BlsBatchVerifier<S, M> {
   /// re-batched unless it is the only one, and each bad source's messages
   /// one by one with the per-message fallback. The messages are kept.
   ///
-  /// Returns whether the whole batch passed.
+  /// Returns whether the whole batch passed. Takes up to 160 KB of stack.
   pub fn verify(&mut self) -> BlsVerdict {
     let whole = self.verify_batch(self.messages.keys());
     if !whole.is_valid() {
@@ -210,63 +223,119 @@ impl<S: Ord + Clone, M: Ord + Clone> BlsBatchVerifier<S, M> {
     }
   }
 
-  /// `VerifyBatchInsecure`: the weighted keys aggregated per hash, skipping
-  /// message ids already taken, and every weighted signature aggregated.
+  /// `VerifyBatchInsecure`: every message, but once where a source lists it
+  /// again.
   fn verify_batch_insecure(&self, by_hash: &BTreeMap<[u8; 32], Vec<&M>>) -> BlsVerdict {
-    let mut sigs = Vec::new();
-    let mut hashes = Vec::new();
-    let mut pks = Vec::new();
-    let mut dups = BTreeSet::new();
-    for (hash, ids) in by_hash {
-      let mut keys = Vec::new();
-      for id in ids {
-        if !dups.insert(*id) {
-          continue;
-        }
-        let msg = &self.messages[*id];
-        sigs.push(&msg.weighted_sig);
-        keys.push(&msg.weighted_pk);
-      }
-      let agg = aggregate_public_keys_insecure(&keys);
-      if !agg.is_valid() {
-        continue;
-      }
-      hashes.push(*hash);
-      pks.push(agg);
+    let mut taken = BTreeSet::new();
+    let mut groups = Vec::new();
+    for ids in by_hash.values() {
+      let ids = ids.iter().filter(|id| taken.insert(**id));
+      groups.push(ids.map(|id| &self.messages[*id]).collect());
     }
-    if hashes.is_empty() {
+    if groups.is_empty() {
       return BlsVerdict::Valid;
     }
-    let sig = aggregate_signatures_insecure(&sigs);
-    verify_insecure_aggregated(&sig, &pks.iter().collect::<Vec<_>>(), &hashes, self.flag)
+    self.verify_weighted(&groups)
   }
 
   /// `VerifyBatchSecure`: rounds taking the last message of each hash until
-  /// none is left, each round's weighted signatures checked as one.
+  /// none is left, each round checked as one batch.
   fn verify_batch_secure(&self, mut by_hash: BTreeMap<[u8; 32], Vec<&M>>) -> BlsVerdict {
     while !by_hash.is_empty() {
-      let mut sigs = Vec::new();
-      let mut hashes = Vec::new();
-      let mut pks = Vec::new();
-      let mut dups = BTreeSet::new();
-      by_hash.retain(|hash, ids| {
-        if let Some(id) = ids.pop() {
-          if dups.insert(id) {
-            let msg = &self.messages[id];
-            hashes.push(*hash);
-            pks.push(&msg.weighted_pk);
-            sigs.push(&msg.weighted_sig);
-          }
-        }
+      let mut groups = Vec::new();
+      by_hash.retain(|_, ids| {
+        groups.extend(ids.pop().map(|id| vec![&self.messages[id]]));
         !ids.is_empty()
       });
-      let sig = aggregate_signatures_insecure(&sigs);
-      let verdict = verify_insecure_aggregated(&sig, &pks, &hashes, self.flag);
+      let verdict = self.verify_weighted(&groups);
       if !verdict.is_valid() {
         return verdict;
       }
     }
     BlsVerdict::Valid
+  }
+
+  /// Whether the sum of the weighted signatures signs each group's hash with
+  /// the sum of the group's weighted keys. No group is empty, and its
+  /// messages share a hash that no other group has.
+  ///
+  /// With `w` the weights, that is `e(g, sum w_i s_i) = prod e(w_i p_i, h_i)`,
+  /// one equation in the subgroups however its pairs are combined. So they
+  /// are combined by hash or by key, whichever has fewer distinct values, as
+  /// Core does from v24.1, and a message alone needs no weight. With a point
+  /// outside its subgroup among them the weighted objects are aggregated and
+  /// checked in Core's v24.0 order.
+  fn verify_weighted(&self, groups: &[Vec<&Message>]) -> BlsVerdict {
+    let mut sigs = Vec::new();
+    let mut pks = Vec::new();
+    let mut weights = Zeroizing::new(Vec::with_capacity(groups.iter().map(Vec::len).sum()));
+    let mut by_key: BTreeMap<&[u8; BLS_PK_LEN], Vec<(usize, usize)>> = BTreeMap::new();
+    for (at, msg) in groups
+      .iter()
+      .enumerate()
+      .flat_map(|(at, group)| group.iter().map(move |msg| (at, *msg)))
+    {
+      let (Operand::Group(sig), Operand::Group(pk)) = msg.operands() else {
+        return self.verify_in_order(groups);
+      };
+      by_key.entry(msg.pk.parts().0).or_default().push((at, sigs.len()));
+      sigs.push(sig);
+      pks.push(pk);
+      weights.push(sk_scalar(&msg.weight));
+    }
+    let hashes: Vec<G2Affine> = groups
+      .iter()
+      .map(|group| hash_under(self.flag, &group[0].hash).to_affine())
+      .collect();
+    if let ([sig], [pk], [hash]) = (sigs.as_slice(), pks.as_slice(), hashes.as_slice()) {
+      let pair = (Operand::Group(*pk), Operand::Group(*hash));
+      return verify_pairs(Operand::Group(*sig), core::iter::once(pair));
+    }
+    let pairs: Vec<(G1Operand, G2Operand)> = if by_key.len() < groups.len() {
+      by_key
+        .values()
+        .map(|messages| {
+          let points: Vec<G2Affine> = messages.iter().map(|(at, _)| hashes[*at]).collect();
+          let weights: Zeroizing<Vec<Fr>> = Zeroizing::new(messages.iter().map(|(_, i)| weights[*i]).collect());
+          let sum = G2::sum_of_products(&points, &weights).to_affine();
+          (Operand::Group(pks[messages[0].1]), Operand::Group(sum))
+        })
+        .collect()
+    } else {
+      let mut from = 0;
+      groups
+        .iter()
+        .zip(&hashes)
+        .map(|(group, hash)| {
+          let messages = from..from + group.len();
+          from = messages.end;
+          let sum = G1::sum_of_products(&pks[messages.clone()], &weights[messages]).to_affine();
+          (Operand::Group(sum), Operand::Group(*hash))
+        })
+        .collect()
+    };
+    let sig = G2::sum_of_products(&sigs, &weights).to_affine();
+    verify_pairs(Operand::Group(sig), pairs.into_iter())
+  }
+
+  /// [`Self::verify_weighted`] with Core's operations in v24.0's order.
+  fn verify_in_order(&self, groups: &[Vec<&Message>]) -> BlsVerdict {
+    let weighted = |msg: &&Message| {
+      (
+        mul_signature_insecure(&msg.sig, &msg.weight),
+        mul_public_key_insecure(&msg.pk, &msg.weight),
+      )
+    };
+    let mut sigs = Vec::new();
+    let mut pks = Vec::new();
+    for group in groups {
+      let (group_sigs, group_pks): (Vec<BlsSigValue>, Vec<BlsPkValue>) = group.iter().map(weighted).unzip();
+      sigs.extend(group_sigs);
+      pks.push(aggregate_public_keys_insecure(&group_pks.iter().collect::<Vec<_>>()));
+    }
+    let hashes: Vec<[u8; 32]> = groups.iter().map(|group| group[0].hash).collect();
+    let sig = aggregate_signatures_insecure(&sigs.iter().collect::<Vec<_>>());
+    verify_insecure_aggregated(&sig, &pks.iter().collect::<Vec<_>>(), &hashes, self.flag)
   }
 }
 
@@ -506,6 +575,112 @@ mod tests {
     assert_eq!(verifier.unique_source_count(), 0);
     assert_eq!(verifier.bad_sources(), &BTreeSet::from([1]));
     assert_eq!(verifier.bad_messages(), &BTreeSet::from([1]));
+  }
+
+  /// Core's insecure batch in v24.0's order: every object weighted, the keys
+  /// under each hash added, the aggregate checked.
+  fn in_cores_order(groups: &[Vec<&Message>], kind: BlsSchemeKind) -> BlsVerdict {
+    let mut sigs = Vec::new();
+    let mut pks = Vec::new();
+    for group in groups {
+      sigs.extend(group.iter().map(|msg| mul_signature_insecure(&msg.sig, &msg.weight)));
+      let keys: Vec<BlsPkValue> = group
+        .iter()
+        .map(|msg| mul_public_key_insecure(&msg.pk, &msg.weight))
+        .collect();
+      pks.push(aggregate_public_keys_insecure(&keys.iter().collect::<Vec<_>>()));
+    }
+    let hashes: Vec<[u8; 32]> = groups.iter().map(|group| group[0].hash).collect();
+    let sig = aggregate_signatures_insecure(&sigs.iter().collect::<Vec<_>>());
+    verify_insecure_aggregated(&sig, &pks.iter().collect::<Vec<_>>(), &hashes, kind)
+  }
+
+  /// The equation checked at once against Core's operations in v24.0's
+  /// order, on random batches of few keys, few hashes or neither, a few of
+  /// them long. A fault spoils one signature or key, or two signatures by
+  /// amounts that cancel without weights, or exchanges two, or leaves only
+  /// infinities.
+  #[rstest]
+  #[case::legacy(func_batch_equation::<BlsScChia>, BlsSchemeKind::Legacy)]
+  #[case::basic(func_batch_equation::<BlsScIetf>, BlsSchemeKind::Basic)]
+  fn combined_pairs_answer_as_cores_order(#[case] assertion: fn(BlsSchemeKind), #[case] kind: BlsSchemeKind) {
+    assertion(kind);
+  }
+
+  fn func_batch_equation<S: BlsScheme>(kind: BlsSchemeKind) {
+    let mut rng = TestRng(9);
+    let mut answers = BTreeMap::new();
+    for round in 0..120u32 {
+      let mut draw = |n: u32| (rng.next_u64() >> 32) as u32 % n;
+      let (len, keys, hashes) = (if round % 30 == 0 { 33 } else { 1 + draw(9) }, 1 + draw(4), 1 + draw(6));
+      let fault = draw(12);
+      let mut messages: Vec<Message> = (0..len)
+        .map(|i| {
+          let (seed, mut hash) = (draw(keys), [0u8; 32]);
+          hash[0] = draw(hashes) as u8;
+          let sk = key::<S>(seed);
+          let signer = if fault == 0 && i == 0 {
+            key::<S>(99)
+          } else {
+            key::<S>(seed)
+          };
+          let mut sig = BlsSigValue::from_canonical(&signer.sign_digest(&hash).to_bytes(), kind).unwrap();
+          let mut pk = BlsPkValue::from_canonical(&sk.public_key().to_bytes(), kind).unwrap();
+          if fault == 1 && i == 0 {
+            sig = sub_signatures_insecure(&sig, &sig);
+          }
+          if fault == 2 && i == 0 {
+            pk = aggregate_public_keys_insecure(&[&BlsPkValue::invalid()]);
+          }
+          if (fault == 3 && i == 0) || fault == 8 {
+            sig = sub_signatures_insecure(&sig, &sig);
+            pk = aggregate_public_keys_insecure(&[&BlsPkValue::invalid()]);
+          }
+          if fault == 4 && i == 0 && kind == BlsSchemeKind::Legacy {
+            pk = BlsPkValue::from_canonical(&G1_OFF_SUBGROUP_CHIA, kind).unwrap();
+          }
+          if fault == 5 && i == 0 {
+            let off = BlsPkValue::from_canonical(&G1_OFF_SUBGROUP_CHIA, BlsSchemeKind::Legacy).unwrap();
+            let off = BlsPkElem::from_impl(&off);
+            pk = BlsPkElem::from_impl(&pk).add(&off).add(&off.neg()).into();
+          }
+          Message {
+            hash,
+            sig,
+            pk,
+            weight: make_batch_verification_weight::<16>(&mut TestRng(u64::from(round * 100 + i))),
+          }
+        })
+        .collect();
+      let last = messages.len() - 1;
+      if fault == 6 && last > 0 {
+        let error = BlsSigValue::from_canonical(&key::<S>(98).sign_digest(&[1; 32]).to_bytes(), kind).unwrap();
+        messages[0].sig = aggregate_signatures_insecure_pair(&messages[0].sig, &error);
+        messages[last].sig = sub_signatures_insecure(&messages[last].sig, &error);
+      }
+      if fault == 7 {
+        let first = messages[0].sig.clone();
+        messages[0].sig = core::mem::replace(&mut messages[last].sig, first);
+      }
+      let mut by_hash: BTreeMap<[u8; 32], Vec<&Message>> = BTreeMap::new();
+      for msg in &messages {
+        by_hash.entry(msg.hash).or_default().push(msg);
+      }
+      let groups: Vec<Vec<&Message>> = by_hash.into_values().collect();
+      let distinct: BTreeSet<_> = messages.iter().map(|msg| msg.pk.to_bytes(kind)).collect();
+      let verifier = BlsBatchVerifier::<u32, u32>::new(false, true, 0, kind);
+      let got = verifier.verify_weighted(&groups);
+      assert_eq!(got, in_cores_order(&groups, kind), "round {round}");
+      let cancels = fault == 6 && last > 0;
+      let route = (cancels, distinct.len() < groups.len(), got.is_valid());
+      *answers.entry(route).or_insert(0) += 1;
+    }
+    for by_key in [false, true] {
+      for (cancels, valid) in [(false, false), (false, true), (true, false)] {
+        assert!(answers.contains_key(&(cancels, by_key, valid)), "{answers:?}");
+      }
+      assert!(!answers.contains_key(&(true, by_key, true)), "{answers:?}");
+    }
   }
 
   /// Legacy messages under distinct hashes, the second carrying a key
