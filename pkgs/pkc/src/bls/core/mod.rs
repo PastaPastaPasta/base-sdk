@@ -65,7 +65,6 @@ use dash_types::type_id::Unencodable;
 use dash_types::CompactSize;
 #[cfg(feature = "codec")]
 use dash_types::Numeric;
-use hex_conservative::hex;
 use rand_core::CryptoRng;
 use zeroize::{Zeroize, Zeroizing};
 
@@ -310,20 +309,14 @@ fn sk_value(k: &mut Fr) -> BlsSkValue {
   value
 }
 
-/// The G1 generator, compressed in the basic layout.
-const G1_GENERATOR: [u8; BLS_PK_LEN] =
-  hex!("97f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb");
-
 /// `CBLSSecretKey::GetPublicKey`: the generator times the key, valid even
 /// when infinite (a basic key equal to `r`), or the invalid key.
 pub fn public_key(sk: &BlsSkValue) -> BlsPkValue {
-  match BlsPkValue::from_canonical(&G1_GENERATOR, BlsSchemeKind::Basic) {
-    Some(g) if sk.is_valid() => {
-      let (k, (), ()) = sk.parts();
-      BlsPkElem::from_impl(&g).mul_secret_value(k)
-    }
-    _ => BlsPkValue::invalid(),
+  if !sk.is_valid() {
+    return BlsPkValue::invalid();
   }
+  let (k, (), ()) = sk.parts();
+  BlsPkElem::generator().mul_secret_value(k)
 }
 
 /// `CBLSSecretKey::Sign(hash, specificLegacyScheme)` (`bls.cpp:125-142`)

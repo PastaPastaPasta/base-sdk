@@ -149,6 +149,11 @@ impl BlsElem<G1, BLS_PK_LEN> {
     }
   }
 
+  /// The generator, `G1Element::Generator`.
+  pub(crate) fn generator() -> Self {
+    Self::group(G1::generator(), Coord::Basic)
+  }
+
   /// The sum `VerifySecure` pairs: each key times its weight, added from the
   /// default element (`schemes.cpp:252-254`). Without an engine element the
   /// sum is one group element however it is computed, so it comes from one
